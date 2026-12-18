@@ -69,7 +69,7 @@ audit findings) the moment you change your code.
 | 🪟 **Windows installer** | `ConsentLab-1.0.0-Setup.exe` — wizard install, desktop + Start-menu shortcuts | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
 | 🎒 **Windows portable** | `ConsentLab-1.0.0-Portable.exe` — single exe; **progress saved in a `ConsentLab-data` folder next to it** (USB-stick ready) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
 | 🐧 **Linux AppImage** | `ConsentLab-1.0.0.AppImage` — runs on any distro, no install; **progress saved in a `ConsentLab-data` folder next to it** (USB-stick ready) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
-| 📦 **Linux deb / tar.gz** | `ConsentLab-1.0.0.deb` (Debian/Ubuntu) · `ConsentLab-1.0.0.tar.gz` (any distro) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
+| 📦 **Linux deb / tar.gz** | `consentlab_1.0.0_amd64.deb` (Debian/Ubuntu) · `consentlab-1.0.0.tar.gz` (any distro) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
 | 🧑‍💻 **From source** | `git clone` → `npm i` → `npm run dev` | below |
 
 > AppImage tip: `chmod +x ConsentLab-1.0.0.AppImage` first if needed; on systems without FUSE
