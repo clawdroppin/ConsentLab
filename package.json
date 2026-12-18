@@ -13,6 +13,7 @@
   "homepage": "https://clawdroppin.github.io/ConsentLab/",
   "main": "electron/main.cjs",
   "productName": "ConsentLab",
+  "desktopName": "consentlab",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
@@ -90,6 +91,7 @@
     },
     "linux": {
       "icon": "build/icon.png",
+      "syncDesktopName": true,
       "target": [
         {
           "target": "AppImage",

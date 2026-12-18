@@ -104,6 +104,12 @@ Hard rules (enforced by `scripts/verify-all-lessons.mjs`):
   it directly for Linux. Regenerate with `powershell scripts/make-icon.ps1`.
 - After `npm i`, if `node_modules/electron/dist/electron.exe` is missing (some npm configs
   block install scripts), run `node node_modules/electron/install.js`.
+- **AppImage cannot be built on Windows** (electron-builder needs symlinks; fails with EPERM
+  unless Developer Mode is on). Build Linux artifacts via CI (`release.yml` on a `v*` tag) or
+  WSL. deb/tar.gz do build on Windows.
+- Keep root-level `"desktopName": "consentlab"` + `linux.syncDesktopName: true` in sync —
+  they align Electron's WM_CLASS with the installed `.desktop` entry (GNOME/KDE taskbar
+  grouping). Removing `desktopName` brings back the builder warning.
 
 ## Verification workflow (do this before every commit)
 
