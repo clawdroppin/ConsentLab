@@ -7,7 +7,13 @@ export default defineConfig({
   // AND from a GitHub Pages subpath (https://<user>.github.io/ConsentLab/).
   base: './',
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, open: false },
+  server: {
+    port: 5173,
+    open: false,
+    // Don't let the dev watcher crash (EBUSY) on locked exes inside
+    // release/ after `npm run dist:win` (patterns merge with Vite defaults).
+    watch: { ignored: ['**/release/**', '**/dist/**'] },
+  },
   build: {
     // The app chunk (~680kB) intentionally carries ALL curriculum content
     // (31 lessons as ?raw imports, labs, projects, review bank) — eager so
