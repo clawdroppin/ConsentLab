@@ -1,0 +1,682 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, RotateCcw, Check, X, Brain, ListChecks, Flame, CalendarClock, PenLine, Timer } from 'lucide-react'
+import { useStore } from '../store'
+import { FLASHCARDS, QUIZ } from '../content/review'
+import { conceptStatsFromLessons, lessonFlashcardItems, lessonQuizItems } from '../content/lessonIndex'
+
+type Mode = 'cards' | 'quiz' | 'drill' | 'exam'
+
+const DAY = 86400000
+
+/** A flashcard from either source: the curated bank or a visited lesson. */
+interface DeckCard { id: string; front: string; back: string; topic: string; source?: string }
+
+/**
+ * The full Leitner deck: curated bank + every flashcard authored inside the
+ * lessons the learner has opened. Grading inside a lesson and grading here
+ * drive the SAME card state (keys match), so retention is one loop, not two.
+ */
+function useDeckCards(visitedLessons: string[]): DeckCard[] {
+  return [
+    ...FLASHCARDS.map((c) => ({ id: c.id, front: c.front, back: c.back, topic: c.topic })),
+    ...lessonFlashcardItems(visitedLessons).map((c) => ({
+      id: c.id, front: c.front, back: c.back, topic: c.topic, source: c.lessonTitle,
+    })),
+  ]
+}
+
+function dueLabel(due: number): string {
+  if (due <= Date.now()) return 'due now'
+  const days = Math.ceil((due - Date.now()) / DAY)
+  if (days <= 1) return 'due tomorrow'
+  if (days < 7) return `due in ${days} days`
+  if (days < 30) return `due in ~${Math.round(days / 7)} wk`
+  return `due in ~${Math.round(days / 30)} mo`
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = arr.slice()
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+export default function ReviewView() {
+  const s = useStore()
+  const [mode, setMode] = useState<Mode>('cards')
+  const [topic, setTopic] = useState<string>('All')
+
+  const drillTopic = (t: string) => { setTopic(t); setMode('cards') }
+
+  return (
+    <div className="mx-auto h-full max-w-3xl overflow-y-auto px-4 py-5 lg:px-6">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300">Retention</span>
+        {s.streak.count > 0 && (
+          <span className="flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/10 px-2.5 py-1 text-[11px] font-bold text-orange-300">
+            <Flame className="h-3.5 w-3.5" /> {s.streak.count}-day streak
+          </span>
+        )}
+        <div className="ml-auto flex overflow-hidden rounded-md border border-slate-700 text-[12px] font-semibold">
+          <button onClick={() => setMode('cards')} className={`px-3 py-1.5 ${mode === 'cards' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
+            <Brain className="mr-1 inline h-3.5 w-3.5" /> Flashcards
+          </button>
+          <button onClick={() => setMode('quiz')} className={`px-3 py-1.5 ${mode === 'quiz' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
+            <ListChecks className="mr-1 inline h-3.5 w-3.5" /> Quiz
+          </button>
+          <button onClick={() => setMode('drill')} className={`px-3 py-1.5 ${mode === 'drill' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
+            <PenLine className="mr-1 inline h-3.5 w-3.5" /> Drill
+          </button>
+          <button onClick={() => setMode('exam')} className={`px-3 py-1.5 ${mode === 'exam' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
+            <Timer className="mr-1 inline h-3.5 w-3.5" /> Exam
+          </button>
+        </div>
+      </div>
+      {mode === 'cards' && <Flashcards topic={topic} setTopic={setTopic} />}
+      {mode === 'quiz' && <QuizRunner onDrillTopic={drillTopic} />}
+      {mode === 'drill' && <DrillRunner topic={topic} setTopic={setTopic} />}
+      {mode === 'exam' && <ExamRunner onDrillTopic={drillTopic} />}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Leitner flashcards — real due-date scheduling                        */
+/* ------------------------------------------------------------------ */
+
+function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) => void }) {
+  const s = useStore()
+  const [idx, setIdx] = useState(0)
+  const [flipped, setFlipped] = useState(false)
+  const [session, setSession] = useState<string[] | null>(null) // active due-session card ids
+  const [sessionDone, setSessionDone] = useState(0)
+
+  const allCards = useDeckCards(s.visitedLessons)
+  const topics = useMemo(() => ['All', ...Array.from(new Set(allCards.map((c) => c.topic)))], [allCards])
+  const now = Date.now()
+
+  const dueCount = useMemo(
+    () => allCards.filter((c) => (s.flashLeitner[c.id]?.due ?? 0) <= now).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.flashLeitner, allCards],
+  )
+
+  const deck = useMemo(() => {
+    if (session) return session.map((id) => allCards.find((c) => c.id === id)!).filter(Boolean)
+    return topic === 'All' ? allCards : allCards.filter((c) => c.topic === topic)
+  }, [session, topic, allCards])
+
+  const card = deck.length ? deck[idx % deck.length] : null
+  const state = card ? s.flashLeitner[card.id] : undefined
+
+  const startSession = () => {
+    const due = shuffle(allCards.filter((c) => (s.flashLeitner[c.id]?.due ?? 0) <= now)).slice(0, 20)
+    setSession(due.map((c) => c.id))
+    setIdx(0)
+    setFlipped(false)
+    setSessionDone(0)
+  }
+
+  const endSession = () => { setSession(null); setIdx(0); setFlipped(false) }
+
+  const grade = (known: boolean) => {
+    if (!card) return
+    s.gradeFlash(card.id, known)
+    setFlipped(false)
+    if (session) setSessionDone((v) => v + 1)
+    setIdx((i) => (i + 1) % deck.length)
+  }
+
+  const boxDist = [0, 1, 2, 3, 4, 5].map((b) =>
+    allCards.filter((c) => (s.flashLeitner[c.id]?.box ?? -1) === b).length,
+  )
+  const unseen = allCards.filter((c) => !s.flashLeitner[c.id]).length
+
+  return (
+    <div>
+      {/* Session control strip */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+        {session ? (
+          <>
+            <CalendarClock className="h-4 w-4 text-cyan-400" />
+            <span className="text-[12.5px] font-semibold text-slate-200">
+              Due session — {sessionDone}/{session.length} graded
+            </span>
+            <div className="ml-2 h-1.5 w-32 overflow-hidden rounded-full bg-slate-800">
+              <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${session.length ? (sessionDone / session.length) * 100 : 0}%` }} />
+            </div>
+            <button onClick={endSession} className="ml-auto flex items-center gap-1 text-[12px] text-slate-400 hover:text-slate-200">
+              <RotateCcw className="h-3.5 w-3.5" /> end session
+            </button>
+          </>
+        ) : (
+          <>
+            <CalendarClock className="h-4 w-4 text-cyan-400" />
+            <span className="text-[12.5px] text-slate-400">
+              <b className="text-slate-200">{dueCount}</b> card{dueCount === 1 ? '' : 's'} due now · {unseen} never seen
+            </span>
+            <button
+              onClick={startSession}
+              disabled={dueCount === 0}
+              className="ml-auto rounded-md bg-cyan-600 px-3 py-1.5 text-[12.5px] font-bold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+            >
+              Review {Math.min(dueCount, 20)} due card{dueCount === 1 ? '' : 's'}
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Topic filter + Leitner distribution */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {topics.map((t) => (
+          <button
+            key={t}
+            onClick={() => { setTopic(t); setIdx(0); setFlipped(false) }}
+            className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+              topic === t ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+        <span className="ml-auto text-[11px] text-slate-500" title="Cards at each Leitner box (0 = missed, 5 = 35-day interval)">
+          Boxes 0–5: {boxDist.join(' / ')}
+        </span>
+      </div>
+
+      {/* Card */}
+      {card ? (
+        <button
+          onClick={() => setFlipped((f) => !f)}
+          className="block w-full rounded-2xl border border-slate-700 bg-slate-900/60 p-6 text-left transition-colors hover:border-slate-600"
+          style={{ minHeight: 180 }}
+        >
+          <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500">
+            <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-slate-400">{card.topic}</span>
+            {card.source && (
+              <span className="rounded-full border border-slate-800 px-2 py-0.5 text-slate-600" title={`From lesson: ${card.source}`}>📖 lesson</span>
+            )}
+            <span>{state ? `Box ${state.box}/5 · ${dueLabel(state.due)}` : 'New card'}</span>
+            <span className="ml-auto font-mono">{(idx % deck.length) + 1}/{deck.length}</span>
+          </div>
+          <div className="text-[15px] font-semibold text-slate-100">{card.front}</div>
+          {flipped && (
+            <div className="mt-3 border-t border-slate-800 pt-3 text-[13.5px] leading-relaxed text-emerald-200/90">
+              {card.back}
+            </div>
+          )}
+          <div className="mt-3 text-[11px] text-slate-600">{flipped ? 'Click to hide answer' : 'Click card to reveal answer'}</div>
+        </button>
+      ) : (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-[13px] text-slate-400">
+          No cards in this topic.
+        </div>
+      )}
+
+      {/* Grading */}
+      {card && (
+        <div className="mt-3 flex items-center gap-2">
+          <button onClick={() => grade(false)} className="flex items-center gap-1.5 rounded-md border border-red-500/40 bg-red-500/10 px-4 py-2 text-[13px] font-semibold text-red-300 hover:bg-red-500/20">
+            <X className="h-4 w-4" /> Missed (box → 0, due again now)
+          </button>
+          <button onClick={() => grade(true)} className="flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[13px] font-semibold text-emerald-300 hover:bg-emerald-500/20">
+            <Check className="h-4 w-4" /> Knew it (next interval: {['1 day', '3 days', '1 week', '16 days', '35 days', 'mastered'][Math.min(5, (state?.box ?? -1) + 1)]})
+          </button>
+          <button onClick={() => { setIdx(0); setFlipped(false) }} className="ml-auto flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-300">
+            <RotateCcw className="h-3.5 w-3.5" /> restart deck
+          </button>
+        </div>
+      )}
+
+      <p className="mt-3 text-[11px] leading-relaxed text-slate-600">
+        Cards you know come back after 1, 3, 7, 16, then 35 days. Cards you miss come back immediately. A few minutes a day beats hours the night before.
+      </p>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared helpers for drill + exam                                      */
+/* ------------------------------------------------------------------ */
+
+function normalize(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim()
+}
+
+/** Fuzzy match: exact, containment for short answers, or ≥60% token overlap for long ones. */
+function drillMatch(input: string, expected: string): boolean {
+  const a = normalize(input)
+  const b = normalize(expected)
+  if (!a) return false
+  if (a === b) return true
+  if (b.length <= 64 && b.includes(a)) return true
+  const ta = new Set(a.split(' ').filter((t) => t.length > 2))
+  if (ta.size === 0) return false
+  const tb = new Set(b.split(' '))
+  let hit = 0
+  ta.forEach((t) => { if (tb.has(t)) hit++ })
+  return hit / ta.size >= 0.6
+}
+
+/* ------------------------------------------------------------------ */
+/* Drill — type-the-answer recall (production recall friction)           */
+/* ------------------------------------------------------------------ */
+
+type DrillItem = { id: string; topic: string; prompt: string; answer: string; why?: string; kind: 'quiz' | 'card' }
+
+function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string) => void }) {
+  const s = useStore()
+  const [deck, setDeck] = useState<DrillItem[]>(() => buildDrillDeck('All', s.visitedLessons))
+  const [idx, setIdx] = useState(0)
+  const [input, setInput] = useState('')
+  const [result, setResult] = useState<boolean | null>(null)
+  const [score, setScore] = useState(0)
+  const [finished, setFinished] = useState(false)
+  const [deckKey, setDeckKey] = useState(0)
+
+  const topics = useMemo(
+    () => ['All', ...Array.from(new Set([
+      ...FLASHCARDS.map((c) => c.topic),
+      ...QUIZ.map((q) => q.topic),
+      ...lessonFlashcardItems(s.visitedLessons).map((c) => c.topic),
+      ...lessonQuizItems(s.visitedLessons).map((q) => q.topic),
+    ]))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.visitedLessons],
+  )
+  const item = deck.length ? deck[idx % deck.length] : null
+
+  const rebuild = (t: string) => { setTopic(t); setDeck(buildDrillDeck(t, s.visitedLessons)); setIdx(0); setInput(''); setResult(null); setScore(0); setFinished(false); setDeckKey((k) => k + 1) }
+
+  if (deck.length === 0) {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-[13px] text-slate-400">
+        No drill items for “{topic}” yet — this topic comes from lesson quizzes. Answer a few more lessons and it will populate here.
+        <div><button onClick={() => rebuild('All')} className="mt-3 rounded-md bg-cyan-600 px-3 py-1.5 text-[12.5px] font-bold text-white hover:bg-cyan-500">Drill all topics</button></div>
+      </div>
+    )
+  }
+
+  const submit = () => {
+    if (!item || result !== null) return
+    const ok = drillMatch(input, item.answer)
+    setResult(ok)
+    if (ok) setScore((v) => v + 1)
+    if (item.kind === 'quiz') s.recordQuizAnswer(item.id, ok)
+    else s.gradeFlash(item.id, ok)
+  }
+
+  const next = () => {
+    if (idx + 1 >= deck.length) { setFinished(true); return }
+    setIdx((i) => i + 1)
+    setInput('')
+    setResult(null)
+  }
+
+  if (finished) {
+    const pct = deck.length ? Math.round((score / deck.length) * 100) : 0
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
+        <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
+        <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{deck.length} recalled from memory ({pct}%)</div>
+        <p className="mt-1 text-[13px] text-slate-400">Typed recall beats recognition — anything you missed is now back in your Leitner queue.</p>
+        <button onClick={() => rebuild(topic)} className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">Drill again</button>
+      </div>
+    )
+  }
+
+  return (
+    <div key={deckKey}>
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {topics.map((t) => (
+          <button key={t} onClick={() => rebuild(t)} className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${topic === t ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'}`}>
+            {t}
+          </button>
+        ))}
+        <span className="ml-auto font-mono text-[11px] text-slate-500">{(idx % deck.length) + 1}/{deck.length} · score {score}</span>
+      </div>
+      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
+        <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${(deck.length ? ((idx % deck.length) / deck.length) * 100 : 0) }%` }} />
+      </div>
+      {item && (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+          <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500">
+            <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-slate-400">{item.topic}</span>
+            <span>{item.kind === 'quiz' ? 'multiple-choice, recalled from memory' : 'flashcard — type the answer'}</span>
+          </div>
+          <div className="text-[15px] font-semibold text-slate-100">{item.prompt}</div>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { result === null ? submit() : next() } }}
+            placeholder="Type your answer…"
+            disabled={result !== null}
+            autoFocus
+            className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-[13px] text-slate-100 outline-none focus:border-cyan-500 disabled:opacity-60"
+          />
+          {result !== null && (
+            <div className={`mt-3 rounded-lg border p-3 text-[12.5px] leading-relaxed ${result ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200' : 'border-red-500/50 bg-red-500/10 text-red-200'}`}>
+              <span className="font-bold">{result ? 'Correct. ' : 'Missed. '}</span>
+              {!result && <span className="text-slate-200">Expected: <b className="text-emerald-300">{item.answer}</b></span>}
+              {item.why && <div className="mt-1 text-slate-300">{item.why}</div>}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="mt-3 flex items-center gap-2">
+        {result === null ? (
+          <button onClick={submit} disabled={!input.trim()} className="rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500">Check (Enter)</button>
+        ) : (
+          <button onClick={next} className="flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">{idx + 1 >= deck.length ? 'See results' : 'Next'} <ChevronRight className="h-4 w-4" /></button>
+        )}
+        <button onClick={() => rebuild(topic)} className="ml-auto flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-300"><RotateCcw className="h-3.5 w-3.5" /> reshuffle</button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Drill deck: curated bank + every quiz question and flashcard from the
+ * lessons the learner has opened. Typed recall is the strongest encoding —
+ * misses flow straight back into the Leitner queue via gradeFlash/recordQuizAnswer.
+ */
+function buildDrillDeck(topic: string, visitedLessons: string[]): DrillItem[] {
+  const match = <T extends { topic: string }>(arr: T[]) => arr.filter((x) => topic === 'All' || x.topic === topic)
+  const qs: DrillItem[] = match(QUIZ).map((q) => ({ id: q.id, topic: q.topic, prompt: q.q, answer: q.options[q.answer], why: q.why, kind: 'quiz' as const }))
+  const fs: DrillItem[] = match(FLASHCARDS).map((c) => ({ id: c.id, topic: c.topic, prompt: c.front, answer: c.back, kind: 'card' as const }))
+  const lq: DrillItem[] = match(lessonQuizItems(visitedLessons)).map((q) => ({ id: q.id, topic: q.topic, prompt: q.q, answer: q.options[q.answer], why: q.why, kind: 'quiz' as const }))
+  const lf: DrillItem[] = match(lessonFlashcardItems(visitedLessons)).map((c) => ({ id: c.id, topic: c.topic, prompt: c.front, answer: c.back, kind: 'card' as const }))
+  return shuffle([...qs, ...fs, ...lq, ...lf])
+}
+
+/* ------------------------------------------------------------------ */
+/* Timed practice exam — 20 random questions, no feedback until the end  */
+/* ------------------------------------------------------------------ */
+
+const EXAM_LEN = 20
+const EXAM_SECONDS = 12 * 60
+
+/** Exam question shape — the quiz bank shape plus an optional source label. */
+interface ExamQ { id: string; topic: string; q: string; options: string[]; answer: number; why: string; source?: string }
+
+function buildExamPool(): ExamQ[] {
+  return [
+    ...QUIZ.map((q) => ({ id: q.id, topic: q.topic, q: q.q, options: q.options, answer: q.answer, why: q.why })),
+    ...lessonQuizItems().map((q) => ({
+      id: q.id, topic: q.topic, q: q.q, options: q.options, answer: q.answer,
+      why: q.why ?? `Review the "${q.lessonTitle}" lesson for the full explanation.`,
+      source: q.lessonTitle,
+    })),
+  ]
+}
+
+function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
+  const s = useStore()
+  const [phase, setPhase] = useState<'setup' | 'running' | 'done'>('setup')
+  const [qs, setQs] = useState<ExamQ[]>([])
+  const [answers, setAnswers] = useState<(number | null)[]>([])
+  const [idx, setIdx] = useState(0)
+  const [deadline, setDeadline] = useState(0)
+  const [now, setNow] = useState(Date.now())
+
+  useEffect(() => {
+    if (phase !== 'running') return
+    const t = setInterval(() => setNow(Date.now()), 500)
+    return () => clearInterval(t)
+  }, [phase])
+
+  useEffect(() => {
+    if (phase === 'running' && now >= deadline) finish()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, phase])
+
+  const start = () => {
+    const pool = buildExamPool()
+    const picked = shuffle(pool).slice(0, Math.min(EXAM_LEN, pool.length))
+    setQs(picked)
+    setAnswers(new Array(picked.length).fill(null))
+    setIdx(0)
+    setDeadline(Date.now() + EXAM_SECONDS * 1000)
+    setNow(Date.now())
+    setPhase('running')
+  }
+
+  const pick = (i: number) => {
+    if (phase !== 'running') return
+    setAnswers((a) => { const n = a.slice(); n[idx] = i; return n })
+  }
+
+  const finish = () => {
+    if (phase === 'done') return
+    qs.forEach((q, i) => { if (answers[i] !== null) s.recordQuizAnswer(q.id, answers[i] === q.answer) })
+    setPhase('done')
+  }
+
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000))
+  const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
+  const ss = String(remaining % 60).padStart(2, '0')
+
+  if (phase === 'setup') {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
+        <Timer className="mx-auto h-8 w-8 text-cyan-400" />
+        <div className="mt-2 text-xl font-extrabold text-slate-100">Practice exam</div>
+        <p className="mx-auto mt-1 max-w-md text-[13px] leading-relaxed text-slate-400">
+          {EXAM_LEN} random questions from the curated bank <b>and every lesson quiz</b> · {EXAM_SECONDS / 60} minutes · no feedback until you submit.
+          Simulates audit pressure: recall under time, then review every miss.
+        </p>
+        <button onClick={start} className="mt-4 rounded-md bg-cyan-600 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-500">Start exam</button>
+        <p className="mt-3 text-[11px] text-slate-600">Scores feed your weak-topic tracking, same as the quiz.</p>
+      </div>
+    )
+  }
+
+  if (phase === 'done') {
+    const correct = qs.filter((q, i) => answers[i] === q.answer).length
+    const pct = qs.length ? Math.round((correct / qs.length) * 100) : 0
+    const missed = qs.filter((q) => {
+      const i = qs.indexOf(q)
+      return answers[i] !== q.answer
+    })
+    const weakTopics = Array.from(new Set(missed.map((q) => q.topic))).slice(0, 3)
+    return (
+      <div>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center">
+          <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
+          <div className="mt-2 text-xl font-extrabold text-slate-100">{correct}/{qs.length} ({pct}%)</div>
+          <p className="mt-1 text-[13px] text-slate-400">{pct >= 80 ? 'Exam-ready. This is roughly the level a DPA audit expects you to operate at.' : pct >= 50 ? 'Passing — review the misses below, then drill the weak topics.' : 'Work the flashcards and drills, then retake.'}</p>
+          {weakTopics.length > 0 && (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {weakTopics.map((t) => (
+                <button key={t} onClick={() => onDrillTopic(t)} className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[12px] font-semibold text-amber-300 hover:bg-amber-500/20">{t} →</button>
+              ))}
+            </div>
+          )}
+          <button onClick={() => setPhase('setup')} className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">New exam</button>
+        </div>
+        <div className="mt-4 space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Full review</div>
+          {qs.map((q, i) => {
+            const ok = answers[i] === q.answer
+            return (
+              <div key={q.id} className={`rounded-xl border p-3 text-[12.5px] ${ok ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
+                <div className="font-semibold text-slate-200">{i + 1}. {q.q} <span className="ml-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">{q.topic}</span></div>
+                <div className="mt-1 text-slate-400">Your answer: <span className={ok ? 'text-emerald-300' : 'text-red-300'}>{answers[i] !== null ? q.options[answers[i]!] : '— skipped —'}</span>{!ok && <> · Correct: <span className="text-emerald-300">{q.options[q.answer]}</span></>}</div>
+                {!ok && <div className="mt-1 text-slate-500">{q.why}</div>}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const q = qs[idx]
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-500">
+        <span>Question {idx + 1} / {qs.length} · {q.topic}</span>
+        <span className={`font-mono ${remaining < 60 ? 'font-bold text-red-400' : 'text-cyan-300'}`}>{mm}:{ss}</span>
+      </div>
+      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
+        <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${(idx / qs.length) * 100}%` }} />
+      </div>
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="text-[15px] font-semibold text-slate-100">{q.q}</div>
+        <div className="mt-3 space-y-2">
+          {q.options.map((opt, i) => (
+            <button key={i} onClick={() => pick(i)} className={`block w-full rounded-lg border px-3 py-2 text-left text-[13px] transition-colors ${answers[idx] === i ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
+              <span className="mr-2 font-mono text-slate-500">{String.fromCharCode(65 + i)}.</span>{opt}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <button onClick={() => setIdx((v) => Math.max(0, v - 1))} disabled={idx === 0} className="flex items-center gap-1 rounded-md border border-slate-700 px-3 py-2 text-[13px] font-semibold text-slate-300 hover:text-white disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> Prev</button>
+        {idx + 1 < qs.length ? (
+          <button onClick={() => setIdx((v) => v + 1)} className="flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">Next <ChevronRight className="h-4 w-4" /></button>
+        ) : (
+          <button onClick={finish} className="rounded-md bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-500">Submit exam</button>
+        )}
+        <button onClick={finish} className="ml-auto text-[12px] text-slate-500 hover:text-slate-300">end early & submit</button>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Quiz runner — per-question stats feed weak-topic drills               */
+/* ------------------------------------------------------------------ */
+
+function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
+  const s = useStore()
+  const [idx, setIdx] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [score, setScore] = useState(0)
+  const [finished, setFinished] = useState(false)
+
+  const q = QUIZ[idx % QUIZ.length]
+
+  const pick = (i: number) => {
+    if (picked !== null) return
+    setPicked(i)
+    const correct = i === q.answer
+    if (correct) setScore((v) => v + 1)
+    s.recordQuizAnswer(q.id, correct)
+  }
+
+  const next = () => {
+    if (idx + 1 >= QUIZ.length) { setFinished(true); return }
+    setIdx((v) => v + 1)
+    setPicked(null)
+  }
+
+  const restart = () => { setIdx(0); setPicked(null); setScore(0); setFinished(false) }
+
+  // Weak topics from lifetime quiz stats: topics where wrong answers dominate.
+  // Includes lesson-quiz misses aggregated by their @@concepts tags.
+  const weakTopics = useMemo(() => {
+    const agg: Record<string, { correct: number; wrong: number }> = {}
+    const merge = (src: Record<string, { correct: number; wrong: number }>) => {
+      for (const [t, v] of Object.entries(src)) {
+        const a = (agg[t] ??= { correct: 0, wrong: 0 })
+        a.correct += v.correct
+        a.wrong += v.wrong
+      }
+    }
+    const bankAgg: Record<string, { correct: number; wrong: number }> = {}
+    for (const qq of QUIZ) {
+      const st = s.quizStats[qq.id]
+      if (!st) continue
+      const a = (bankAgg[qq.topic] ??= { correct: 0, wrong: 0 })
+      a.correct += st.correct
+      a.wrong += st.wrong
+    }
+    merge(bankAgg)
+    merge(conceptStatsFromLessons(s.quizStats))
+    return Object.entries(agg)
+      .filter(([, v]) => v.wrong > 0 && v.wrong >= v.correct)
+      .sort((a, b) => b[1].wrong - a[1].wrong)
+      .slice(0, 3)
+      .map(([t]) => t)
+  }, [s.quizStats])
+
+  if (finished) {
+    const pct = Math.round((score / QUIZ.length) * 100)
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
+        <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
+        <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{QUIZ.length} correct ({pct}%)</div>
+        <p className="mt-1 text-[13px] text-slate-400">
+          {pct >= 80
+            ? 'Audit-ready. Go build the capstone projects.'
+            : pct >= 50
+              ? 'Solid foundation — drill the weak topics below, then retake.'
+              : 'Work the flashcards first; the quiz will click after a Leitner cycle or two.'}
+        </p>
+        {weakTopics.length > 0 && (
+          <div className="mt-4">
+            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Your weakest topics — drill them</div>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {weakTopics.map((t) => (
+                <button key={t} onClick={() => onDrillTopic(t)} className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[12px] font-semibold text-amber-300 hover:bg-amber-500/20">
+                  {t} →
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <button onClick={restart} className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">
+          Retake quiz
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-500">
+        <span>Question {(idx % QUIZ.length) + 1} / {QUIZ.length} · {q.topic}</span>
+        <span className="font-mono text-cyan-300">score {score}</span>
+      </div>
+      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
+        <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${((idx % QUIZ.length) / QUIZ.length) * 100}%` }} />
+      </div>
+
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="text-[15px] font-semibold text-slate-100">{q.q}</div>
+        <div className="mt-3 space-y-2">
+          {q.options.map((opt, i) => {
+            let cls = 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
+            if (picked !== null) {
+              if (i === q.answer) cls = 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
+              else if (i === picked) cls = 'border-red-500/60 bg-red-500/10 text-red-200'
+              else cls = 'border-slate-800 bg-slate-900/50 text-slate-500'
+            }
+            return (
+              <button key={i} onClick={() => pick(i)} className={`block w-full rounded-lg border px-3 py-2 text-left text-[13px] transition-colors ${cls}`}>
+                <span className="mr-2 font-mono text-slate-500">{String.fromCharCode(65 + i)}.</span>{opt}
+              </button>
+            )
+          })}
+        </div>
+        {picked !== null && (
+          <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3 text-[12.5px] leading-relaxed text-slate-300">
+            <span className={picked === q.answer ? 'font-bold text-emerald-400' : 'font-bold text-red-400'}>
+              {picked === q.answer ? 'Correct. ' : 'Not quite. '}
+            </span>
+            {q.why}
+          </div>
+        )}
+      </div>
+
+      {picked !== null && (
+        <button onClick={next} className="mt-3 flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">
+          {idx + 1 >= QUIZ.length ? 'See results' : 'Next question'} <ChevronRight className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  )
+}

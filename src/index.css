@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #0b0e14;
+  color: #e6e9f0;
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a3142 transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #2a3142; border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* Code editor textarea */
+.code-area {
+  font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+/* Light-mode ShopDemo iframe-ish surface */
+.shopdemo {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+/* Subtle pulse for FAIL audit entries */
+@keyframes failpulse {
+  0% { background-color: rgba(239, 68, 68, 0.25); }
+  100% { background-color: transparent; }
+}
+.audit-fail-new { animation: failpulse 1.2s ease-out 1; }

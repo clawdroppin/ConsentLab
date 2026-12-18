@@ -1,0 +1,202 @@
+@@lesson eng4_spa_perf_a11y SPAs, Performance & Accessibility
+@@concepts spa, performance, a11y
+@@text
+The banner you built works on a static page. Now make it survive the three production realities that break naive implementations: client-side routing, page-weight budgets, and users who cannot see or click your beautiful banner.
+
+## Learn it by running it
+
+Run each block, then read the prose — the code is the concept.
+
+**1. Consent lives in a store, not the DOM.** Route changes never reset it:
+
+```javascript
+const store = { consent: null };
+function navigate(route) {
+  // route change: the store survives; the banner component re-reads it
+  return `route=${route}, consent=${JSON.stringify(store.consent)}`;
+}
+store.consent = { analytics: true };
+console.log(navigate("/checkout"));
+console.log(navigate("/about")); // same consent — no re-prompt
+```
+
+**2. Virtual pageviews are consent-gated.** A route change fires an analytics hit *only if* analytics consent is granted:
+
+```javascript
+const sent = [];
+function virtualPageview(route, consent) {
+  if (consent.analytics) sent.push(route);
+}
+const consent = { analytics: false };
+virtualPageview("/cart", consent);
+console.log("pre-consent hits:", sent.length);
+consent.analytics = true;
+virtualPageview("/checkout", consent);
+console.log("post-consent hits:", sent);
+```
+
+**3. Fail closed.** If the CMP script itself fails to load, nothing non-essential fires — the site stays usable, tracking is silent:
+
+```javascript
+function defaultsWhenCmpMissing() { return { essential: true, functional: false, analytics: false, marketing: false }; }
+console.log("fail-closed defaults:", JSON.stringify(defaultsWhenCmpMissing()));
+```
+
+**4. Contrast ratio, computed.** WCAG AA needs 4.5:1 for text — your dark IDE aesthetic must not bleed into legal text:
+
+```javascript
+function lum(hex) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const [r, g, b] = c.map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) { const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x); return (l1 + 0.05) / (l2 + 0.05); }
+console.log("#94a3b8 on #0f172a:", contrast("#94a3b8", "#0f172a").toFixed(2), "- AA needs 4.5");
+```
+
+**5. The test matrix that proves it all.** {region} × {GPC} × {first visit/returning} × {keyboard} — enumerate it:
+
+```javascript
+const regions = ["EU", "US"];
+const gpc = [true, false];
+const visits = ["first", "returning"];
+const cases = regions.flatMap((r) => gpc.flatMap((g) => visits.map((v) => `${r}|gpc=${g}|${v}`)));
+console.log("QA cases:", cases.length, "- this matrix IS your production QA plan");
+```
+
+## SPAs: the consent state must outlive the route
+
+In React/Vue/etc., a full-page reload is the exception, not the rule. Consequences:
+- **Consent state lives in a store, not the DOM.** The banner component subscribes to the consent store; route changes never reset it.
+- **Script promotion must be route-aware.** When a blocked tracker is promoted after consent, it must survive navigation (append to `document.head` once, guard with the fired-set from eng1).
+- **Pageview tracking**: in an SPA, "pageview" is a route change. Your analytics bridge must dispatch a virtual pageview on route change *only if* analytics consent is granted — and must not double-count on re-renders.
+- **Hydration/SSR**: the banner must not flash for users who already consented (read persisted state before first paint, or render server-side with the cookie).
+- **Race conditions**: a user clicks Accept while a route transition is in flight → the promoted script must attach to the *new* document context, not a discarded one.
+
+## Performance: the banner is part of the page-weight story
+
+- **Lazy-load the CMP itself.** A 200KB consent library on every page is its own tax. Load it deferred; block trackers until it initializes (fail-closed).
+- **CLS discipline**: an overlay banner that pops in after layout shifts content = Core Web Vitals penalty. Reserve space or use a non-shifting placement (bottom bar with fixed height, or pre-rendered hidden).
+- **Font/render blocking**: never make consent a render-blocking resource. The page must be usable (and auditable) with the CMP script failed to load — fail-closed means *nothing* non-essential fires, not that the site breaks.
+- **Measure the block**: every blocked tracker still costs DNS/TLS if you preconnect. Audit the `<head>` for hints pointing at blocked domains.
+
+## Accessibility: a consent banner is a modal dialog with legal weight
+
+If a keyboard or screen-reader user cannot operate your banner, you have both an a11y failure and a consent-validity failure (consent must be an unambiguous action *by that user*).
+
+The checklist that passes axe + real users:
+- **Focus management**: move focus into the banner on open; trap focus within it; return focus to the trigger on close.
+- **Roles**: `role="dialog" aria-modal="true" aria-labelledby=...`; the reject button must be a real `<button>`, not a styled div.
+- **Labels**: every toggle has an accessible name; state changes are announced (`aria-pressed` or `role="switch"` with `aria-checked`).
+- **Contrast**: WCAG AA 4.5:1 for text — your dark IDE aesthetic must not bleed into the banner's legal text.
+- **Reduced motion**: respect `prefers-reduced-motion` for slide-ins.
+- **Keyboard parity**: Tab/Enter/Space/Escape all work; Escape = reject in opt-in regimes only where lawfully sensible (many CMPs map Escape to "close without consenting" = no consent, which is valid).
+- **Screen reader order**: the choice must be announced *before* the user can accidentally accept — never auto-focus the Accept button.
+
+## The integration test that proves it all
+
+Write one test matrix: {region: EU/US} × {GPC on/off} × {first visit/returning} × {keyboard/screen reader} and assert: correct regime behavior, zero pre-consent requests, focus trapped, state persisted, revoke path reachable. That matrix *is* your production QA plan — and the shape of the final capstone project.
+
+@@quiz
+In an SPA, a user consents to analytics on route A, then navigates to route B. What must happen for correct tracking?
+* The consent store persists across routes; a virtual pageview fires on B only because analytics consent is granted
+- Consent resets on every route change
+- The banner reappears on B
+- Analytics cookies are route-scoped
+? Consent lives in app state, not the DOM. Route changes are virtual pageviews gated by the persisted consent object.
+
+@@quiz
+Why should a CMP fail closed when its own script fails to load?
+* Because no consent exists, so nothing non-essential may fire — the site must remain usable but silent
+- Because the browser will block the page anyway
+- To save bandwidth
+- Because CSP requires it
+? Fail-closed = absence of consent defaults to blocking everything. Usability of the site itself is preserved; tracking is silent.
+
+@@quiz
+Which a11y failure simultaneously breaks consent validity?
+* A screen-reader user cannot operate the toggle-based banner (no accessible name, focus not trapped)
+- The banner uses 20px font
+- The banner has a close X button
+- The banner is bottom-anchored
+? If the user cannot express an unambiguous affirmative action, the consent is not validly obtained — a11y failure IS a legal failure.
+
+@@drill
+List the three Core Web Vitals metrics a consent banner can damage (hint: the big three of 2026).
+= LCP, CLS, INP
+= largest contentful paint, cumulative layout shift, interaction to next paint
+? LCP (render-blocking CMP), CLS (overlay shifts layout), INP (heavy JS on interaction).
+
+@@flashcards
+Fail-closed :: CMP script failed → nothing non-essential fires; site stays usable
+Virtual pageview :: SPA route change = analytics event, gated by consent
+Focus trap :: keyboard focus cycles inside the banner dialog while open
+aria-modal :: marks the banner as a modal for assistive tech
+CLS :: layout shift from a late-popping overlay — reserve space or fixed bar
+prefers-reduced-motion :: honor it for banner slide-ins
+Hydration flash :: banner visible to already-consented users — read state pre-paint
+Test matrix :: region × GPC × visit-type × a11y = the production QA plan
+
+@@exercise Warm-up: Does this contrast pass AA?
+WCAG AA requires a contrast ratio of at least 4.5:1 for normal text. Write `meetsAA(ratio)` that returns `true` when `ratio >= 4.5`, `false` otherwise.
+@@starter
+function meetsAA(ratio) {
+  throw new Error("TODO: implement meetsAA");
+}
+@@tests
+check(meetsAA(7), true, "7:1 passes comfortably");
+check(meetsAA(4.5), true, "exactly 4.5 passes (boundary is inclusive)");
+check(meetsAA(4.49), false, "4.49 fails");
+check(meetsAA(1), false, "1:1 (invisible text) fails");
+@@hint
+One comparison: `ratio >= 4.5`. The boundary case (exactly 4.5) is a classic off-by-one trap.
+@@solution
+function meetsAA(ratio) {
+  return ratio >= 4.5;
+}
+@@exercise Warm-up: Is the audit a pass?
+The audit pattern used everywhere in this app: collect issues into an array, and the result passes only when the array is empty. Write `passes(issues)` that returns `true` when `issues` is an empty array, `false` otherwise.
+@@starter
+function passes(issues) {
+  throw new Error("TODO: implement passes");
+}
+@@tests
+check(passes([]), true, "no issues = pass");
+check(passes(["low contrast"]), false, "one issue = fail");
+check(passes(["a", "b", "c"]), false, "many issues = fail");
+@@hint
+`issues.length === 0`. The capstone applies this exact reduction after collecting six possible issues.
+@@solution
+function passes(issues) {
+  return issues.length === 0;
+}
+@@exercise Write an a11y banner audit
+Write `auditBannerA11y(banner)` returning `{ pass: boolean, issues: string[] }`. `banner` = `{ focusTrapped: boolean, focusRestored: boolean, rejectIsButton: boolean, togglesLabeled: boolean, contrastRatio: number, autoFocusAccept: boolean }`. Issues to emit (exact strings): `'focus not trapped'` when `!focusTrapped`; `'focus not restored'` when `!focusRestored`; `'reject not a button'` when `!rejectIsButton`; `'unlabeled toggle'` when `!togglesLabeled`; `'low contrast'` when `contrastRatio < 4.5`; `'auto-focus on accept'` when `autoFocusAccept`. `pass` is true only when `issues` is empty.
+@@starter
+function auditBannerA11y(banner) {
+  throw new Error("TODO: auditBannerA11y");
+}
+@@tests
+const good = { focusTrapped: true, focusRestored: true, rejectIsButton: true, togglesLabeled: true, contrastRatio: 7, autoFocusAccept: false };
+check(auditBannerA11y(good).pass, true, "good banner passes");
+check(auditBannerA11y(good).issues.length, 0, "no issues");
+const bad = { focusTrapped: false, focusRestored: false, rejectIsButton: false, togglesLabeled: false, contrastRatio: 2.1, autoFocusAccept: true };
+const res = auditBannerA11y(bad);
+check(res.pass, false, "bad banner fails");
+check(res.issues.length, 6, "all six issues");
+check(res.issues.includes('low contrast'), true, "contrast issue");
+check(res.issues.includes('auto-focus on accept'), true, "autofocus issue");
+check(auditBannerA11y({ ...good, contrastRatio: 4.5 }).pass, true, "4.5 passes (AA boundary)");
+@@hint
+Push exact strings conditionally; pass = issues.length === 0. Contrast boundary is >= 4.5.
+@@solution
+function auditBannerA11y(banner) {
+  const issues = [];
+  if (!banner.focusTrapped) issues.push('focus not trapped');
+  if (!banner.focusRestored) issues.push('focus not restored');
+  if (!banner.rejectIsButton) issues.push('reject not a button');
+  if (!banner.togglesLabeled) issues.push('unlabeled toggle');
+  if (banner.contrastRatio < 4.5) issues.push('low contrast');
+  if (banner.autoFocusAccept) issues.push('auto-focus on accept');
+  return { pass: issues.length === 0, issues };
+}

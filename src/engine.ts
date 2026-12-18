@@ -1,0 +1,373 @@
+import type { Category, CheckResult, ConsentCategories, ConsentRecord, NetworkEntry, Region } from './types'
+
+export const POLICY_VERSION_START = 3
+
+/* ------------------------------------------------------------------ */
+/* Tracker registry — the fake ShopDemo's real backend trackers        */
+/* ------------------------------------------------------------------ */
+
+export interface TrackerDef {
+  id: string
+  name: string
+  url: string
+  host: string
+  category: Category
+  cookie: string
+  purpose: string
+}
+
+export const TRACKERS: TrackerDef[] = [
+  {
+    id: 'sid', name: 'sid', url: 'https://shopdemo.io/cart/session', host: 'shopdemo.io',
+    category: 'essential', cookie: 'sid=8f3a…c21', purpose: 'First-party session / cart continuity. Strictly necessary — no consent required (ePrivacy Art. 5(3), GDPR Recital 32).',
+  },
+  {
+    id: 'stripe', name: '__stripe_mid', url: 'https://js.stripe.com/v3/', host: 'stripe.com',
+    category: 'essential', cookie: '__stripe_mid=9b1e…44d0', purpose: 'Payment fraud prevention set by the PSP. Necessary for the contract — no consent required.',
+  },
+  {
+    id: 'ga', name: '_ga', url: 'https://www.google-analytics.com/g/collect?v=2&tid=G-DEMO', host: 'google-analytics.com',
+    category: 'analytics', cookie: '_ga=GA1.2.1051…87', purpose: 'Google Analytics 4 visitor statistics. In the EU this is NOT exempt — prior opt-in required (CJEU Planet49, C-673/17 line of case law).',
+  },
+  {
+    id: 'hj', name: 'hj-session', url: 'https://cdn.hjassets.com/146132/hj.js', host: 'hjassets.com',
+    category: 'functional', cookie: 'hjSessionUser_146132=eyJ…', purpose: 'Session recording / UX analytics. Treated as non-essential in the EU → prior opt-in.',
+  },
+  {
+    id: 'fb', name: '_fbp', url: 'https://connect.facebook.net/en_US/fbevents.js', host: 'connect.facebook.net',
+    category: 'marketing', cookie: '_fbp=fb.1.1700…9221', purpose: 'Meta ad pixel. Marketing category → prior opt-in in EU; in the US it is a "sale/share" issue governed by opt-out + GPC.',
+  },
+]
+
+export const COOKIELESS_PING = {
+  id: 'ping', name: 'First-party telemetry ping', url: 'https://shopdemo.io/telemetry/ping', host: 'shopdemo.io',
+}
+
+/* Module 1 answer key ------------------------------------------------- */
+
+export interface L1Answer { category: Category; eu: boolean; us: boolean }
+export type L1Answers = Record<string, L1Answer>
+
+export const L1_KEY: L1Answers = {
+  sid: { category: 'essential', eu: false, us: false },
+  stripe: { category: 'essential', eu: false, us: false },
+  ga: { category: 'analytics', eu: true, us: false },
+  hj: { category: 'functional', eu: true, us: false },
+  fb: { category: 'marketing', eu: true, us: false },
+}
+
+export function emptyL1Answers(): L1Answers {
+  const out: L1Answers = {}
+  for (const t of TRACKERS) out[t.id] = { category: 'essential', eu: false, us: false }
+  return out
+}
+
+/* ------------------------------------------------------------------ */
+/* Consent engine — decides what fires, given region / GPC / consent    */
+/* ------------------------------------------------------------------ */
+
+export function trackerStatus(
+  t: TrackerDef,
+  region: Region,
+  gpc: boolean,
+  consent: ConsentRecord | null,
+  adMatching = false,
+): 'FIRED' | 'BLOCKED' {
+  if (t.category === 'essential') return 'FIRED' // exempt everywhere
+  if (region === 'JP') {
+    // Japan is NOTICE-FIRST: 外部送信規律 (電気通信事業法 27-12) makes
+    // publication the legal baseline — external sends RUN, they are not
+    // blocked by default. GPC is a US/California signal with no legal
+    // effect under APPI. The real consent trigger is Article 31: when a
+    // recipient MATCHES the data, consent is required (the recipient
+    // obtains it; the source confirms + records per Art. 30).
+    if (adMatching && t.category === 'marketing') {
+      return consent?.categories.marketing ? 'FIRED' : 'BLOCKED'
+    }
+    return 'FIRED'
+  }
+  if (gpc && t.category === 'marketing') return 'BLOCKED' // GPC = opt-out of sale/sharing, honored by law in CA
+  if (consent) return consent.categories[t.category as keyof ConsentCategories] ? 'FIRED' : 'BLOCKED'
+  // No explicit choice yet:
+  //  EU  → prior opt-in: everything non-essential is blocked
+  //  US  → opt-out default: trackers fire until the visitor opts out
+  return region === 'US' ? 'FIRED' : 'BLOCKED'
+}
+
+/**
+ * A consent receipt written for an OLDER policy version is not valid
+ * consent: the banner must re-prompt, and gating falls back to the
+ * regime default until the visitor decides again.
+ */
+export function activeConsent(consent: ConsentRecord | null, policyVersion: number): ConsentRecord | null {
+  if (!consent) return null
+  return consent.version >= policyVersion ? consent : null
+}
+
+/** Optional simulation parameters shared by the network/jar/scan views. */
+export interface SimOpts {
+  /** Current cookie-policy version; receipts below it are stale → invalid. Defaults to 0 (no staleness check). */
+  policyVersion?: number
+  /** JP only: has the 外部送信規律 notice been published? */
+  noticePublished?: boolean
+  /** JP only: is an ad platform matching the data (Art. 31)? */
+  adMatching?: boolean
+}
+
+export function snapshotNetwork(region: Region, gpc: boolean, consent: ConsentRecord | null, opts: SimOpts = {}): NetworkEntry[] {
+  const now = new Date()
+  const time = now.toTimeString().slice(0, 8)
+  const active = activeConsent(consent, opts.policyVersion ?? 0)
+  const stale = consent !== null && active === null
+  const adMatching = !!opts.adMatching
+  const entries: NetworkEntry[] = []
+  for (const t of TRACKERS) {
+    const status = trackerStatus(t, region, gpc, active, adMatching)
+    let note: string
+    if (status === 'BLOCKED') {
+      note = adMatching && region === 'JP' && t.category === 'marketing'
+        ? 'Blocked: Art. 31 — recipient matching requires consent'
+        : stale
+          ? 'Blocked: stored consent is stale (policy changed) — re-prompt required'
+          : gpc && t.category === 'marketing'
+            ? 'Blocked: GPC signal honored'
+            : 'Blocked: no consent for this category'
+    } else if (region === 'JP' && t.category !== 'essential' && opts.noticePublished !== true) {
+      note = `${t.cookie} — ⚠ FIRES, but 外部送信規律 violation until a plain-Japanese notice is published`
+    } else {
+      note = t.cookie
+    }
+    entries.push({
+      id: `${t.id}-${time}`,
+      time,
+      method: t.category === 'marketing' || t.category === 'analytics' ? 'POST' : 'GET',
+      url: t.url,
+      host: t.host,
+      category: t.category,
+      status,
+      note,
+    })
+  }
+  // First-party, cookieless telemetry — fires regardless, sets no cookie
+  entries.push({
+    id: `ping-${time}`,
+    time,
+    method: 'POST',
+    url: COOKIELESS_PING.url,
+    host: COOKIELESS_PING.host,
+    category: 'first-party',
+    status: 'COOKIELESS',
+    note: 'Cookieless ping — no storage access, generally outside ePrivacy cookie rules',
+  })
+  return entries
+}
+
+export function cookieJar(region: Region, gpc: boolean, consent: ConsentRecord | null, opts: SimOpts = {}): string {
+  const active = activeConsent(consent, opts.policyVersion ?? 0)
+  return TRACKERS
+    .filter((t) => trackerStatus(t, region, gpc, active, !!opts.adMatching) === 'FIRED')
+    .map((t) => t.cookie)
+    .join('; ')
+}
+
+/* ------------------------------------------------------------------ */
+/* Compliance scan — the Audit Log's automated rule engine              */
+/* ------------------------------------------------------------------ */
+
+export interface ScanContext {
+  region: Region
+  gpc: boolean
+  consent: ConsentRecord | null
+  policyVersion: number
+  lab2Draft: string
+  lab7Done: boolean
+  /** JP only: 外部送信規律 notice published? */
+  noticePublished?: boolean
+  /** JP only: ad platform matching (Art. 31)? */
+  adMatching?: boolean
+}
+
+export function complianceScan(ctx: ScanContext): CheckResult[] {
+  const out: CheckResult[] = []
+  const { region, gpc, consent, policyVersion } = ctx
+  const adMatching = !!ctx.adMatching
+  // A stale receipt (older policy version) is NOT valid consent — gate on
+  // the activated record so the scan and the Network tab agree.
+  const active = activeConsent(consent, policyVersion)
+  const snap = snapshotNetwork(region, gpc, consent, { policyVersion, noticePublished: ctx.noticePublished, adMatching })
+
+  // 1. Regime enforcement — verified against the ACTUAL network snapshot,
+  //    not re-derived from the same rules (a real assertion, not a rubber stamp).
+  if (region === 'EU') {
+    const violators = snap.filter(
+      (n) => n.category !== 'essential' && n.category !== 'first-party' && n.status === 'FIRED'
+        && (!active || active.categories[n.category as keyof ConsentCategories] !== true),
+    )
+    out.push({
+      ok: violators.length === 0,
+      label: violators.length === 0
+        ? active === null
+          ? 'PASS: EU prior opt-in enforced — no non-essential tracker fires before consent'
+          : 'PASS: EU consent recorded — trackers fire only for categories the visitor approved'
+        : `FAIL: prior opt-in violated — ${violators[0].host} (${violators[0].category}) fired without valid consent`,
+    })
+  } else if (region === 'US') {
+    out.push({
+      ok: true,
+      label: 'PASS: US opt-out regime — trackers may fire by default, but "Do Not Sell/Share" + GPC must be honored',
+    })
+  } else {
+    out.push({
+      ok: true,
+      label: 'INFO: Japan notice-first regime — 外部送信規律 publication is the baseline; external sends may run (legality checked below)',
+    })
+    // 1b. JP — 外部送信規律: the notice is the baseline compliance route.
+    const noticeOk = ctx.noticePublished === true
+    out.push({
+      ok: noticeOk,
+      label: noticeOk
+        ? 'PASS: 外部送信規律 — plain-Japanese notice published (data sent, recipient, purpose); external sends are lawful'
+        : 'FAIL: 外部送信規律 violation — data goes to third parties (GA, Hotjar, Meta) with NO published notice. Firing is NOT lawful until you publish.',
+    })
+    // 1c. JP — Article 31 matching (only when the simulation is on).
+    if (adMatching) {
+      const fb = snap.find((n) => n.host === 'connect.facebook.net')
+      const firedWithoutConsent = !!fb && fb.status === 'FIRED' && active?.categories.marketing !== true
+      out.push({
+        ok: !firedWithoutConsent,
+        label: firedWithoutConsent
+          ? 'FAIL: Art. 31 — ad platform is matching cookie data but no consent is on file; marketing tags must not run'
+          : active?.categories.marketing === true
+            ? 'PASS: Art. 31 — matching consent on file; recipient obtained it, source confirmed + recorded (Art. 30)'
+            : 'PASS: Art. 31 — marketing blocked until consent (recipient obtains it, source confirms + records)',
+      })
+    }
+  }
+
+  // 2. GPC honored — a US/California signal; meaningless under APPI.
+  if (gpc && region === 'JP') {
+    out.push({
+      ok: true,
+      label: 'INFO: GPC is a US signal — no legal effect under APPI; marketing is NOT suppressed by it in Japan',
+    })
+  } else if (gpc) {
+    const fbBlocked = trackerStatus(TRACKERS.find((t) => t.id === 'fb')!, region, gpc, active, adMatching) === 'BLOCKED'
+    out.push({ ok: fbBlocked, label: fbBlocked ? 'PASS: GPC signal honored — marketing/sale tags suppressed' : 'FAIL: GPC signaled but marketing tags still fire!' })
+  } else {
+    out.push({ ok: true, label: 'INFO: GPC not signaled by this browser profile' })
+  }
+
+  // 3. Consent receipt freshness / versioning
+  if (consent) {
+    out.push({
+      ok: consent.version >= policyVersion,
+      label: consent.version >= policyVersion
+        ? `PASS: consent receipt matches current policy v${consent.version}`
+        : `FAIL: stored consent is for policy v${consent.version} but current is v${policyVersion} — banner must re-prompt`,
+    })
+    const ageDays = (Date.now() - consent.timestamp) / 86400000
+    out.push({
+      ok: ageDays <= 365,
+      label: ageDays <= 365
+        ? `PASS: consent is ${Math.max(1, Math.round(ageDays))}d old — inside the 12-month re-consent window`
+        : 'FAIL: consent older than 12 months — re-engagement required',
+    })
+    out.push({
+      ok: typeof consent.consentId === 'string' && consent.consentId.length >= 8,
+      label: 'PASS: tamper-evident consent receipt carries a unique consentId',
+    })
+  } else {
+    out.push({ ok: true, label: 'INFO: no consent decision recorded yet' })
+  }
+
+  // 4. Choice symmetry (Module 2 draft)
+  const sym = darkPatternChecks(ctx.lab2Draft)
+  const symFail = sym.filter((c) => !c.ok)
+  out.push({
+    ok: symFail.length === 0,
+    label: symFail.length === 0
+      ? 'PASS: banner choice symmetry — equal-weight reject, no pre-ticked boxes, X ≠ consent'
+      : `FAIL: dark patterns present — ${symFail[0].label}`,
+  })
+
+  // 5. Revocation path
+  out.push({
+    ok: ctx.lab7Done,
+    label: ctx.lab7Done
+      ? 'PASS: persistent revocation control available (Consent Mode v2 wired)'
+      : 'WARN: no persistent "cookie preferences" revocation control yet (Lab 7)',
+  })
+
+  return out
+}
+
+/* ------------------------------------------------------------------ */
+/* Module 2 dark-pattern static analysis (shared by Lab 2 + scan)       */
+/* ------------------------------------------------------------------ */
+
+export function darkPatternChecks(html: string): CheckResult[] {
+  const checks: CheckResult[] = []
+  const src = html || ''
+
+  // 1. Reject control must be a real <button> with data-action="reject"
+  const rejectBtn = /<button[^>]*data-action=["']reject["'][^>]*>/i.exec(src)
+  checks.push({
+    ok: !!rejectBtn,
+    label: '"Reject All" is a real <button data-action="reject"> (not a buried link)',
+  })
+
+  // 2. No pre-ticked checkboxes
+  const preTicked = /<input[^>]*\bchecked\b/i.test(src)
+  checks.push({ ok: !preTicked, label: 'No pre-ticked checkboxes (GDPR Art. 4(11) — consent must be a free, specific, informed action)' })
+
+  // 3. Close / X button must NOT record consent
+  const closeTags = src.match(/<[a-z]+[^>]*data-action=["']close["'][^>]*>/gi) || []
+  const closeSaves = closeTags.some((tag) => /saveconsent|accept/i.test(tag))
+  checks.push({
+    ok: closeTags.length > 0 && !closeSaves,
+    label: 'Closing via X / dismiss does NOT count as consent',
+  })
+
+  // 4. Visual symmetry: reject button is styled like a real control
+  const styled = !!rejectBtn && /class=["'][^"']*\S+\s+\S+[^"']*["']/.test(rejectBtn![0])
+  checks.push({ ok: styled, label: '"Reject All" has equal visual weight (a styled control, not grey micro-text)' })
+
+  // 5. Accept control present and wired
+  checks.push({
+    ok: /data-action=["']accept["']/i.test(src),
+    label: '"Accept All" control present and wired (data-action="accept")',
+  })
+
+  // 6. No forced-continuity / manipulative copy
+  const manipulative = /\b(must accept|you have no choice|accept to continue browsing|by closing you accept)\b/i.test(src)
+  checks.push({ ok: !manipulative, label: 'No manipulative / forced-continuity copy' })
+
+  return checks
+}
+
+/* ------------------------------------------------------------------ */
+/* Safe execution of learner code                                       */
+/* ------------------------------------------------------------------ */
+
+export function runLearner<T>(
+  code: string,
+  body: string,
+): { ok: boolean; value?: T; error?: string } {
+  try {
+    // eslint-disable-next-line no-new-func
+    const fn = new Function(`"use strict";\n${code}\n${body}`)
+    const value = fn() as T
+    return { ok: true, value }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export function genConsentId(): string {
+  const rnd = Math.random().toString(36).slice(2, 10)
+  return `cnsl_${Date.now().toString(36)}_${rnd}`
+}
+
+export function fmtTime(d = new Date()): string {
+  return d.toTimeString().slice(0, 8)
+}

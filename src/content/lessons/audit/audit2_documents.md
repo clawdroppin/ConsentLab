@@ -1,0 +1,202 @@
+@@lesson audit2_documents DPA, ROPA & DPIA Documentation
+@@concepts dpia, ropa, dpa, documentation
+@@text
+Auditors don't just test behavior — they read documents. The three artifacts every organization must be able to produce (and a CMP engineer must understand deeply) are the **DPA** (Data Processing Agreement), the **ROPA** (Record of Processing Activities), and the **DPIA** (Data Protection Impact Assessment).
+
+## Learn it by running it
+
+Run each block, then read the prose — the code is the concept.
+
+**1. The document triangle as data.** Three documents, three jobs — check the chain:
+
+```javascript
+const triangle = { ROPA: "map", DPA: "contracts", DPIA: "risk" };
+function chainComplete(docs) { return Object.keys(triangle).every((k) => docs.includes(k)); }
+console.log(chainComplete(["ROPA", "DPA", "DPIA"]), chainComplete(["ROPA", "DPA"])); // missing DPIA -> false
+```
+
+**2. A vendor without a DPA is an unlawful processor.** Make DPA status a required registry field:
+
+```javascript
+const vendors = [
+  { id: "analytics-x", dpa: true },
+  { id: "pixel-y", dpa: false }, // unlawful processor
+];
+const unlawful = vendors.filter((v) => !v.dpa);
+console.log("unlawful processors:", unlawful.map((v) => v.id));
+```
+
+**3. ROPA rows: one per processing activity.** Your cookie taxonomy becomes legally real here:
+
+```javascript
+function ropaRow(category, basis, retention) {
+  return { activity: `store/${category}`, basis, retention };
+}
+const ropa = [ropaRow("essential", "legitimate interest", "session"), ropaRow("marketing", "consent", "12 months")];
+console.log(ropa.length, "ROPA rows — the map a DPA audit asks for first");
+```
+
+**4. DPIA triggers are risk-based, not count-based.** Cookie count is not the trigger:
+
+```javascript
+function needsDpia(process) {
+  return process.largeScaleProfiling || process.systematicMonitoring || process.sensitiveData;
+}
+console.log(needsDpia({ cookieCount: 50 }), needsDpia({ systematicMonitoring: true }));
+// 50 cookies alone: no DPIA. Systematic monitoring: yes.
+```
+
+**5. The audit walkthrough order.** ROPA → vendor list → DPAs → transfer mechanisms → DPIA → consent records. Any missing link breaks the chain:
+
+```javascript
+const order = ["ROPA", "vendor list", "DPAs", "transfers", "DPIA", "consent records"];
+function firstBreak(have) { return order.find((stage) => !have.includes(stage)) ?? "chain intact"; }
+console.log(firstBreak(["ROPA", "vendor list"]), "|", firstBreak(order));
+```
+
+**6. DPA clauses you must enforce.** Check a contract for the clauses that protect you:
+
+```javascript
+const requiredClauses = ["documented instructions", "sub-processor controls", "breach notification", "deletion/return", "transfer mechanism"];
+function dpaOk(contract) { return requiredClauses.every((c) => contract.clauses.includes(c)); }
+console.log(dpaOk({ clauses: ["documented instructions", "breach notification"] })); // false — incomplete
+```
+
+## DPA — Data Processing Agreement (Art. 28)
+
+When a processor (your CMP vendor, analytics provider, cloud host) processes personal data **on behalf of** the controller (your company), Art. 28 requires a written contract. A CMP engineer's job: ensure every vendor in the tracking stack has a DPA with:
+- Documented instructions (only process per the controller's documented purposes)
+- Confidentiality commitments
+- Security measures (Art. 32)
+- Sub-processor controls (approval + flow-down of obligations)
+- Data subject rights assistance
+- Breach notification without undue delay
+- Deletion/return of data at end of service
+- International transfer mechanisms (SCCs/DPF — law2)
+
+**Trap**: a vendor without a DPA is an unlawful processor. Your vendor registry (Lab ) must track DPA status per vendor — it's a compliance field, not a nice-to-have.
+
+## ROPA — Record of Processing Activities (Art. 30)
+
+The register of *all* processing activities: purposes, legal bases, categories of data, recipients, transfers, retention. For a cookie/consent stack, each cookie category is a row (or group of rows). The ROPA is the document that makes your category taxonomy *legally real* — and it's what a DPA asks for first ("show me your ROPA").
+
+## DPIA — Data Protection Impact Assessment (Art. 35)
+
+Required for high-risk processing (law2). A DPIA for a tracking stack answers: description of processing, necessity/proportionality assessment, risks to data subjects, mitigations (the CMP itself!), and DPO/authority consultation if residual risk is high. The DPIA is where you justify *why* you collect what you collect — and where over-collection gets caught and removed (minimization, law2).
+
+## The document triangle
+
+- **ROPA** says *what* you process and *why* (the map).
+- **DPA** says *who else* processes it and *under what instructions* (the contracts).
+- **DPIA** says *what could go wrong* and *how you mitigate* (the risk assessment).
+- The **consent receipt/audit log** (eng2) is the *evidence* layer proving the map and contracts are honored in practice.
+
+A DPA audit walkthrough typically goes: ROPA → vendor list → DPAs → transfer mechanisms → DPIA → consent records. If any link is missing, the chain breaks and the audit fails — regardless of how good the banner looks.
+
+## Writing DPAs you can actually enforce
+
+As the controller side: never sign a DPA with blank sub-processor lists; require change notification with a right to object; cap liability sensibly; require breach notification *without undue delay* (GDPR: 72h to the authority is the controller's duty — your contract must give you time to meet it). As a CMP vendor side: your DPA template IS a product feature — sales teams lose deals over missing DPAs.
+
+@@quiz
+A vendor sets cookies for your site but has no DPA with you. This is:
+* An unlawful processor relationship under GDPR Art. 28 — processing without a contract is a violation
+- Fine if the vendor is EU-based
+- Fine if the cookies are analytics
+- Only a problem if a breach occurs
+? Art. 28 requires a written contract for any processor. No DPA = unlawful processing, regardless of vendor location.
+
+@@quiz
+Which document is the "map" of all processing activities?
+* ROPA
+- DPIA
+- DPA
+- The privacy policy
+? The ROPA (Art. 30) is the register/map: purposes, bases, data categories, recipients, transfers, retention.
+
+@@quiz
+A DPIA is mandatory when:
+* Processing is likely high-risk (large-scale profiling, systematic monitoring, sensitive data)
+- The site has more than 10 cookies
+- A DPA is signed
+- The company has employees
+? Art. 35(3): high-risk processing triggers a DPIA. Cookie count is not the trigger; risk is.
+
+@@drill
+Name the three documents in the "document triangle" and one thing each proves (map/contracts/risk).
+= ROPA proves what is processed, DPA proves vendor obligations, DPIA proves risk assessment
+= ROPA (map), DPA (contracts), DPIA (risk)
+? ROPA = the map, DPA = the contracts, DPIA = the risk assessment.
+
+@@flashcards
+DPA :: Art. 28 contract — processor acts only on documented controller instructions
+Art. 28 :: the DPA obligation — sub-processors, security, breach notice, deletion
+ROPA :: Art. 30 register — purposes, bases, recipients, transfers, retention
+DPIA :: Art. 35 impact assessment for high-risk processing
+Sub-processor :: a processor's processor — needs approval + flow-down obligations
+Breach notification :: controller must notify authority within 72h — contracts must enable it
+Document triangle :: ROPA (map) + DPA (contracts) + DPIA (risk)
+DPA as product feature :: for CMP vendors, the DPA template is a sales asset
+
+@@exercise Warm-up: Does this vendor need a DPA?
+Art. 28 requires a written contract whenever a vendor processes personal data on your behalf. Write `needsDpa(vendor)` that returns `true` only when `vendor.processesPersonalData` is truthy AND `vendor.dpa` is falsy — otherwise `false`.
+@@starter
+function needsDpa(vendor) {
+  throw new Error("TODO: implement needsDpa");
+}
+@@tests
+check(needsDpa({ processesPersonalData: true, dpa: false }), true, "processes data, no DPA");
+check(needsDpa({ processesPersonalData: true, dpa: true }), false, "processes data, has DPA");
+check(needsDpa({ processesPersonalData: false, dpa: false }), false, "no personal data");
+check(needsDpa({ processesPersonalData: undefined, dpa: undefined }), false, "missing fields");
+@@hint
+`Boolean(vendor.processesPersonalData) && !vendor.dpa`.
+@@solution
+function needsDpa(vendor) {
+  return Boolean(vendor.processesPersonalData) && !vendor.dpa;
+}
+@@exercise Warm-up: Is the vendor named?
+The capstone flags unnamed vendors as `unknown vendor`. Write `hasName(vendor)` that returns `true` only when `vendor.name` is a string with at least one non-whitespace character — `false` for `""`, `"   "`, `null`, or a missing name.
+@@starter
+function hasName(vendor) {
+  throw new Error("TODO: implement hasName");
+}
+@@tests
+check(hasName({ name: "AnalyticsCo" }), true, "named");
+check(hasName({ name: "  " }), false, "whitespace only");
+check(hasName({ name: "" }), false, "empty string");
+check(hasName({}), false, "missing name");
+check(hasName({ name: null }), false, "null name");
+@@hint
+`typeof vendor.name === "string" && vendor.name.trim().length > 0`.
+@@solution
+function hasName(vendor) {
+  return typeof vendor.name === "string" && vendor.name.trim().length > 0;
+}
+@@exercise Write a vendor compliance checker
+Write `checkVendor(vendor)` returning `{ ok: boolean, issues: string[] }`. `vendor` = `{ name: string, dpa: boolean, subProcessorsApproved: boolean, transferMechanism: 'adequacy'|'sccs'|'bcrs'|'derogation'|'none'|null, processesPersonalData: boolean }`. Issues (exact strings): `'no DPA'` when `processesPersonalData && !dpa`; `'unapproved sub-processors'` when `processesPersonalData && !subProcessorsApproved`; `'no transfer mechanism'` when `processesPersonalData && (transferMechanism === 'none' || transferMechanism === null)`; `'unknown vendor'` when `!name || !name.trim()`. `ok` = issues empty. Vendors that don't process personal data only need the name check.
+@@starter
+function checkVendor(vendor) {
+  throw new Error("TODO: checkVendor");
+}
+@@tests
+const good = { name: "AnalyticsCo", dpa: true, subProcessorsApproved: true, transferMechanism: 'sccs', processesPersonalData: true };
+check(checkVendor(good).ok, true, "good vendor");
+check(checkVendor({ ...good, dpa: false }).issues.includes('no DPA'), true, "no DPA");
+check(checkVendor({ ...good, subProcessorsApproved: false }).issues.includes('unapproved sub-processors'), true, "sub-processors");
+check(checkVendor({ ...good, transferMechanism: 'none' }).issues.includes('no transfer mechanism'), true, "no mechanism");
+check(checkVendor({ ...good, transferMechanism: null }).issues.includes('no transfer mechanism'), true, "null mechanism");
+check(checkVendor({ name: "", dpa: false, subProcessorsApproved: false, transferMechanism: 'none', processesPersonalData: true }).issues.length, 4, "all four issues");
+check(checkVendor({ name: "NoPIPCo", dpa: false, subProcessorsApproved: false, transferMechanism: 'none', processesPersonalData: false }).ok, true, "non-PI vendor ok");
+@@hint
+Build issues conditionally; the name check applies to everyone, the rest only when processesPersonalData.
+@@solution
+function checkVendor(vendor) {
+  const issues = [];
+  if (!vendor.name || !String(vendor.name).trim()) issues.push('unknown vendor');
+  if (vendor.processesPersonalData) {
+    if (!vendor.dpa) issues.push('no DPA');
+    if (!vendor.subProcessorsApproved) issues.push('unapproved sub-processors');
+    if (vendor.transferMechanism === 'none' || vendor.transferMechanism == null) issues.push('no transfer mechanism');
+  }
+  return { ok: issues.length === 0, issues };
+}

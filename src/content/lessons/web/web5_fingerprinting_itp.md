@@ -1,0 +1,168 @@
+@@lesson web5 Fingerprinting, ITP & The Post-Cookie Landscape
+@@concepts fingerprinting, itp, partitioning
+@@text
+Cookies are the polite, documented way browsers store state. The rude way is **fingerprinting**: collecting whatever a device *reveals for free* — screen size, fonts, GPU model, timezone, audio stack — and hashing it into a stable identifier that no banner, no Clear-Browsing-Data button and no incognito window can erase.
+
+Under ePrivacy Art. 5(3), consent is required not just for *storing* information but for *any access to information stored on, or written to, the user's terminal equipment*. A fingerprinting script reads your GPU without writing a single byte — and it still needs consent. A CMP that blocks cookies but lets a fingerprinting script run has failed the law, not just the banner test.
+
+## Learn it by running it
+
+**1. Fingerprinting is an entropy game.** Each signal you collect narrows the crowd. Sum the bits and you have your tracking power:
+
+```javascript
+const signals = [
+  { name: "screen resolution", bits: 8 },
+  { name: "installed fonts", bits: 12 },
+  { name: "WebGL renderer", bits: 10 },
+  { name: "audio stack", bits: 8 },
+  { name: "timezone", bits: 4 },
+];
+const total = signals.reduce((n, s) => n + s.bits, 0);
+console.log(`fingerprint entropy: ${total} bits -> ${total < 15 ? "weak" : total < 25 ? "strong" : "extreme"} identifier`);
+// For scale: 20+ bits means one in a million devices shares your hash.
+```
+
+**2. Canvas fingerprinting in one function.** Draw an invisible image, render it with your GPU's math, hash the pixels. Two browsers on the same machine get *different* hashes — that's the whole trick:
+
+```javascript
+// Simulated: real code draws text to a <canvas> and hashes the pixels.
+function fakeCanvasHash(gpuModel, osVersion) {
+  let h = 0;
+  const s = gpuModel + osVersion;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+console.log("laptop A:", fakeCanvasHash("Apple M2", "15.2"));
+console.log("laptop B:", fakeCanvasHash("Apple M2", "15.3")); // OS bump -> different "device"
+console.log("Same GPU, same user — yet a new identifier. Fragile AND privacy-hostile.");
+```
+
+**3. The ITP rules that changed everything.** Safari's Intelligent Tracking Prevention doesn't just block third-party cookies — it caps *all* script-writable storage for third-party content at 7 days unless the user interacted with it:
+
+```javascript
+function itpDecision({ thirdParty, userInteraction, storageKind }) {
+  if (!thirdParty) return "allowed";                       // first-party: no ITP cap
+  if (userInteraction) return "allowed";                    // user clicked something: 24h+ grace
+  if (storageKind === "cookie") return "blocked";           // third-party cookies: dead
+  return "capped-7-days";                                   // localStorage/IndexedDB: capped
+}
+console.log(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "cookie" }));
+console.log(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "localStorage" }));
+console.log(itpDecision({ thirdParty: false, userInteraction: false, storageKind: "localStorage" }));
+```
+
+**4. CHIPS: partitioning is the cookie's survival mechanism.** The `Partitioned` attribute keys a third-party cookie *per top-level site*, so an ad network can't build one cross-site profile from it:
+
+```javascript
+const setCookie = "uid=abc; Max-Age=31536000; Secure; SameSite=None; Partitioned";
+const attrs = Object.fromEntries(setCookie.split("; ").slice(1).map((a) => [a.split("=")[0].toLowerCase(), a.split("=")[1] ?? true]));
+console.log("partitioned?", "partitioned" in attrs, "- cookie is now keyed by (site, top-level-site)");
+console.log("note: SameSite=None REQUIRES Secure — browsers reject Partitioned without it.");
+```
+
+## First-party vs third-party: the only question that matters now
+
+Every modern browser treats these as different species. **First-party** storage (set by the site you're visiting) survives — with limits Safari is tightening. **Third-party** storage (set by an embedded ad/analytics domain) is blocked, capped or partitioned by default in Safari and Firefox, gated behind user choice in Chrome. The practical consequence for CMP engineering:
+
+- Consent you collect *for a third party* must now also survive partitioning — a `Partitioned` cookie set on `ads.example` is invisible to `ads.example` when the user is on a *different* site.
+- "We block third-party cookies" is no longer a privacy achievement; it's table stakes. The real questions are: are you fingerprinting, are you partitioning, and does your consent receipt survive all three?
+
+## The Storage Access API: consent as a door key
+
+Safari's Storage Access API lets embedded third-party content *request* access to its own (blocked) storage — but the browser only shows the prompt if the user has previously interacted with that domain. That's consent-by-interaction baked into the platform: the API is a mechanism, your CMP still has to be the thing that decides *whether to call it*.
+
+@@quiz
+A script never writes a cookie, localStorage entry or any other storage — it just reads the user's GPU model and screen resolution and sends them to a server. Under ePrivacy Art. 5(3), does it need consent?
+* Yes — Art. 5(3) covers ANY access to information on the user's device, not just storage writes
+- No — consent is only required when something is written to the device
+- Only if the data is shared with a third party
+- Only in Safari, because Chrome doesn't enforce fingerprinting rules
+? The article says "storage OR access to information" — reading the device is enough. This is why fingerprinting scripts must sit behind the CMP like any other tracker.
+
+@@quiz
+Safari ITP caps script-writable storage (localStorage, IndexedDB) used by third-party content without prior user interaction at:
+* 7 days — the data is wiped if not used within a week
+- 24 hours
+- 30 days
+- It is not capped, only third-party cookies are blocked
+? ITP's 7-day cap applies to ALL script-writable storage for non-interacted third-party content, not just cookies. User interaction extends the grace window.
+
+@@quiz
+What does the `Partitioned` attribute on a cookie do?
+* Keys the cookie per top-level site, so the same cookie jar can't be read across different sites
+- Encrypts the cookie so only the setting domain can read it
+- Makes the cookie first-party so browsers stop blocking it
+- Limits the cookie's lifetime to 7 days
+? CHIPS partitioning means `ads.example` gets a *separate* cookie when reached from site-a.com vs site-b.com — no cross-site profile, which is exactly what regulators demanded. It requires `Secure` and `SameSite=None`.
+
+@@drill
+Write the complete `Set-Cookie` attribute string (name=value included, no "Set-Cookie:" prefix) for a cookie named `uid` with value `xyz` that lasts one year, is sent cross-site, and is partitioned per top-level site per CHIPS.
+= uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned
+= uid=xyz; Max-Age=31536000; SameSite=None; Secure; Partitioned
+= uid=xyz; Path=/; Max-Age=31536000; Secure; SameSite=None; Partitioned
+? Partitioned requires SameSite=None, which requires Secure. Attribute order doesn't matter. Max-Age=31536000 is 365 days.
+
+@@flashcards
+fingerprinting :: identifying a device by combining browser/hardware signals (GPU, fonts, screen) instead of storing a cookie
+ePrivacy Art. 5(3) :: consent required for ANY access to information on the device — fingerprinting included, not just storage
+ITP :: Safari's Intelligent Tracking Prevention — blocks third-party cookies, caps script-writable third-party storage at 7 days
+7-day cap :: ITP limit on localStorage/IndexedDB for third-party content without user interaction
+CHIPS :: Cookies Having Independent Partitioned State — the Partitioned cookie attribute, Chromium's partitioning mechanism
+Partitioned :: cookie attribute keying storage per top-level site; requires Secure and SameSite=None
+Storage Access API :: Safari's mechanism for embedded third-party content to request access to its own blocked storage — after prior user interaction
+entropy :: the tracking power of a fingerprint — bits of uniqueness; 20+ bits identifies ~1 in a million devices
+
+@@exercise Warm-up: How unique is this fingerprint?
+A fingerprinting script collects a list of signals, each with an entropy estimate in bits. Write `fingerprintScore(signals)` that returns `"low"` for total < 15 bits, `"moderate"` for 15–24 bits, and `"high"` for 25+ bits.
+@@starter
+function fingerprintScore(signals) {
+  throw new Error("TODO: implement fingerprintScore");
+}
+@@tests
+check(fingerprintScore([{ name: "screen", bits: 8 }, { name: "timezone", bits: 4 }]), "low", "12 bits = low");
+check(fingerprintScore([{ name: "fonts", bits: 12 }, { name: "screen", bits: 8 }]), "moderate", "20 bits = moderate");
+check(fingerprintScore([{ name: "webgl", bits: 10 }, { name: "audio", bits: 8 }, { name: "fonts", bits: 12 }]), "high", "30 bits = high");
+check(fingerprintScore([]), "low", "no signals = low");
+@@hint
+Sum the `bits` fields with reduce, then compare against the two thresholds (15 and 25). Watch the boundary: exactly 15 is "moderate", exactly 25 is "high".
+@@solution
+function fingerprintScore(signals) {
+  const total = signals.reduce((n, s) => n + s.bits, 0);
+  if (total < 15) return "low";
+  if (total < 25) return "moderate";
+  return "high";
+}
+@@exercise The ITP decision engine
+Safari ITP decides storage fate from three facts. Write `itpDecision({ thirdParty, userInteraction, storageKind })` returning `"allowed"`, `"blocked"` or `"capped-7-days"`: first-party is always allowed; third-party cookies without user interaction are blocked; third-party non-cookie storage without user interaction is capped; anything with user interaction is allowed.
+@@starter
+function itpDecision(ctx) {
+  throw new Error("TODO: implement itpDecision");
+}
+@@tests
+check(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "cookie" }), "blocked", "3P cookie, no interaction = blocked");
+check(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "localStorage" }), "capped-7-days", "3P localStorage = capped");
+check(itpDecision({ thirdParty: true, userInteraction: true, storageKind: "cookie" }), "allowed", "user interaction unblocks");
+check(itpDecision({ thirdParty: false, userInteraction: false, storageKind: "cookie" }), "allowed", "first-party untouched");
+@@hint
+Check `thirdParty` first. If it's false, return "allowed" immediately. If `userInteraction` is true, also "allowed". Otherwise branch on `storageKind === "cookie"`.
+@@solution
+function itpDecision(ctx) {
+  if (!ctx.thirdParty) return "allowed";
+  if (ctx.userInteraction) return "allowed";
+  return ctx.storageKind === "cookie" ? "blocked" : "capped-7-days";
+}
+@@exercise Build a CHIPS-partitioned Set-Cookie
+Write `buildPartitionedCookie(name, value)` that returns the exact cookie string `"<name>=<value>; Max-Age=31536000; Secure; SameSite=None; Partitioned"` — one year, cross-site, partitioned. This is the header a partitioned third-party tracker must send.
+@@starter
+function buildPartitionedCookie(name, value) {
+  throw new Error("TODO: implement buildPartitionedCookie");
+}
+@@tests
+check(buildPartitionedCookie("uid", "xyz"), "uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned", "exact string");
+check(buildPartitionedCookie("_ga", "GA1.2.3"), "_ga=GA1.2.3; Max-Age=31536000; Secure; SameSite=None; Partitioned", "another cookie");
+@@hint
+Template literal: `${name}=${value}; Max-Age=31536000; Secure; SameSite=None; Partitioned`. Order of attributes matters for this test — match the contract exactly.
+@@solution
+function buildPartitionedCookie(name, value) {
+  return `${name}=${value}; Max-Age=31536000; Secure; SameSite=None; Partitioned`;
+}

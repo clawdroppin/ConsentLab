@@ -1,0 +1,472 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { AuditEntry, ConsentCategories, ConsentRecord, Region } from './types'
+import { POLICY_VERSION_START, genConsentId, fmtTime } from './engine'
+import { LABS } from './content/labs'
+import { PROJECTS } from './content/projects'
+import { TOTAL_EXERCISES, TOTAL_QUIZZES, TOTAL_DRILLS } from './content/lessonIndex'
+import { itemByKey } from './content/curriculum'
+
+const LS_KEY = 'consentlab.progress.v1'
+
+export type View = 'home' | 'lab' | 'project' | 'review' | 'lesson'
+
+/** Leitner card state: box 0..5 and when the card is due again (ms epoch). */
+export interface CardState { box: number; due: number }
+
+/** Leitner boxes: how long until a card you knew comes back (days). */
+const DAY = 86400000
+const INTERVALS = [0, 1, 3, 7, 16, 35].map((d) => d * DAY)
+
+function dayKey(t = Date.now()): string {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+interface Persisted {
+  labsDone: boolean[]
+  projectsDone: boolean[]
+  drafts: Record<string, string>
+  flashLeitner: Record<string, CardState>
+  streak: { count: number; lastDay: string }
+  quizStats: Record<string, { correct: number; wrong: number }>
+  drillPass: Record<string, boolean>
+  exercisePass: Record<string, boolean>
+  visitedLessons: string[]
+  lastItem: string | null
+}
+
+function loadPersisted(): Persisted {
+  try {
+    const raw = localStorage.getItem(LS_KEY)
+    if (raw) {
+      const p = JSON.parse(raw)
+      // Migration: old format was Record<string, number> (box only) -> {box, due:0}
+      const fl: Record<string, CardState> = {}
+      if (p.flashLeitner && typeof p.flashLeitner === 'object') {
+        for (const [k, v] of Object.entries(p.flashLeitner as Record<string, unknown>)) {
+          if (typeof v === 'number') fl[k] = { box: Math.min(5, Math.max(0, v - 1)), due: 0 }
+          else if (v && typeof v === 'object' && 'box' in (v as object)) fl[k] = v as CardState
+        }
+      }
+      return {
+        labsDone: Array.isArray(p.labsDone) ? p.labsDone : [],
+        projectsDone: Array.isArray(p.projectsDone) ? p.projectsDone : [],
+        drafts: p.drafts && typeof p.drafts === 'object' ? p.drafts : {},
+        flashLeitner: fl,
+        streak: p.streak && typeof p.streak.count === 'number' ? p.streak : { count: 0, lastDay: '' },
+        quizStats: p.quizStats && typeof p.quizStats === 'object' ? p.quizStats : {},
+        drillPass: p.drillPass && typeof p.drillPass === 'object' ? p.drillPass as Record<string, boolean> : {},
+        exercisePass: p.exercisePass && typeof p.exercisePass === 'object' ? p.exercisePass as Record<string, boolean> : {},
+        visitedLessons: Array.isArray(p.visitedLessons) ? p.visitedLessons as string[] : [],
+        lastItem: typeof p.lastItem === 'string' ? p.lastItem : null,
+      }
+    }
+  } catch { /* corrupted -> start fresh */ }
+  return { labsDone: [], projectsDone: [], drafts: {}, flashLeitner: {}, streak: { count: 0, lastDay: '' }, quizStats: {}, drillPass: {}, exercisePass: {}, visitedLessons: [], lastItem: null }
+}
+
+interface StoreShape {
+  view: View
+  setView: (v: View) => void
+  activeLab: number // 1..13
+  setActiveLab: (n: number) => void
+  activeProject: number // 1..5
+  setActiveProject: (n: number) => void
+  activeLesson: string | null
+  openLesson: (id: string) => void
+
+  /** Curriculum navigation: 'lesson:<id>' | 'lab:<n>' | 'project:<n>' — remembers lastItem for "Continue". */
+  lastItem: string | null
+  openItem: (key: string) => void
+
+  /** Lessons the learner has opened — gates which lesson flashcards join the Leitner deck. */
+  visitedLessons: string[]
+
+  labsDone: boolean[]
+  projectsDone: boolean[]
+  completeLab: (n: number) => void
+  completeProject: (n: number) => void
+
+  drafts: Record<string, string>
+  setDraft: (id: string, code: string) => void
+
+  region: Region
+  setRegion: (r: Region) => void
+  gpc: boolean
+  setGPC: (v: boolean) => void
+  policyVersion: number
+  bumpPolicyVersion: () => void
+
+  /** JP only: 外部送信規律 notice published (the baseline compliance route). */
+  noticePublished: boolean
+  setNoticePublished: (v: boolean) => void
+  /** JP only: simulate an ad platform MATCHING cookie data (Art. 31 consent trigger). */
+  adMatching: boolean
+  setAdMatching: (v: boolean) => void
+
+  consent: ConsentRecord | null
+  /** 'accept' with no categories = Accept All; with a payload, honors per-category booleans. */
+  decide: (action: 'accept' | 'reject' | 'dismiss' | 'reset', categories?: Partial<ConsentCategories>) => void
+  setConsentDirect: (c: ConsentRecord | null) => void
+
+  audit: AuditEntry[]
+  addAudit: (level: AuditEntry['level'], message: string) => void
+  clearAudit: () => void
+
+  flashLeitner: Record<string, CardState>
+  gradeFlash: (cardId: string, known: boolean) => void
+  streak: { count: number; lastDay: string }
+  quizStats: Record<string, { correct: number; wrong: number }>
+  recordQuizAnswer: (qid: string, correct: boolean) => void
+  drillPass: Record<string, boolean>
+  markDrillPass: (key: string) => void
+  exercisePass: Record<string, boolean>
+  markExercisePass: (key: string) => void
+
+  mastery: number // 0..100
+  resetProgress: () => void
+}
+
+const Ctx = createContext<StoreShape | null>(null)
+
+export function useStore(): StoreShape {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore outside provider')
+  return s
+}
+
+let auditId = 1
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  // Lazy init: parse localStorage ONCE, not on every provider render
+  // (the provider re-renders on every editor keystroke via `drafts`).
+  const initialRef = useRef<Persisted | null>(null)
+  if (initialRef.current === null) initialRef.current = loadPersisted()
+  const initial = initialRef.current
+
+  const [view, setView] = useState<View>('home')
+  const [activeLab, setActiveLab] = useState(1)
+  const [activeProject, setActiveProject] = useState(1)
+
+  const [labsDone, setLabsDone] = useState<boolean[]>(() => {
+    const arr = initial.labsDone.slice(0, LABS.length)
+    while (arr.length < LABS.length) arr.push(false)
+    return arr
+  })
+  const [projectsDone, setProjectsDone] = useState<boolean[]>(() => {
+    const arr = initial.projectsDone.slice(0, PROJECTS.length)
+    while (arr.length < PROJECTS.length) arr.push(false)
+    return arr
+  })
+  const [drafts, setDrafts] = useState<Record<string, string>>(initial.drafts)
+  const [flashLeitner, setFlashLeitner] = useState<Record<string, CardState>>(initial.flashLeitner)
+  const [streak, setStreak] = useState(initial.streak)
+  const [quizStats, setQuizStats] = useState<Record<string, { correct: number; wrong: number }>>(initial.quizStats)
+  const [drillPass, setDrillPass] = useState<Record<string, boolean>>(initial.drillPass)
+  const [exercisePass, setExercisePass] = useState<Record<string, boolean>>(initial.exercisePass)
+  const [activeLesson, setActiveLesson] = useState<string | null>(null)
+  const [visitedLessons, setVisitedLessons] = useState<string[]>(initial.visitedLessons)
+  const [lastItem, setLastItem] = useState<string | null>(initial.lastItem)
+
+  const [region, setRegionState] = useState<Region>('EU')
+  const [gpc, setGPCState] = useState(false)
+  const [policyVersion, setPolicyVersion] = useState(POLICY_VERSION_START)
+  const [consent, setConsent] = useState<ConsentRecord | null>(null)
+  const [audit, setAudit] = useState<AuditEntry[]>([])
+  // Japan simulation levers (only meaningful while region === 'JP').
+  const [noticePublished, setNoticePublishedState] = useState(false)
+  const [adMatching, setAdMatchingState] = useState(false)
+
+  // Latest persisted payload, refreshed every render so the shutdown flush
+  // never writes stale state.
+  const persistRef = useRef<Persisted>({ labsDone: [], projectsDone: [], drafts: {}, flashLeitner: {}, streak: { count: 0, lastDay: '' }, quizStats: {}, drillPass: {}, exercisePass: {}, visitedLessons: [], lastItem: null })
+
+  // Persist progress — DEBOUNCED. `drafts` changes on every editor keystroke,
+  // and serializing + writing the whole state per keystroke is the app's
+  // biggest avoidable cost. 400ms of quiet is plenty; pagehide /
+  // visibilitychange flushes guarantee nothing is lost when the tab closes.
+  useEffect(() => {
+    persistRef.current = { labsDone, projectsDone, drafts, flashLeitner, streak, quizStats, drillPass, exercisePass, visitedLessons, lastItem }
+  })
+  useEffect(() => {
+    const write = () => {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(persistRef.current)) } catch { /* quota */ }
+    }
+    const t = window.setTimeout(write, 400)
+    const onVis = () => { if (document.visibilityState === 'hidden') write() }
+    window.addEventListener('pagehide', write)
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('pagehide', write)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [labsDone, projectsDone, drafts, flashLeitner, streak, quizStats, drillPass, exercisePass, visitedLessons, lastItem])
+
+  // A study day counts toward the streak when the learner grades a card or
+  // passes a unit — consecutive days build the count, a gap resets it to 1.
+  const touchStreak = useCallback(() => {
+    setStreak((prev) => {
+      const today = dayKey()
+      if (prev.lastDay === today) return prev
+      const yesterday = dayKey(Date.now() - DAY)
+      return { count: prev.lastDay === yesterday ? prev.count + 1 : 1, lastDay: today }
+    })
+  }, [])
+
+  // Expose a tiny global API so learner-written inline onclick handlers in the
+  // ShopDemo banner preview can talk back to the engine. saveConsent HONORS the
+  // payload's per-category booleans — a learner-built "save my selections"
+  // banner gets exactly the consent it asked for, not an automatic accept-all.
+  useEffect(() => {
+    ;(window as any).ConsentLab = {
+      saveConsent: (payload: unknown) =>
+        decideRef.current('accept', payload && typeof payload === 'object' ? payload as Partial<ConsentCategories> : undefined),
+      rejectAll: () => decideRef.current('reject'),
+      closeBanner: () => decideRef.current('dismiss'),
+    }
+  }, [])
+
+  const decideRef = useRef<(a: 'accept' | 'reject' | 'dismiss' | 'reset', cats?: Partial<ConsentCategories>) => void>(() => {})
+
+  const addAudit = useCallback((level: AuditEntry['level'], message: string) => {
+    setAudit((prev) => [{ id: auditId++, time: fmtTime(), level, message }, ...prev].slice(0, 250))
+  }, [])
+
+  const decide = useCallback((action: 'accept' | 'reject' | 'dismiss' | 'reset', categories?: Partial<ConsentCategories>) => {
+    if (action === 'reset') {
+      setConsent(null)
+      addAudit('WARN', 'Consent reset — visitor has no decision on file; banner must re-prompt.')
+      return
+    }
+    if (action === 'dismiss') {
+      addAudit('WARN', 'Banner dismissed via X / Escape — correctly NOT counted as consent (no storage written).')
+      return
+    }
+    const accept = action === 'accept'
+    // Granular consent: honor a per-category payload when present (a real
+    // "save my selections" banner); otherwise Accept/Reject is all-or-nothing.
+    const cats: ConsentCategories = categories && typeof categories === 'object'
+      ? {
+          functional: !!categories.functional,
+          analytics: !!categories.analytics,
+          marketing: !!categories.marketing,
+        }
+      : { functional: accept, analytics: accept, marketing: accept }
+    const record: ConsentRecord = {
+      categories: cats,
+      version: policyVersion,
+      timestamp: Date.now(),
+      consentId: genConsentId(),
+    }
+    setConsent(record)
+
+    if (accept) {
+      const enabled = (Object.keys(cats) as (keyof ConsentCategories)[]).filter((k) => cats[k])
+      addAudit('PASS', enabled.length > 0
+        ? `Consent recorded (policy v${policyVersion}, id ${record.consentId.slice(0, 14)}…) — categories: ${enabled.join(', ')}. Others remain blocked.`
+        : `Visitor unchecked every category — refusal recorded (policy v${policyVersion}). Non-essential trackers stay blocked.`)
+    } else {
+      addAudit('PASS', 'Opt-in refused — non-essential trackers remain blocked. Consent receipt stored as evidence of refusal.')
+    }
+
+    // If Lab 7 is complete, route the decision through the learner's own
+    // Consent Mode v2 dispatcher so the Audit Log reacts to THEIR code.
+    const dispatcher = drafts['lab7']
+    if (labsDone[6] && dispatcher) {
+      try {
+        // eslint-disable-next-line no-new-func
+        const gtagLog: unknown[][] = []
+        const gtag = (...args: unknown[]) => { gtagLog.push(args) }
+        // eslint-disable-next-line no-new-func
+        const fn = new Function('gtag', `"use strict";\n${dispatcher}\n;if (typeof dispatchConsentMode === 'function') dispatchConsentMode('${accept ? 'accept' : 'reject'}");`)
+        fn(gtag)
+        addAudit('PASS', `Your Consent Mode v2 dispatcher fired ${gtagLog.length} gtag call(s) for action "${accept ? 'accept' : 'reject'}" — see Audit details in Lab 7.`)
+      } catch (e) {
+        addAudit('FAIL', `Your Lab 7 dispatcher threw at runtime: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+  }, [addAudit, drafts, labsDone, policyVersion])
+
+  useEffect(() => { decideRef.current = decide }, [decide])
+
+  const setRegion = useCallback((r: Region) => {
+    setRegionState(r)
+    setConsent(null)
+    addAudit('WARN', r === 'EU'
+      ? 'Region switched to EU/EEA — strict PRIOR OPT-IN regime (ePrivacy + GDPR). Banner must block trackers until consent.'
+      : r === 'JP'
+        ? 'Region switched to Japan — NOTICE-FIRST regime (APPI + 外部送信規律 27-12). External sends may RUN by default; the legal baseline is a published plain-Japanese notice, not a consent wall. Art. 31 matching is the real consent trigger.'
+        : 'Region switched to California/US — OPT-OUT regime (CCPA/CPRA). Trackers may fire by default; GPC must be honored and "Do Not Sell or Share" must be available.')
+  }, [addAudit])
+
+  const setNoticePublished = useCallback((v: boolean) => {
+    setNoticePublishedState(v)
+    addAudit(v ? 'PASS' : 'WARN', v
+      ? '外部送信規律 notice published (plain Japanese: data sent, recipient, purpose) — external sends are now lawful. This, not a consent wall, is Japan\'s baseline.'
+      : '外部送信規律 notice withdrawn — external data sends are now UNLAWFUL. Publication is the baseline compliance route (電事法 27-12).')
+  }, [addAudit])
+
+  const setAdMatching = useCallback((v: boolean) => {
+    setAdMatchingState(v)
+    addAudit(v ? 'WARN' : 'WARN', v
+      ? 'Art. 31 simulation ON — an ad platform will MATCH cookie-derived data against its own users. The RECIPIENT must obtain consent; the source must confirm + record (Art. 30). Marketing tags now require consent.'
+      : 'Art. 31 matching simulation OFF — no matching; marketing runs under the 外部送信規律 notice baseline.')
+  }, [addAudit])
+
+  const setGPC = useCallback((v: boolean) => {
+    setGPCState(v)
+    addAudit(v ? 'PASS' : 'WARN', v
+      ? 'navigator.globalPrivacyControl = true — marketing & "sale/share" tags suppressed BEFORE any banner renders. Visible confirmation required in CA.'
+      : 'GPC signal cleared — simulator back to baseline.')
+  }, [addAudit])
+
+  const bumpPolicyVersion = useCallback(() => {
+    setPolicyVersion((v) => v + 1)
+    // Audit write lives OUTSIDE the updater: StrictMode double-invokes
+    // updaters, and a setState inside an updater duplicates the entry.
+    addAudit('WARN', `Policy version bumped to v${policyVersion + 1} — any stored consent receipt with an older version is stale; the banner MUST re-prompt.`)
+  }, [addAudit, policyVersion])
+
+  const setDraft = useCallback((id: string, code: string) => {
+    setDrafts((prev) => ({ ...prev, [id]: code }))
+  }, [])
+
+  const completeLab = useCallback((n: number) => {
+    setLabsDone((prev) => {
+      if (prev[n - 1]) return prev
+      const next = prev.slice()
+      next[n - 1] = true
+      return next
+    })
+    // Side effects outside the updater (StrictMode-safe); the guard makes
+    // repeat completions no-ops so the audit log can't gain duplicates.
+    if (!labsDone[n - 1]) {
+      addAudit('PASS', `Lab ${n} verified — learner logic passed all automated checks. ✓`)
+      touchStreak()
+    }
+  }, [addAudit, touchStreak, labsDone])
+
+  const completeProject = useCallback((n: number) => {
+    setProjectsDone((prev) => {
+      if (prev[n - 1]) return prev
+      const next = prev.slice()
+      next[n - 1] = true
+      return next
+    })
+    if (!projectsDone[n - 1]) {
+      addAudit('PASS', `Project ${n} passed all tests — build added to your portfolio. ✓`)
+      touchStreak()
+    }
+  }, [addAudit, touchStreak, projectsDone])
+
+  const gradeFlash = useCallback((cardId: string, known: boolean) => {
+    setFlashLeitner((prev) => {
+      const old = prev[cardId]
+      // Known -> promote a box; the card returns after 1/3/7/16/35 days.
+      // A brand-new card graded "knew it" lands in box 1 (due in 1 day),
+      // matching the interval labels shown in Review.
+      // Missed -> back to box 0, due immediately (retrieval practice).
+      const box = known ? Math.min(5, (old?.box ?? 0) + 1) : 0
+      const due = Date.now() + INTERVALS[box]
+      return { ...prev, [cardId]: { box, due } }
+    })
+    touchStreak()
+  }, [touchStreak])
+
+  const recordQuizAnswer = useCallback((qid: string, correct: boolean) => {
+    setQuizStats((prev) => {
+      const cur = prev[qid] ?? { correct: 0, wrong: 0 }
+      return { ...prev, [qid]: correct ? { ...cur, correct: cur.correct + 1 } : { ...cur, wrong: cur.wrong + 1 } }
+    })
+    touchStreak()
+  }, [touchStreak])
+
+  const markDrillPass = useCallback((key: string) => {
+    setDrillPass((prev) => (prev[key] ? prev : { ...prev, [key]: true }))
+    touchStreak()
+  }, [touchStreak])
+
+  const markExercisePass = useCallback((key: string) => {
+    setExercisePass((prev) => (prev[key] ? prev : { ...prev, [key]: true }))
+    // touchStreak is idempotent within a day; keep it out of the updater.
+    touchStreak()
+  }, [touchStreak])
+
+  const setConsentDirect = useCallback((c: ConsentRecord | null) => setConsent(c), [])
+
+  /**
+   * Mastery across the WHOLE curriculum: labs + projects + every lesson's
+   * exercises, quizzes and drills. Only lesson-keyed stats ('L:' prefix)
+   * count, each once ("got it right at least once"), so retakes and review-
+   * bank answers can't inflate the score.
+   */
+  const mastery = useMemo(() => {
+    const lessonDone =
+      Object.entries(exercisePass).filter(([k, v]) => k.startsWith('L:') && v).length +
+      Object.entries(quizStats).filter(([k, v]) => k.startsWith('L:') && v.correct > 0).length +
+      Object.entries(drillPass).filter(([k, v]) => k.startsWith('L:') && v).length
+    const done = labsDone.filter(Boolean).length + projectsDone.filter(Boolean).length + lessonDone
+    const total = LABS.length + PROJECTS.length + TOTAL_EXERCISES + TOTAL_QUIZZES + TOTAL_DRILLS
+    return total === 0 ? 0 : Math.min(100, Math.round((done / total) * 100))
+  }, [labsDone, projectsDone, exercisePass, quizStats, drillPass])
+
+  const resetProgress = useCallback(() => {
+    setLabsDone(new Array(LABS.length).fill(false))
+    setProjectsDone(new Array(PROJECTS.length).fill(false))
+    setDrafts({})
+    setFlashLeitner({})
+    setStreak({ count: 0, lastDay: '' })
+    setQuizStats({})
+    setDrillPass({})
+    setExercisePass({})
+    setVisitedLessons([])
+    setLastItem(null)
+    setConsent(null)
+    setAudit([])
+    try { localStorage.removeItem(LS_KEY) } catch { /* ignore */ }
+  }, [])
+
+  const openLesson = useCallback((id: string) => {
+    setActiveLesson(id)
+    setView('lesson')
+    setVisitedLessons((prev) => (prev.includes(id) ? prev : [...prev, id]))
+    setLastItem(`lesson:${id}`)
+  }, [])
+
+  /** Unified curriculum navigation — the single entry point every screen uses. */
+  const openItem = useCallback((key: string) => {
+    const item = itemByKey(key)
+    if (!item) return
+    setLastItem(key)
+    if (item.kind === 'lesson') {
+      setActiveLesson(item.ref)
+      setView('lesson')
+      setVisitedLessons((prev) => (prev.includes(item.ref) ? prev : [...prev, item.ref]))
+    } else if (item.kind === 'lab') {
+      setActiveLab(Number(item.ref))
+      setView('lab')
+    } else {
+      setActiveProject(Number(item.ref))
+      setView('project')
+    }
+  }, [])
+
+  const value: StoreShape = {
+    view, setView, activeLab, setActiveLab, activeProject, setActiveProject,
+    activeLesson, openLesson,
+    lastItem, openItem,
+    visitedLessons,
+    labsDone, projectsDone, completeLab, completeProject,
+    drafts, setDraft,
+    region, setRegion, gpc, setGPC, policyVersion, bumpPolicyVersion,
+    noticePublished, setNoticePublished, adMatching, setAdMatching,
+    consent, decide, setConsentDirect,
+    audit, addAudit, clearAudit: () => setAudit([]),
+    flashLeitner, gradeFlash, streak, quizStats, recordQuizAnswer,
+    drillPass, markDrillPass, exercisePass, markExercisePass,
+    mastery, resetProgress,
+  }
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

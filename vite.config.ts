@@ -1,0 +1,32 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineConfig({
+  // Relative base so the built SPA works from file:// (Electron desktop app)
+  // AND from a GitHub Pages subpath (https://<user>.github.io/ConsentLab/).
+  base: './',
+  plugins: [react(), tailwindcss()],
+  server: { port: 5173, open: false },
+  build: {
+    // The app chunk (~680kB) intentionally carries ALL curriculum content
+    // (31 lessons as ?raw imports, labs, projects, review bank) — eager so
+    // progress denominators resolve at load and the app works offline.
+    // Vendor families are split below; this limit just silences the
+    // informational warning for the content chunk.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        // Split the heavy vendor families out of the app chunk so the initial
+        // load is parallel, cacheable, and free of the 500kB-per-chunk warning.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('@codemirror') || id.includes('@lezer') || id.includes('codemirror')) return 'codemirror'
+          if (id.includes('lucide')) return 'icons'
+          if (id.includes('scheduler') || /node_modules[\\/](react|react-dom)[\\/]/.test(id)) return 'react-vendor'
+          return 'vendor'
+        },
+      },
+    },
+  },
+})

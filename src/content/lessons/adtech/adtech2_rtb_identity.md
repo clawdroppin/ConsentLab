@@ -1,0 +1,209 @@
+@@lesson adtech2_rtb_identity RTB, Cookie Sync & Identity Resolution
+@@concepts rtb, cookie-sync, identity, dsp
+@@text
+Behind every "personalized ad" is a milliseconds-scale auction and a messy identity graph. A CMP engineer doesn't run the exchange, but must understand what the signals do — because every sync and every bid is a data flow your consent state must govern.
+
+## Learn it by running it
+
+Run each block, then read the prose — the code is the concept.
+
+**1. Strip without mutating.** Bid-request filters must never touch the original object — immutability first:
+
+```javascript
+const identifiers = { cookieId: "abc", emailHash: "deadbeef", gpp: false };
+function stripEmail(ids) {
+  const out = { ...ids };
+  delete out.emailHash;
+  return out;
+}
+const stripped = stripEmail(identifiers);
+console.log("stripped:", stripped, "| original untouched:", "emailHash" in identifiers);
+```
+
+**2. The bid request IS the consent decision.** Same auction, two payloads — identifiers only with consent:
+
+```javascript
+function bidRequest(userIds, consentGranted) {
+  return { page: "/product/1", identifiers: consentGranted ? userIds : null };
+}
+console.log("EU, no consent:", bidRequest({ cookieId: "abc" }, false));
+console.log("EU, consented:", bidRequest({ cookieId: "abc" }, true));
+// no consent = contextual bidding: no user identifiers leave the page
+```
+
+**3. Cookie syncs map IDs across vendors.** Each hop is a storage/access event — model the chain:
+
+```javascript
+const idGraph = new Map([["exchange-1", "dsp-7"], ["dsp-7", "dataprovider-3"]]);
+function followChain(start, hops) {
+  let id = start; const path = [id];
+  for (let i = 0; i < hops; i++) { const next = idGraph.get(id); if (!next) break; id = next; path.push(id); }
+  return path;
+}
+console.log(followChain("exchange-1", 5)); // every hop leaks referrer/IP metadata
+```
+
+**4. Hashed PII is the post-cookie identity key.** Simulate the stable key (real life: SHA-256):
+
+```javascript
+const fakeHash = (s) => "h:" + [...s].reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) >>> 0, 5381);
+const user = { email: "user@example.com" };
+console.log("identity key:", fakeHash(user.email.toLowerCase().trim()), "- normalized BEFORE hashing");
+```
+
+**5. Trace the journey, produce the ROPA.** Every hop is a processing activity:
+
+```javascript
+function traceJourney() {
+  return [
+    { stage: "page load", activity: "storage/access", consentNeeded: true },
+    { stage: "bid request", activity: "data transfer to exchanges", consentNeeded: "identifiers only" },
+    { stage: "cookie sync", activity: "cross-domain storage", consentNeeded: true },
+    { stage: "conversion pixel", activity: "measurement", consentNeeded: "purpose 7" },
+  ];
+}
+console.log(traceJourney().length, "processing activities to register in ROPA");
+```
+
+## Real-Time Bidding in 60 seconds
+
+1. User loads a page carrying an ad slot.
+2. The slot's description is broadcast to ad exchanges (Prebid/OpenRTB-style): URL, sizes, user identifiers (cookie IDs, GPP/TCF strings, GPC).
+3. **DSPs** (demand-side platforms) score the impression in <100ms and bid.
+4. Highest bid wins; the creative renders. The user's browser may receive a **cookie sync** / pixel from the winner.
+
+What this means for consent: the bid request *is* a transfer of user-associated data to third parties. In EU, without consent, the bid request must carry no user identifiers (contextual only); with consent, it carries the identity graph. Your CMP's consent string/GPP section is literally a field in the bid request.
+
+## Cookie sync & the identity graph
+
+A **cookie sync** is a redirect chain that maps one vendor's ID to another's (your exchange ID ↔ DSP ID ↔ data-provider ID). The result is the **identity graph**: a many-to-one mapping of device/browser identifiers used for frequency capping, audience targeting, and cross-site retargeting.
+
+Consent engineering implications:
+- Cookie syncs are **storage + access** events → ePrivacy consent required in EU *before* any sync runs.
+- Syncs leak: each hop sees the referrer chain and IPs. A "blocked" tracker that still participates in a sync chain is a classic audit finding.
+- **Identity resolution** vendors (LiveRamp, ID5, Tapad...) exist precisely to rebuild identity after third-party cookie deprecation — they operate on first-party + hashed-email + consented-signal data. Your consent object must say whether identity resolution is permitted (it's a purpose, not a technicality).
+
+## Post-third-party-cookie identity
+
+With Chrome's third-party cookie phasebacks (reversed in 2024-25, but state laws + Safari ITP + Firefox ETP keep pressure on):
+- **First-party context** wins: server-side tagging (adtech3) moves syncs behind your domain.
+- **Hashed PII** (email → SHA-256) becomes the stable key — which is why CAPI/enhanced conversions exist, and why *consent for user-data transmission* (ad_user_data in Consent Mode) is a distinct legal switch.
+- **Platform-cooked identity** (Google's signed IDs, Meta's) shifts power to platforms — a strategic reason CMPs must track which identity source a vendor uses.
+
+## The audit view
+
+When auditing an ad stack, trace one user journey end-to-end: page load → bid request (what identifiers?) → sync chain (who maps whom?) → render → conversion pixel. Every hop is a processing activity for ROPA (law2). The CMP's job: ensure each hop fires only when the corresponding consent purpose is granted — and that the audit log proves it.
+
+@@quiz
+In an RTB auction, what is the bid request from a consent perspective?
+* A transfer of user-associated data (identifiers, consent strings) to third parties — governed by consent purposes
+- Purely anonymous network noise
+- A server-to-server call with no user data
+- A cookie set by the exchange
+? Bid requests carry identifiers and consent signals; in EU without consent they must be identifier-free (contextual only).
+
+@@quiz
+Why are cookie syncs a consent problem in the EU?
+* They are storage/access events requiring prior consent, and each hop leaks referrer/IP data
+- They are too slow
+- They violate GDPR Article 9
+- They cannot be blocked
+? ePrivacy covers any storage/access — syncs set/read cookies across domains, so they need consent before firing, and the redirect chain leaks metadata.
+
+@@quiz
+After third-party cookie restrictions, what becomes the stable identity key for conversion measurement?
+* Hashed first-party data (e.g., SHA-256 of email) and server-side identifiers
+- Third-party cookies, unchanged
+- The IP address alone
+- Nothing — measurement is impossible
+? Hashed PII + first-party/server-side identity replaced third-party cookies as the measurement backbone (CAPI, enhanced conversions).
+
+@@drill
+Name the three parties in a basic RTB chain (the side with the user's attention, the side buying, and the marketplace).
+= publisher, demand-side platform (DSP/advertiser), ad exchange (SSP side)
+= publisher, advertiser/DSP, exchange
+? Publisher (supply), DSP/advertiser (demand), exchange/SSP (marketplace).
+
+@@flashcards
+RTB :: real-time bidding — sub-100ms auctions for each impression
+Bid request :: the impression + identifiers + consent signals broadcast to exchanges
+DSP :: demand-side platform — buys impressions on behalf of advertisers
+SSP :: supply-side platform — sells publisher inventory
+Cookie sync :: redirect chain mapping vendor IDs — storage/access, needs consent
+Identity graph :: many-to-one mapping of identifiers used for targeting/frequency
+Identity resolution :: vendor rebuilding identity post-3rd-party-cookie (hashed email, first-party)
+Contextual bidding :: bid requests without user identifiers — the no-consent fallback
+
+@@exercise Warm-up: Strip one identifier
+The bid-request filter removes fields without mutating the input. First, practice the strip: write `stripEmail(identifiers)` that takes `{ cookieId, emailHash, gpp }` and returns a NEW object identical to the input but WITHOUT the `emailHash` key. The input object must be unchanged.
+@@starter
+function stripEmail(identifiers) {
+  throw new Error("TODO: implement stripEmail");
+}
+@@tests
+const id = { cookieId: "abc", emailHash: "x", gpp: "DBAENA" };
+const out = stripEmail(id);
+check(out.cookieId, "abc", "cookieId kept");
+check(out.gpp, "DBAENA", "gpp kept");
+check(out.emailHash, undefined, "emailHash stripped");
+check(id.emailHash, "x", "input not mutated");
+check(out === id, false, "new object returned");
+@@hint
+Copy with spread, then `delete` on the copy: `const out = { ...identifiers }; delete out.emailHash; return out;`
+@@solution
+function stripEmail(identifiers) {
+  const out = { ...identifiers };
+  delete out.emailHash;
+  return out;
+}
+@@exercise Warm-up: Count identifiers safely
+Bid requests may carry `identifiers: null` (stripped) or omit it entirely. Write `countIdentifiers(request)` that returns the number of keys in `request.identifiers`, or `0` when it is `null`/`undefined` — never throw.
+@@starter
+function countIdentifiers(request) {
+  throw new Error("TODO: implement countIdentifiers");
+}
+@@tests
+check(countIdentifiers({ identifiers: { cookieId: "a", emailHash: "b", gpp: "c" } }), 3, "three identifiers");
+check(countIdentifiers({ identifiers: null }), 0, "null identifiers");
+check(countIdentifiers({}), 0, "missing key");
+check(countIdentifiers({ identifiers: {} }), 0, "empty object");
+@@hint
+`request.identifiers ? Object.keys(request.identifiers).length : 0`.
+@@solution
+function countIdentifiers(request) {
+  return request.identifiers ? Object.keys(request.identifiers).length : 0;
+}
+@@exercise Write a bid-request consent filter
+Write `filterBidRequest(request, consent)` returning a *new* request object with user-identifying fields stripped when consent is missing. `request` = `{ site: 'shopdemo.example', identifiers: { cookieId: 'abc', emailHash: 'x', gpp: 'DBAENA' }, consentStrings: { tcf: 'CPxxx' } }`. `consent` = `{ personalization: boolean, identityResolution: boolean }`. Rules: if `!consent.personalization` → remove `identifiers` entirely (set to null) and remove `consentStrings.tcf`. If `consent.personalization && !consent.identityResolution` → keep `cookieId` and `gpp` but remove `emailHash`. Otherwise keep everything. Never mutate the input.
+@@starter
+function filterBidRequest(request, consent) {
+  throw new Error("TODO: filterBidRequest");
+}
+@@tests
+const req = { site: 'shopdemo.example', identifiers: { cookieId: 'abc', emailHash: 'x', gpp: 'DBAENA' }, consentStrings: { tcf: 'CPxxx' } };
+const none = filterBidRequest(req, { personalization: false, identityResolution: false });
+check(none.identifiers, null, "no personalization strips identifiers");
+check(none.consentStrings.tcf, undefined, "tcf removed");
+check(req.identifiers.cookieId, 'abc', "input not mutated");
+const partial = filterBidRequest(req, { personalization: true, identityResolution: false });
+check(partial.identifiers.cookieId, 'abc', "cookieId kept");
+check(partial.identifiers.gpp, 'DBAENA', "gpp kept");
+check(partial.identifiers.emailHash, undefined, "emailHash stripped");
+const full = filterBidRequest(req, { personalization: true, identityResolution: true });
+check(full.identifiers.emailHash, 'x', "emailHash kept");
+check(full.consentStrings.tcf, 'CPxxx', "tcf kept");
+@@hint
+Deep-copy with spread; branch on the two consent flags; delete keys rather than mutating the original.
+@@solution
+function filterBidRequest(request, consent) {
+  const out = { ...request };
+  if (!consent.personalization) {
+    out.identifiers = null;
+    out.consentStrings = { ...request.consentStrings };
+    delete out.consentStrings.tcf;
+    return out;
+  }
+  out.identifiers = { ...request.identifiers };
+  if (!consent.identityResolution) delete out.identifiers.emailHash;
+  return out;
+}
