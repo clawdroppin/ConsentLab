@@ -11,7 +11,7 @@ with Network/Storage/Audit DevTools, and a full **Japan (APPI) track** — the o
 that treats 外部送信規律 notice-first consent as a first-class regime.
 
 [![Live demo](https://img.shields.io/badge/live%20demo-GitHub%20Pages-22d3ee?style=for-the-badge)](https://clawdroppin.github.io/ConsentLab/)
-[![Download](https://img.shields.io/badge/download-Windows%20installer%20%2F%20portable-0078d6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/clawdroppin/ConsentLab/releases/latest)
+[![Download](https://img.shields.io/badge/download-Windows%20%2B%20Linux-0078d6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/clawdroppin/ConsentLab/releases/latest)
 ![Lessons](https://img.shields.io/badge/lessons-31-f59e0b?style=for-the-badge)
 ![Labs](https://img.shields.io/badge/labs-14-f97316?style=for-the-badge)
 ![Exercises](https://img.shields.io/badge/graded%20exercises-83-a855f7?style=for-the-badge)
@@ -68,7 +68,12 @@ audit findings) the moment you change your code.
 | 🌐 **Web app** | Full course in the browser; progress saved per-browser (`localStorage`) | [clawdroppin.github.io/ConsentLab](https://clawdroppin.github.io/ConsentLab/) |
 | 🪟 **Windows installer** | `ConsentLab-1.0.0-Setup.exe` — wizard install, desktop + Start-menu shortcuts | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
 | 🎒 **Windows portable** | `ConsentLab-1.0.0-Portable.exe` — single exe; **progress saved in a `ConsentLab-data` folder next to it** (USB-stick ready) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
+| 🐧 **Linux AppImage** | `ConsentLab-1.0.0.AppImage` — runs on any distro, no install; **progress saved in a `ConsentLab-data` folder next to it** (USB-stick ready) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
+| 📦 **Linux deb / tar.gz** | `ConsentLab-1.0.0.deb` (Debian/Ubuntu) · `ConsentLab-1.0.0.tar.gz` (any distro) | [Releases](https://github.com/clawdroppin/ConsentLab/releases/latest) |
 | 🧑‍💻 **From source** | `git clone` → `npm i` → `npm run dev` | below |
+
+> AppImage tip: `chmod +x ConsentLab-1.0.0.AppImage` first if needed; on systems without FUSE
+> (some containers/WSL) run `./ConsentLab-1.0.0.AppImage --appimage-extract-and-run`.
 
 ### Run from source
 
@@ -84,6 +89,7 @@ npm run build      # typecheck + production bundle (dist/)
 npm run verify     # grade every lesson solution & starter + Lab 14 engine
 npm run desktop    # run the Electron desktop app against dist/
 npm run dist:win   # build Windows installer + portable exe (release/)
+npm run dist:linux # build Linux AppImage + deb + tar.gz (release/)
 ```
 
 ## The path (50 steps, nothing locked)

@@ -9,13 +9,27 @@ const fs = require('fs')
 app.setName('ConsentLab')
 
 // --- Portable data folder ---------------------------------------------------
-// electron-builder's "portable" target sets PORTABLE_EXECUTABLE_DIR.
+// electron-builder's "portable" (Windows) target sets PORTABLE_EXECUTABLE_DIR.
+// A Linux AppImage sets APPIMAGE to the path of the .AppImage file — when that
+// folder is writable we keep progress in a ConsentLab-data folder next to the
+// AppImage, so app + progress live on a USB stick just like on Windows.
 // We also treat "a ConsentLab-data folder already sitting next to the exe"
 // as portable (covers zip/manual distribution after first run).
-// Installed builds fall through to the normal per-user location (%APPDATA%).
+// Installed builds fall through to the normal per-user location
+// (%APPDATA% on Windows, ~/.config on Linux).
 const exeDir = path.dirname(process.execPath)
+function isWritableDir(dir) {
+  try {
+    fs.accessSync(dir, fs.constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+const appImageDir = process.env.APPIMAGE ? path.dirname(process.env.APPIMAGE) : null
 const portableRoot =
   process.env.PORTABLE_EXECUTABLE_DIR ||
+  (appImageDir && isWritableDir(appImageDir) ? appImageDir : null) ||
   (fs.existsSync(path.join(exeDir, 'ConsentLab-data')) ? exeDir : null)
 if (portableRoot) {
   app.setPath('userData', path.join(portableRoot, 'ConsentLab-data'))

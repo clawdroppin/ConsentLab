@@ -92,13 +92,16 @@ Hard rules (enforced by `scripts/verify-all-lessons.mjs`):
 - `base: './'` in vite.config is required: Electron loads `dist/index.html` from `file://`
   and GitHub Pages serves under a subpath. Don't make it absolute.
 
-## Windows packaging
+## Desktop packaging (Windows + Linux)
 
 - `electron/main.cjs` loads `dist/index.html`; portable mode = `PORTABLE_EXECUTABLE_DIR`
-  (set by electron-builder's portable target) or an existing `ConsentLab-data` folder next to
-  the exe → `userData` is redirected there, so localStorage progress lives in the folder.
-- Installer config lives in `package.json` → `"build"` (NSIS oneClick=false, per-user).
-- Icon: `build/icon.png` (≥512px). electron-builder converts it to ICO for Windows.
+  (Windows portable target), `APPIMAGE` (Linux AppImage, when its folder is writable), or an
+  existing `ConsentLab-data` folder next to the exe → `userData` is redirected there, so
+  localStorage progress lives in the folder.
+- Build config lives in `package.json` → `"build"` (Windows: NSIS oneClick=false per-user +
+  portable; Linux: AppImage + deb + tar.gz). `npm run dist:win` / `npm run dist:linux`.
+- Icon: `build/icon.png` (≥512px). electron-builder converts it to ICO for Windows and uses
+  it directly for Linux. Regenerate with `powershell scripts/make-icon.ps1`.
 - After `npm i`, if `node_modules/electron/dist/electron.exe` is missing (some npm configs
   block install scripts), run `node node_modules/electron/install.js`.
 
@@ -122,7 +125,10 @@ Hard rules (enforced by `scripts/verify-all-lessons.mjs`):
 
 ## Releasing
 
-- Tag `vX.Y.Z`; artifacts `ConsentLab-<v>-Setup.exe` / `ConsentLab-<v>-Portable.exe`
-  (`gh release create v… release/*.exe`).
+- Preferred: `git tag vX.Y.Z && git push origin vX.Y.Z` — `.github/workflows/release.yml`
+  builds Windows (Setup + Portable exes) and Linux (AppImage/deb/tar.gz) on GitHub runners
+  and attaches everything to the release.
+- Manual fallback: `npm run dist:win` and/or `npm run dist:linux`, then
+  `gh release create vX.Y.Z release/*.exe release/*.AppImage release/*.deb release/*.tar.gz`.
 - GitHub Pages deploys automatically from `main` via `.github/workflows/deploy.yml`
   (runs `npm run verify` + build, publishes `dist/`).

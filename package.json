@@ -19,6 +19,7 @@
     "preview": "vite preview",
     "desktop": "vite build && electron .",
     "dist:win": "vite build && electron-builder --win",
+    "dist:linux": "vite build && electron-builder --linux",
     "verify": "node scripts/verify-all-lessons.mjs && node scripts/verify-lab14.mjs"
   },
   "dependencies": {
@@ -86,6 +87,32 @@
     "portable": {
       "artifactName": "ConsentLab-${version}-Portable.exe",
       "requestExecutionLevel": "user"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Education",
+      "maintainer": "clawdroppin <clawdroppin@users.noreply.github.com>",
+      "synopsis": "Interactive cookie-consent engineering course with a live EU/US/Japan consent sandbox"
     }
   }
 }
