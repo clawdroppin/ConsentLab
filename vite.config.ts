@@ -19,8 +19,10 @@ export default defineConfig({
     // (31 lessons as ?raw imports, labs, projects, review bank) — eager so
     // progress denominators resolve at load and the app works offline.
     // Vendor families are split below; this limit just silences the
-    // informational warning for the content chunk.
-    chunkSizeWarningLimit: 700,
+    // informational warning for the content chunk (750, not 700: the bundle
+    // measures ~10kB larger with CRLF line endings in the raw-imported
+    // lesson markdown — e.g. local Windows builds vs the LF checkout in CI).
+    chunkSizeWarningLimit: 750,
     rollupOptions: {
       output: {
         // Split the heavy vendor families out of the app chunk so the initial

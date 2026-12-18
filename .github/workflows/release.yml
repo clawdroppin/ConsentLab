@@ -28,9 +28,12 @@ jobs:
       - name: Install
         run: npm ci
       - name: Build app + packages
+        # --publish never: electron-builder otherwise tries to auto-publish to
+        # GitHub Releases when it sees a git tag (and dies without GH_TOKEN).
+        # The softprops step below is the single publisher.
         run: |
           npm run build
-          npx electron-builder ${{ matrix.args }}
+          npx electron-builder ${{ matrix.args }} --publish never
       - name: Attach artifacts to the release
         uses: softprops/action-gh-release@v2
         with:

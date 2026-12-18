@@ -87,7 +87,8 @@ Hard rules (enforced by `scripts/verify-all-lessons.mjs`):
 - Quiz options are shuffled at render; "Load reference solution" in labs is gated behind the
   lab being `done`.
 - The app chunk intentionally carries all curriculum (eager imports) so offline works;
-  `chunkSizeWarningLimit: 700` in `vite.config.ts` is tuned to it — update the comment if
+  `chunkSizeWarningLimit: 750` in `vite.config.ts` is tuned to it (CRLF lesson markdown on
+  Windows measures ~10kB larger than the LF checkout CI builds) — update the comment if
   you change content volume.
 - `base: './'` in vite.config is required: Electron loads `dist/index.html` from `file://`
   and GitHub Pages serves under a subpath. Don't make it absolute.
