@@ -152,6 +152,7 @@ export default function LessonPane({ kind, def }: Props) {
           <PlayCircle className="h-4 w-4" /> Verify Solution
         </button>
         <button
+          aria-pressed={hintTier > 0}
           onClick={() => setHintTier((t) => (t === 0 ? 1 : 0))}
           className="flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-[13px] font-semibold text-amber-300 hover:border-amber-500/50"
         >
