@@ -1,4 +1,4 @@
-@@lesson adtech1_tcf_gpp TCF v2.2, GPP & the Consent String Economy
+@@lesson adtech1_tcf_gpp TCF v2.4, GPP & the Consent String Economy
 @@concepts tcf, gpp, iab, strings
 @@text
 The open web's consent economy runs on two standardized strings: the **TCF consent string** (Europe) and the **GPP string** (global, US-state-aware). If you can read, emit, and debug these, you can operate any major CMP. This lesson is the decode ring.
@@ -22,60 +22,82 @@ console.log(parsePurposes("1,2"), parsePurposes(""), parsePurposes("1,x"));
 **2. Purposes ≠ features.** Purposes are legal bases; features are technical capabilities. Keep them in separate namespaces:
 
 ```javascript
-const purposes = { 1: "storage/access", 2: "basic ads", 3: "personalization" };
-const features = { 1: "profile matching", 4: "precise geolocation" };
-console.log("purpose 3:", purposes[3], "| feature 4:", features[4]);
+// Names are the live GVL (vendorListVersion 190, 2026-12-17), not aliases.
+const purposes = {
+  1: "Store and/or access information on a device",
+  2: "Use limited data to select advertising",
+  3: "Create profiles for personalised advertising",
+};
+const features = {
+  1: "Match and combine data from other data sources",
+  2: "Link different devices",
+  3: "Identify devices based on information transmitted automatically",
+};
+console.log("purpose 3:", purposes[3], "| feature 1:", features[1]);
 // same integer keys, different meaning — never mix the maps
+// Precise geolocation is NOT a feature: it is Special Feature 1,
+// "Use precise geolocation data", and needs its own opt-in.
 ```
 
 **3. Vendor lookup is a registry query, not a boolean.** Unknown vendor = denied by default:
 
 ```javascript
-const gvl = new Map([["vendor-42", { purposes: [1, 2], status: "active" }]]);
+const gvl = new Map([[347, { purposes: [1, 2], status: "active" }]]);
 function vendorAllowed(id, neededPurposes) {
   const v = gvl.get(id);
   return !!v && v.status === "active" && neededPurposes.every((p) => v.purposes.includes(p));
 }
-console.log(vendorAllowed("vendor-42", [1]), vendorAllowed("vendor-42", [3]), vendorAllowed("vendor-999", [1]));
+console.log(vendorAllowed(347, [1]), vendorAllowed(347, [3]), vendorAllowed(999, [1]));
+// Vendor IDs are plain numbers in the GVL and in the TC string —
+// there is no "vendor-42" alias form.
 ```
 
 **4. Framework version bumps invalidate consent basis.** Same re-prompt logic as your own policyVersion:
 
 ```javascript
 function needsReconsent(savedTcVersion, currentTcVersion) { return savedTcVersion < currentTcVersion; }
-console.log("tc 2 -> 2.2:", needsReconsent(2, 2.2)); // re-consent: encoded basis changed
-console.log("tc 2.2 -> 2.2:", needsReconsent(2.2, 2.2)); // no prompt
+console.log("tc 2.3 -> 2.4:", needsReconsent(2.3, 2.4)); // re-consent: encoded basis changed
+console.log("tc 2.4 -> 2.4:", needsReconsent(2.4, 2.4)); // no prompt
 ```
 
 **5. Strings are big — cookies are not.** A TCF string is hundreds of bytes to KBs; the 4KB cookie budget (web1) is why strings live in localStorage:
 
 ```javascript
-const fakeString = "BO~a.9c_AAAAEP___3_AAPAABAEEE-".repeat(20);
-console.log("string bytes:", fakeString.length, "| cookie budget: 4096 | fits?", fakeString.length < 4096);
+// A real-shaped TC string from the consent-string spec: dot-separated
+// base64url segments — Core String.Disclosed Vendors.Publisher TC.
+// (Disclosed Vendors is mandatory since TCF 2.3; Publisher TC is optional.)
+const tcString = "CQSbk4AQSbk4ANwAAAENAwCgAAAAAAAAAAYgACPAAAAA.IDKQA4AAgAKAGQAygAAA.YAAAAAAAAAAA";
+console.log("segments:", tcString.split(".").length, "| bytes:", tcString.length, "| cookie budget: 4096 | fits?", tcString.length < 4096);
+// That is one short example. Real strings grow with the vendor bitmap,
+// so do not assume every TC string fits in a cookie.
 ```
 
 **6. The decode ring, end to end.** Parse → look up vendors → check version → decide (helpers redefined here so this block stands alone):
 
 ```javascript
 const parsePurposes = (list) => { if (!list) return []; const nums = list.split(",").map(Number); return nums.every((n) => Number.isInteger(n)) ? nums : []; };
-const gvl = new Map([["vendor-42", { purposes: [1, 2], status: "active" }]]);
+const gvl = new Map([[347, { purposes: [1, 2], status: "active" }]]);
 const vendorAllowed = (id, needed) => { const v = gvl.get(id); return !!v && v.status === "active" && needed.every((p) => v.purposes.includes(p)); };
 const needsReconsent = (saved, current) => saved < current;
 function audit(rawList, vendorId, savedTc, currentTc) {
   const purposes = parsePurposes(rawList);
   return { purposes, vendorOk: vendorAllowed(vendorId, purposes), needsReconsent: needsReconsent(savedTc, currentTc) };
 }
-console.log(audit("1,2", "vendor-42", 2, 2.2));
+console.log(audit("1,2", 347, 2.3, 2.4));
 ```
 
-## TCF v2.2 in one page
+## TCF v2.4 in one page
 
-The **TCF** (Transparency & Consent Framework, IAB Europe, v2.2 since 2023) governs consent for programmatic advertising in the EEA/UK. Core concepts:
-- **Purposes** (legal bases for processing): e.g., Purpose 1 = storage/access, Purpose 2 = basic ads, Purpose 3 = personalization, Purpose 4 = content personalization, Purpose 7 = measurement, Special Purposes (SP) for limited data use / infrastructure.
-- **Features**: the *how* — e.g., Feature 1 = match combined info to create profiles, Feature 4 = precise geolocation.
-- **Vendors**: ~1,700 registered companies, each mapped to purposes/features they claim.
-- **The consent string**: a base64url-encoded blob carrying the user's vendor purposes, publisher purposes, TC string (the TCF policy version), and a boolean for "eu consent" — plus an encoded "numAds" etc. Vendors decode it server-side to decide what they may do.
-- **Maximum validity — 13 months (TCF 2.2 only)**: a TC string is valid for at most **13 months**; after that it is stale and must be re-consented / re-issued, even if your own `policyVersion` is unchanged. This 13-month cap is a TCF-only clock: it is not the US 12-month opt-out re-ask window (California opt-outs only), and neither duration sets how long you keep consent-record evidence — that retention is purpose-specific, per policy/DPA (law2).
+The **TCF** (Transparency & Consent Framework, IAB Europe; v2.4, May 2026) governs consent for programmatic advertising in the EEA/UK. The version history matters: 2.3 (Apr 2025) made the Disclosed Vendors segment mandatory, and 2.2 (May 2023) removed legitimate interest for Purposes 3–6. Names below are the live GVL (`vendorListVersion` 190, 2026-12-17) — re-check before asserting them in production; the GVL changes weekly.
+
+- **Purposes** (the *why* — 11 in the live GVL): 1 **Store and/or access information on a device**, 2 **Use limited data to select advertising**, 3 **Create profiles for personalised advertising**, 4 **Use profiles to select personalised advertising**, 5 **Create profiles to personalise content**, 6 **Use profiles to select personalised content**, 7 **Measure advertising performance**, 8 **Measure content performance**, 9 **Understand audiences through statistics or combinations of data from different sources**, 10 **Develop and improve services**, 11 **Use limited data to select content**.
+- **Special Purposes** (legal-interest-only, not consent toggles): 1 **Ensure security, prevent and detect fraud, and fix errors**, 2 **Deliver and present advertising and content**, 3 **Save and communicate privacy choices**.
+- **Features** (the *how* — currently 3): 1 **Match and combine data from other data sources**, 2 **Link different devices**, 3 **Identify devices based on information transmitted automatically**.
+- **Special Features** (highest sensitivity — each needs its own opt-in in `specialFeatureOptins`): 1 **Use precise geolocation data** (radius under 500 m), 2 **Identify devices based on information actively requested** (device scanning). Precise geolocation is a *special feature*, not Purpose 10 and not Feature 4 — there is no Feature 4 in the live GVL.
+- **Vendors**: registered companies in the GVL, each declaring the purposes, special purposes, features, and special features they claim, on a consent or legitimate-interest basis. There is no stable vendor count to quote — it changes weekly; read the live GVL instead of hardcoding a figure.
+- **The TC string**: dot-separated base64url segments — **Core String** (vendor/purpose consent and legitimate-interest bits, plus `created`/`lastUpdated` day-level timestamps, CMP and GVL versions), **Disclosed Vendors** (mandatory since 2.3), and an optional **Publisher TC** segment. It carries per-vendor consent and per-purpose consent/legitimate-interest state; vendors decode it to decide what they may do.
+- **Purpose 1 is not exempt from the vendor gate.** "Store and/or access information on a device" still needs `vendorConsents[vendorId] === 1` plus purpose coverage (purpose consent, or legitimate interest where the vendor declared Purpose 1 on that basis). A string with no vendor consent for a vendor does **not** fire that vendor for Purpose 1 — the old "Purpose 1 is automatic" shortcut is wrong. The same two-gate shape applies to every purpose; legitimate interest covers only Purposes 1, 2, 7, 8, 9, 10, and 11 (it was removed for 3–6 in 2.2).
+- **Maximum validity — 13 months**: re-surface consent at least every **13 months**; a TC string older than that is stale and must be re-consented / re-issued, even if your own `policyVersion` is unchanged. This is a TCF-only clock: it is not the US 12-month opt-out re-ask window (California opt-outs only), and neither duration sets how long you keep consent-record evidence — that retention is purpose-specific, per policy/DPA (law2).
 - **GCID vs consent**: the string is the *legal* artifact; the Google Client ID cookie is the *technical* one. Consent Mode v2 (eng3) is the bridge for Google properties.
 
 ## GPP: the global container
@@ -87,11 +109,13 @@ The **Global Privacy Platform** (IAB, 2023+) generalizes this: one signal contai
 - **Debugging**: a vendor says "we didn't get consent" — you decode the string and check the vendor/purpose bit. Tools: IAB's TCF decoder, GPP debugger extension.
 - **Emission correctness**: wrong TC string version, missing GPC section, or stale string = the exact failures DPAs and ad partners flag.
 - **Storage**: strings are long (hundreds of bytes to KBs) → they belong in localStorage/IndexedDB, not cookies (web1's 4KB lesson applies).
-- **Rotation**: TCF policy versions change; a string encoded under an old TC string must be re-consented when the framework version bumps — same versioning logic as policyVersion (eng2) — and every TC string goes stale at the 13-month maximum validity regardless of version.
+- **Rotation**: TCF policy versions change; a string encoded under an old version must be re-consented when the framework version bumps (2.3 → 2.4 included) — same versioning logic as policyVersion (eng2) — and every TC string goes stale at the 13-month maximum validity regardless of version.
 
 ## The vendor list is a moving target
 
 Vendors get suspended, re-registered, or change purposes. A production CMP re-validates its vendor registry against the live GVL/TCF vendor list on a schedule — your Lab  registry idea, at ecosystem scale. Hardcoding vendor IDs is a bug you'll be asked to fix in interviews.
+
+*Sources / checked 2026-12-21: IAB Tech Lab consent-string spec, version history (2.4, May 2026; 2.3, Apr 2025; 2.2, May 2023) — `github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework`; live GVL `vendorListVersion` 190, `lastUpdated` 2026-12-17 — `vendor-list.consensu.org/v3/purposes-en.json`. Purpose/feature names above are from that GVL file; re-check before reusing them elsewhere.*
 
 @@quiz
 What does the TCF consent string primarily carry?
@@ -119,11 +143,19 @@ A TCF policy version bumps (new TC string). What must your CMP do for existing c
 
 @@quiz
 Which duration is the maximum validity of a TCF TC string?
-* 13 months (TCF 2.2 only)
+* 13 months — re-surface consent at least every 13 months; older strings are stale
 - 12 months — that is the US opt-out re-ask window (California only)
 - A blanket multi-year period — that sets no rule for consent evidence
 - Forever, as long as the policy version is unchanged
 ? The 13-month cap is TCF-specific. The US 12-month rule only governs re-asking after an opt-out, and consent-record evidence retention is purpose-specific per policy/DPA (law2).
+
+@@quiz
+A decoded TC string has `purposeConsents["1"] = 1` but `vendorConsents["347"] = 0`. May vendor 347 store/access information on the device?
+* No — Purpose 1 still needs the vendor gate; vendor consent is missing
+- Yes — Purpose 1 is legitimate-interest by design and bypasses the vendor gate
+- Yes — purpose consent alone is enough
+- Yes — if the string is less than 13 months old
+? Purpose 1 ("Store and/or access information on a device") uses the same two gates as every purpose: vendor consent AND purpose coverage. There is no automatic Purpose-1 bypass.
 
 @@drill
 Name the three core TCF concepts a vendor permission is built from (hint: the legal bases, the technical capabilities, and the companies).
@@ -133,14 +165,17 @@ Name the three core TCF concepts a vendor permission is built from (hint: the le
 
 @@flashcards
 TCF :: IAB Transparency & Consent Framework — EEA/UK programmatic consent
-TCF v2.2 :: current framework version (2023) — purposes, features, vendors
-Consent string :: base64url blob carrying vendor/purpose permissions + TC version
+TCF v2.4 :: current framework version (May 2026) — purposes, special purposes, features, special features, vendors
+Consent string :: dot-separated base64url segments: Core String.Disclosed Vendors[.Publisher TC] carrying vendor/purpose consent + legitimate-interest bits
 GPP :: Global Privacy Platform — sectioned signal container (USNat, GPC, future)
 USNat :: GPP section for US state-law opt-outs
-GVL :: Global Vendor List — the live registry of TCF vendors
-Purposes vs Features :: purposes = legal bases; features = technical capabilities
-TC string :: the TCF policy-version identifier inside the consent string
-TCF TC-string cap :: 13 months maximum validity (TCF 2.2 only) — stale after that, re-consent
+GVL :: Global Vendor List — the live registry of TCF vendors (names checked 2026-12-21, vendorListVersion 190)
+Purposes vs Features :: purposes = the why (legal bases); features = the how (technical capabilities)
+Purpose 1 :: "Store and/or access information on a device" — still gated on vendor consent, no bypass
+Purpose 10 :: "Develop and improve services" — not geolocation
+Special Feature 1 :: "Use precise geolocation data" — own opt-in in specialFeatureOptins
+TC string :: the TCF consent string (Core String + Disclosed Vendors + optional Publisher TC)
+TCF TC-string cap :: 13 months maximum validity — re-surface at least every 13 months; stale after that, re-consent
 
 @@exercise Warm-up: Parse a purpose list
 Consent strings encode purposes as comma-separated integers (`"1,2"`). Write `parsePurposes(list)` that takes such a string and returns an array of integers — but only when every part is a valid integer; any malformed input (`""`, `"x"`, `"1,x"`) returns an empty array.
@@ -220,4 +255,25 @@ function decodeConsentString(str) {
     }
   }
   return { vendors, tcVersion };
+}
+@@exercise Check the 13-month TC-string cap
+A TC string must be re-surfaced at least every 13 months. Write `isTcStringFresh(ageMonths)` that returns `true` only when `ageMonths` is a finite number from 0 to 13 inclusive. Negative ages, ages over 13, non-numbers, and non-finite values are stale — fail closed.
+@@starter
+function isTcStringFresh(ageMonths) {
+  throw new Error("TODO: implement isTcStringFresh");
+}
+@@tests
+check(isTcStringFresh(0), true, "fresh string");
+check(isTcStringFresh(6), true, "six months old");
+check(isTcStringFresh(13), true, "exactly 13 months");
+check(isTcStringFresh(14), false, "over the cap");
+check(isTcStringFresh(24), false, "well over the cap");
+check(isTcStringFresh(-1), false, "negative age");
+check(isTcStringFresh("13"), false, "string is not a number");
+check(isTcStringFresh(NaN), false, "NaN is not finite");
+@@hint
+Guard with `typeof ageMonths === 'number' && Number.isFinite(ageMonths)`, then check `ageMonths >= 0 && ageMonths <= 13`.
+@@solution
+function isTcStringFresh(ageMonths) {
+  return typeof ageMonths === 'number' && Number.isFinite(ageMonths) && ageMonths >= 0 && ageMonths <= 13;
 }

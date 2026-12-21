@@ -370,25 +370,45 @@ function verifyLab7(draft: string): CheckResult[] {
 /* Advanced track (labs 8–12): TCF, GPP, server-side, global law, arch     */
 /* ------------------------------------------------------------------ */
 
-/* Lab 8 — IAB TCF: mock TC-string decoder --------------------------- */
+/* Lab 8 — IAB TCF: decoded TC-string gate + 13-month freshness --------- */
 
 function verifyLab8(draft: string): CheckResult[] {
   const checks: CheckResult[] = []
-  const tcFull = { vendorConsents: { '347': 1 }, purposeConsents: { '3': 1 }, purposeLegitInterests: {}, specialFeatureOptins: {} }
+  // Decoded Core String shape (GVL names checked 2026-12-17, vendorListVersion 190).
+  const tcFull = { vendorConsents: { '347': 1 }, purposeConsents: { '1': 1, '3': 1 }, purposeLegitInterests: {}, specialFeatureOptins: {} }
   const tcNoVendor = { vendorConsents: { '347': 0 }, purposeConsents: { '3': 1 }, purposeLegitInterests: {}, specialFeatureOptins: {} }
-  const tcLI = { vendorConsents: { '347': 1 }, purposeConsents: { '3': 0 }, purposeLegitInterests: { '3': 1 }, specialFeatureOptins: {} }
+  const tcP1NoVendor = { vendorConsents: { '347': 0 }, purposeConsents: { '1': 1 }, purposeLegitInterests: {}, specialFeatureOptins: {} }
+  const tcP1Ok = { vendorConsents: { '347': 1 }, purposeConsents: { '1': 1 }, purposeLegitInterests: {}, specialFeatureOptins: {} }
+  const tcP1LI = { vendorConsents: { '347': 1 }, purposeConsents: { '1': 0 }, purposeLegitInterests: { '1': 1 }, specialFeatureOptins: {} }
+  const tcLI7 = { vendorConsents: { '347': 1 }, purposeConsents: { '7': 0 }, purposeLegitInterests: { '7': 1 }, specialFeatureOptins: {} }
+  const tcLI3 = { vendorConsents: { '347': 1 }, purposeConsents: { '3': 0 }, purposeLegitInterests: { '3': 1 }, specialFeatureOptins: {} }
   const tcEmpty = { vendorConsents: {}, purposeConsents: {}, purposeLegitInterests: {}, specialFeatureOptins: {} }
   const cases: Array<{ tc: unknown; vendor: number; purpose: number; expect: boolean; label: string }> = [
-    { tc: tcFull, vendor: 347, purpose: 3, expect: true, label: 'Vendor consented + purpose consented → fire' },
+    { tc: tcFull, vendor: 347, purpose: 3, expect: true, label: 'Vendor consented + purpose consented → fire (Purpose 3: Create profiles for personalised advertising)' },
     { tc: tcNoVendor, vendor: 347, purpose: 3, expect: false, label: 'Vendor consent missing (0) → block even if purpose granted' },
-    { tc: tcLI, vendor: 347, purpose: 3, expect: true, label: 'Purpose denied but legitimate interest recorded → fire' },
-    { tc: tcEmpty, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 (security) is legitimate-interest by default → fire' },
+    { tc: tcP1NoVendor, vendor: 347, purpose: 1, expect: false, label: 'Purpose 1 without vendor consent → block (no Purpose-1 bypass)' },
+    { tc: tcP1Ok, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 with vendor consent + purpose consent → fire' },
+    { tc: tcP1LI, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 with vendor consent + legitimate interest → fire' },
+    { tc: tcLI7, vendor: 347, purpose: 7, expect: true, label: 'Purpose 7 (Measure advertising performance) denied but legitimate interest recorded → fire' },
+    { tc: tcLI3, vendor: 347, purpose: 3, expect: false, label: 'Purpose 3 legitimate interest only → block (LI removed for purposes 3–6)' },
     { tc: tcEmpty, vendor: 347, purpose: 3, expect: false, label: 'Nothing on file → block' },
     { tc: null, vendor: 347, purpose: 3, expect: false, label: 'Null / malformed TC string → fail closed' },
   ]
   for (const c of cases) {
     const res = runLearner<boolean>(draft, `return canFire(${c.tc === null ? 'null' : JSON.stringify(c.tc)}, ${c.vendor}, ${c.purpose});`)
     if (!res.ok) { checks.push({ ok: false, label: `canFire threw: ${res.error}` }); continue }
+    checks.push({ ok: res.value === c.expect, label: c.label })
+  }
+  const freshCases: Array<{ age: unknown; expect: boolean; label: string }> = [
+    { age: 0, expect: true, label: 'isTcStringFresh(0) → true' },
+    { age: 13, expect: true, label: 'isTcStringFresh(13) → true (exactly at the cap)' },
+    { age: 14, expect: false, label: 'isTcStringFresh(14) → false (over the 13-month cap)' },
+    { age: -1, expect: false, label: 'isTcStringFresh(-1) → false (invalid age, fail closed)' },
+    { age: '13', expect: false, label: 'isTcStringFresh("13") → false (non-number, fail closed)' },
+  ]
+  for (const c of freshCases) {
+    const res = runLearner<boolean>(draft, `return isTcStringFresh(${JSON.stringify(c.age)});`)
+    if (!res.ok) { checks.push({ ok: false, label: `isTcStringFresh threw: ${res.error}` }); continue }
     checks.push({ ok: res.value === c.expect, label: c.label })
   }
   return checks
@@ -712,22 +732,40 @@ function dispatchConsentMode(action) {
   // TODO
 }`,
 
-  lab8: `// LAB 8: IAB TCF 2.2 — decode a (mock) TC string and decide.
+  lab8: `// LAB 8: IAB TCF 2.4 — gate a decoded TC string and check its age.
 //
-// tc looks like:
+// The real TC string is dot-separated base64url segments
+// (Core String.Disclosed Vendors[.Publisher TC]). Here \`tc\` is the
+// decoded Core String:
 //   { vendorConsents: { "347": 1|0 },
-//     purposeConsents: { "3": 1|0 },
-//     purposeLegitInterests: { "3": 1|0 },
-//     specialFeatureOptins: { ... } }
+//     purposeConsents: { "1": 1|0, "3": 1|0 },
+//     purposeLegitInterests: { "1": 1|0, "7": 1|0 },
+//     specialFeatureOptins: { "1": 1|0 } }
 //
-// RULES (the verifier tests all of them):
-//   1. purposeId === 1 (security) is legitimate-interest by default → allowed
-//   2. the VENDOR must be consented: tc.vendorConsents[vendorId] === 1
-//   3. the PURPOSE must be granted (purposeConsents) OR covered by
-//      legitimate interest (purposeLegitInterests)
-//   4. malformed/missing tc → return false (fail closed)
+// GVL names (vendorListVersion 190, 2026-12-17):
+//   Purpose 1 = "Store and/or access information on a device"
+//   Purpose 3 = "Create profiles for personalised advertising"
+//   Purpose 7 = "Measure advertising performance"
+//   Special Feature 1 = "Use precise geolocation data"
+//
+// RULES for canFire (the verifier tests all of them):
+//   1. the VENDOR must be consented: tc.vendorConsents[vendorId] === 1.
+//      This includes Purpose 1 — there is no Purpose-1 bypass.
+//   2. the PURPOSE must be granted (purposeConsents) OR covered by
+//      legitimate interest (purposeLegitInterests) — except that
+//      legitimate interest was removed for purposes 3, 4, 5, 6.
+//   3. malformed/missing tc → return false (fail closed)
+//
+// RULES for isTcStringFresh(ageMonths):
+//   A TC string must be re-surfaced at least every 13 months.
+//   Return true only for a finite number from 0 to 13 inclusive.
 
 function canFire(tc, vendorId, purposeId) {
+  // TODO
+  return false;
+}
+
+function isTcStringFresh(ageMonths) {
   // TODO
   return false;
 }`,
@@ -935,12 +973,19 @@ function shouldShowBanner(saved, currentVersion) {
 
   lab8: `function canFire(tc, vendorId, purposeId) {
   if (!tc || typeof tc !== 'object') return false;      // fail closed
-  if (purposeId === 1) return true;                      // security = LI by default
   const vendorOk = tc.vendorConsents && tc.vendorConsents[String(vendorId)] === 1;
-  if (!vendorOk) return false;                            // vendor not consented
+  if (!vendorOk) return false;                            // vendor gate first — Purpose 1 included
   const purposeOk = tc.purposeConsents && tc.purposeConsents[String(purposeId)] === 1;
+  if (purposeOk) return true;
+  // Legitimate interest covers purposes 1, 2, 7, 8, 9, 10, 11 only —
+  // it was removed for purposes 3–6 in TCF 2.2.
+  if ([3, 4, 5, 6].includes(purposeId)) return false;
   const liOk = tc.purposeLegitInterests && tc.purposeLegitInterests[String(purposeId)] === 1;
-  return !!(purposeOk || liOk);                              // consent OR legitimate interest
+  return !!liOk;
+}
+
+function isTcStringFresh(ageMonths) {
+  return typeof ageMonths === 'number' && Number.isFinite(ageMonths) && ageMonths >= 0 && ageMonths <= 13;
 }`,
 
   lab9: `function parseUSP(s) {
@@ -1054,7 +1099,7 @@ const HINTS: Record<string, string> = {
   lab5: 'EU needs mode "opt-in" with blocking: true — the banner gates everything non-essential. US needs mode "opt-out", blocking: false (the site must remain usable before any choice), and footerLink: true so "Do Not Sell or Share My Personal Information" is always one click away. Then flip the Region Switcher in the sandbox and watch the banner morph.',
   lab6: 'GPC arrives as navigator.globalPrivacyControl — a boolean that may be undefined or the whole navigator may be null in simulation. Guard both: return !!(nav && nav.globalPrivacyControl === true). Then toggle the GPC switch in the sandbox: the Meta pixel must flip to BLOCKED instantly and the "GPC Signal Honored" badge appears.',
   lab7: 'Consent Mode v2 has two verbs. "default" runs ONCE before any tag fires and must deny all four signals (that is the 2026 baseline — denied-by-default is mandatory for EEA/UK traffic). "update" runs on every user action with granted/denied. Your dispatcher receives the action string; branch on it. Once Lab 7 passes, the ShopDemo Accept/Reject buttons will route through YOUR dispatcher and the Audit Log will prove it.',
-  lab8: 'Think of the TC string as a matrix: rows = vendors, columns = purposes. A vendor can only fire if (a) the vendor itself is consented AND (b) the purpose is covered — either by purpose consent or by recorded legitimate interest. Purpose 1 (security) skips the purpose check entirely. And when the string is missing or malformed, the only safe answer is false — fail closed.',
+  lab8: 'Think of the TC string as a matrix: rows = vendors, columns = purposes. A vendor can only fire if (a) the vendor itself is consented AND (b) the purpose is covered — either by purpose consent or by recorded legitimate interest. Purpose 1 ("Store and/or access information on a device") takes the same vendor gate as every other purpose — no bypass. Legitimate interest does not cover purposes 3–6. And when the string is missing or malformed, the only safe answer is false — fail closed. Separately, a TC string older than 13 months is stale: re-surface consent.',
   lab9: 'Parse positionally: char 0 is the version, chars 1–3 are Y/N flags. Validate before you trust: length 4, version "1", flags in [YN]. Then shouldFireMarketing is a conjunction of three guards: valid string, no sale opt-out, no GPC. Every guard failure returns false — that is "fail closed," the posture every privacy engineer adopts.',
   lab10: 'The server is where blocking becomes real: a dropped request never reaches the vendor, no matter what the browser did. Route on vendor first (security always relays), then check the matching consent_mode signal — remembering that a MISSING signal means denied. First-party measurement is the interesting case: when analytics is denied you do not have to drop it; you anonymize it (strip IP + user id) and keep aggregate counts.',
   lab11: 'Ask two questions per row: what regime governs the visitor, and what is the strictest applicable rule? EU/UK = prior opt-in for non-essential storage; US = opt-out for sale/share BUT opt-in for sensitive data; China PIPL = separate, documented, affirmative consent ("explicit") — a banner bundled with everything else is not PIPL-compliant. The session-cookie row is the one genuine exemption.',
@@ -1274,29 +1319,30 @@ export const LABS: LabDef[] = [
     hint: HINTS.lab7,
   },
   {
-    id: 'lab8', index: 8, title: 'IAB TCF 2.2 — Vendor & Purpose Decoding', estTime: '30 min',
+    id: 'lab8', index: 8, title: 'IAB TCF 2.4 — Vendor & Purpose Decoding', estTime: '30 min',
     tagline: 'The transparency string that drives EU adtech.',
     concept: (
       <>
-        <P>The <strong className="text-slate-100">TCF 2.2</strong> (Transparency & Consent Framework) is the IAB Europe standard behind most EU banner traffic. The banner produces a <strong className="text-slate-100">TC string</strong>; every downstream vendor decodes it and decides whether their tag may fire. A CMP engineer who can’t reason about TCF can’t audit EU adtech.</P>
-        <H>The core structures (mocked here)</H>
+        <P>The <strong className="text-slate-100">TCF 2.4</strong> (Transparency & Consent Framework, May 2026) is the IAB Europe standard behind most EU banner traffic. The banner produces a <strong className="text-slate-100">TC string</strong> — dot-separated base64url segments (Core String, Disclosed Vendors, optional Publisher TC); every downstream vendor decodes it and decides whether their tag may fire. A CMP engineer who can’t reason about TCF can’t audit EU adtech.</P>
+        <H>The core structures (decoded here)</H>
         <Li><C>vendorConsents</C> — vendor ID → 1/0. The vendor list you opted into.</Li>
-        <Li><C>purposeConsents</C> — purpose ID → 1/0. Purposes 1–10 (security, storage access, personalization, ad selection…).</Li>
-        <Li><C>purposeLegitInterests</C> — purposes balanced on legitimate interest instead of consent.</Li>
-        <Li><C>specialFeatureOptins</C> — special cases (e.g. precise geolocation, scanning content).</Li>
-        <Checkpoint labId="lab8" topic="TCF 2.2" questions={[
+        <Li><C>purposeConsents</C> — purpose ID → 1/0. Purposes 1–11 in the live GVL, e.g. 1 “Store and/or access information on a device”, 3 “Create profiles for personalised advertising”, 7 “Measure advertising performance”.</Li>
+        <Li><C>purposeLegitInterests</C> — purposes balanced on legitimate interest instead of consent. Legitimate interest was removed for purposes 3–6 in TCF 2.2.</Li>
+        <Li><C>specialFeatureOptins</C> — Special Feature 1 “Use precise geolocation data” and Special Feature 2 “Identify devices based on information actively requested”. Precise geolocation is a special feature, not Purpose 10 (“Develop and improve services”).</Li>
+        <Checkpoint labId="lab8" topic="TCF 2.4" questions={[
           { q: "A TCF tag may fire when…", options: ["The TC string merely exists", "Both gates pass: vendor consented AND the purpose is covered (consent or legitimate interest)", "The user is in the US", "The banner is closed"], answer: 1, why: "Two independent gates: vendor list membership and purpose coverage. One without the other is a violation." },
           { q: "You receive a malformed or truncated TC string. Your canFire() should…", options: ["Assume consent — better for revenue", "Fail closed: don't fire", "Retry forever", "Ask the user again in a loop"], answer: 1, why: "Fail closed is the only compliant posture: no valid string = no valid consent = no firing." },
         ]} />
         <H>The firing rule</H>
         <Li>A tag fires only when <strong className="text-slate-100">both</strong> gates pass: the vendor is consented AND the purpose is covered (consent or legitimate interest).</Li>
-        <Li>Purpose 1 (security/cookie reading for service transmission) is legitimate-interest by design — no consent needed.</Li>
+        <Li>Purpose 1 (“Store and/or access information on a device”) takes the same vendor gate as every purpose — <strong className="text-slate-100">no Purpose-1 bypass</strong>. Vendor consent missing means block, even if the purpose bit is set.</Li>
         <Li>Malformed or missing TC string → the only compliant answer is “don’t fire.” <strong className="text-cyan-300">Fail closed.</strong></Li>
+        <Li>A TC string older than <strong className="text-slate-100">13 months</strong> is stale — re-surface consent regardless of your own policyVersion.</Li>
         <Checkpoint labId="lab8" topic="TCF structures" questions={[
-          { q: "Purpose 1 (cookie reading for service transmission) is special because…", options: ["It requires double consent", "It is legitimate-interest by design — no consent needed", "It is banned in the EU", "It only works on mobile"], answer: 1, why: "Purpose 1 underpins the consent mechanism itself and balance-of-interests applies — it never appears as a consent toggle." },
-          { q: "What are TCF special features?", options: ["Premium vendor slots", "Extra opt-ins beyond purposes (e.g. precise geolocation, content scanning, device scanning)", "Fast-lane cookie banners", "Paid purpose overrides"], answer: 1, why: "Special features are the highest-sensitivity activities and need their own explicit opt-ins (specialFeatureOptins)." },
+          { q: "A decoded string has purposeConsents[\"1\"] = 1 but vendorConsents[\"347\"] = 0. Vendor 347 may store/access information?", options: ["Yes — Purpose 1 bypasses the vendor gate", "Yes — purpose consent alone suffices", "No — the vendor gate fails first", "Yes — if the string is under 13 months old"], answer: 2, why: "Purpose 1 uses the same two gates as every purpose. Vendor consent is the first gate." },
+          { q: "What are TCF special features?", options: ["Premium vendor slots", "Extra opt-ins beyond purposes: Special Feature 1 precise geolocation, Special Feature 2 device scanning", "Fast-lane cookie banners", "Paid purpose overrides"], answer: 1, why: "Special features are the highest-sensitivity activities and need their own explicit opt-ins (specialFeatureOptins)." },
         ]} />
-        <P><strong className="text-cyan-300">Your task:</strong> write <C>canFire(tc, vendorId, purposeId)</C>. The verifier feeds you six TC shapes — including the hostile ones.</P>
+        <P><strong className="text-cyan-300">Your task:</strong> write <C>canFire(tc, vendorId, purposeId)</C> and <C>isTcStringFresh(ageMonths)</C>. The verifier feeds you nine TC shapes and five freshness cases — including the hostile ones.</P>
       </>
     ),
     Task: (p: TaskProps) => <CodeTask {...p} height={240} />,
