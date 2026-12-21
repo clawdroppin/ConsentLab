@@ -66,34 +66,6 @@ export function emptyL1Answers(): L1Answers {
 /* Consent engine — decides what fires, given region / GPC / consent    */
 /* ------------------------------------------------------------------ */
 
-export function trackerStatus(
-  t: TrackerDef,
-  region: Region,
-  gpc: boolean,
-  consent: ConsentRecord | null,
-  adMatching = false,
-): 'FIRED' | 'BLOCKED' {
-  if (t.category === 'essential') return 'FIRED' // exempt everywhere
-  if (region === 'JP') {
-    // Japan is NOTICE-FIRST: 外部送信規律 (電気通信事業法 27-12) makes
-    // publication the legal baseline — external sends RUN, they are not
-    // blocked by default. GPC is a US/California signal with no legal
-    // effect under APPI. The real consent trigger is Article 31: when a
-    // recipient MATCHES the data, consent is required (the recipient
-    // obtains it; the source confirms + records per Art. 30).
-    if (adMatching && t.category === 'marketing') {
-      return consent?.categories.marketing ? 'FIRED' : 'BLOCKED'
-    }
-    return 'FIRED'
-  }
-  if (gpc && t.category === 'marketing') return 'BLOCKED' // GPC = opt-out of sale/sharing, honored by law in CA
-  if (consent) return consent.categories[t.category as keyof ConsentCategories] ? 'FIRED' : 'BLOCKED'
-  // No explicit choice yet:
-  //  EU  → prior opt-in: everything non-essential is blocked
-  //  US  → opt-out default: trackers fire until the visitor opts out
-  return region === 'US' ? 'FIRED' : 'BLOCKED'
-}
-
 /**
  * A consent receipt written for an OLDER policy version is not valid
  * consent: the banner must re-prompt, and gating falls back to the
@@ -104,9 +76,50 @@ export function activeConsent(consent: ConsentRecord | null, policyVersion: numb
   return consent.version >= policyVersion ? consent : null
 }
 
+export function trackerStatus(
+  t: TrackerDef,
+  region: Region,
+  gpc: boolean,
+  consent: ConsentRecord | null,
+  adMatching = false,
+  policyVersion: number = POLICY_VERSION_START,
+): 'FIRED' | 'BLOCKED' {
+  if (t.category === 'essential') return 'FIRED' // exempt everywhere
+  // Staleness is enforced HERE, at the boundary: a receipt below the
+  // current policy version is treated as no consent, so a direct caller
+  // cannot gate a tracker off a stale receipt by forgetting to filter
+  // first. Omitting `policyVersion` enforces the starting policy
+  // (POLICY_VERSION_START) as a floor — it never disables the check.
+  // Callers that have advanced the policy MUST pass their current version.
+  const active = activeConsent(consent, policyVersion)
+  if (region === 'JP') {
+    // Japan is NOTICE-FIRST: 外部送信規律 (電気通信事業法 27-12) makes
+    // publication the legal baseline — external sends RUN, they are not
+    // blocked by default. GPC is a US/California signal with no legal
+    // effect under APPI. The real consent trigger is Article 31: when a
+    // recipient MATCHES the data, consent is required (the recipient
+    // obtains it; the source confirms + records per Art. 30).
+    if (adMatching && t.category === 'marketing') {
+      return active?.categories.marketing ? 'FIRED' : 'BLOCKED'
+    }
+    return 'FIRED'
+  }
+  if (gpc && t.category === 'marketing') return 'BLOCKED' // GPC = opt-out of sale/sharing, honored by law in CA
+  if (active) return active.categories[t.category as keyof ConsentCategories] ? 'FIRED' : 'BLOCKED'
+  // No explicit (valid) choice yet:
+  //  EU  → prior opt-in: everything non-essential is blocked
+  //  US  → opt-out default: trackers fire until the visitor opts out
+  return region === 'US' ? 'FIRED' : 'BLOCKED'
+}
+
 /** Optional simulation parameters shared by the network/jar/scan views. */
 export interface SimOpts {
-  /** Current cookie-policy version; receipts below it are stale → invalid. Defaults to 0 (no staleness check). */
+  /**
+   * Current cookie-policy version; receipts below it are stale → invalid.
+   * When omitted, POLICY_VERSION_START is the floor — omitting it never
+   * disables the staleness check. Callers tracking an advanced policy
+   * must pass their current version explicitly.
+   */
   policyVersion?: number
   /** JP only: has the 外部送信規律 notice been published? */
   noticePublished?: boolean
@@ -117,12 +130,15 @@ export interface SimOpts {
 export function snapshotNetwork(region: Region, gpc: boolean, consent: ConsentRecord | null, opts: SimOpts = {}): NetworkEntry[] {
   const now = new Date()
   const time = now.toTimeString().slice(0, 8)
-  const active = activeConsent(consent, opts.policyVersion ?? 0)
+  const policyVersion = opts.policyVersion ?? POLICY_VERSION_START
+  const active = activeConsent(consent, policyVersion)
   const stale = consent !== null && active === null
   const adMatching = !!opts.adMatching
   const entries: NetworkEntry[] = []
   for (const t of TRACKERS) {
-    const status = trackerStatus(t, region, gpc, active, adMatching)
+    // Pass the raw receipt + current version: trackerStatus enforces
+    // staleness itself. `active` above is only for the stale-note text.
+    const status = trackerStatus(t, region, gpc, consent, adMatching, policyVersion)
     let note: string
     if (status === 'BLOCKED') {
       note = adMatching && region === 'JP' && t.category === 'marketing'
@@ -163,9 +179,9 @@ export function snapshotNetwork(region: Region, gpc: boolean, consent: ConsentRe
 }
 
 export function cookieJar(region: Region, gpc: boolean, consent: ConsentRecord | null, opts: SimOpts = {}): string {
-  const active = activeConsent(consent, opts.policyVersion ?? 0)
+  const policyVersion = opts.policyVersion ?? POLICY_VERSION_START
   return TRACKERS
-    .filter((t) => trackerStatus(t, region, gpc, active, !!opts.adMatching) === 'FIRED')
+    .filter((t) => trackerStatus(t, region, gpc, consent, !!opts.adMatching, policyVersion) === 'FIRED')
     .map((t) => t.cookie)
     .join('; ')
 }

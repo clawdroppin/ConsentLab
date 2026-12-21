@@ -75,11 +75,14 @@ Hard rules (enforced by `scripts/verify-all-lessons.mjs`):
 
 ## Engine invariants (`src/engine.ts`)
 
-- `trackerStatus(t, region, gpc, consent, adMatching)` gate order: essential → always FIRED;
+- `trackerStatus(t, region, gpc, consent, adMatching, policyVersion = POLICY_VERSION_START)` gate order: essential → always FIRED;
   JP branch (notice-first; GPC inert; Art. 31 matching → consent); GPC+marketing → BLOCKED;
-  consent categories; else regime default (EU BLOCKED / US FIRED).
+  consent categories; else regime default (EU BLOCKED / US FIRED). Staleness is enforced
+  **inside** `trackerStatus` via `activeConsent` — a stale receipt is treated as no consent
+  even on a direct call; omitting `policyVersion` enforces the starting-policy floor, never disables the check.
 - `activeConsent(consent, policyVersion)` — receipts below the current policy version are
   **invalid**: gating and the scan must both use `activeConsent`, never the raw record.
+  Receipts enter the store only via `decide()` (version/audit stamped); there is no `setConsentDirect`.
 - `complianceScan` derives its EU check from the actual `snapshotNetwork` output. Do not
   reintroduce tautological `|| true` checks — the audit log is teaching tooling; a lying check
   is a content bug.

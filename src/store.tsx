@@ -107,7 +107,10 @@ interface StoreShape {
   consent: ConsentRecord | null
   /** 'accept' with no categories = Accept All; with a payload, honors per-category booleans. */
   decide: (action: 'accept' | 'reject' | 'dismiss' | 'reset', categories?: Partial<ConsentCategories>) => void
-  setConsentDirect: (c: ConsentRecord | null) => void
+  // No setConsentDirect: receipts may only enter via decide(), which
+  // stamps the current policyVersion + consentId and writes an audit
+  // entry. A direct setter would inject unstamped records that gating
+  // (trackerStatus) could then trust.
 
   audit: AuditEntry[]
   addAudit: (level: AuditEntry['level'], message: string) => void
@@ -393,8 +396,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     touchStreak()
   }, [touchStreak])
 
-  const setConsentDirect = useCallback((c: ConsentRecord | null) => setConsent(c), [])
-
   /**
    * Mastery across the WHOLE curriculum: labs + projects + every lesson's
    * exercises, quizzes and drills. Only lesson-keyed stats ('L:' prefix)
@@ -461,7 +462,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     drafts, setDraft,
     region, setRegion, gpc, setGPC, policyVersion, bumpPolicyVersion,
     noticePublished, setNoticePublished, adMatching, setAdMatching,
-    consent, decide, setConsentDirect,
+    consent, decide,
     audit, addAudit, clearAudit: () => setAudit([]),
     flashLeitner, gradeFlash, streak, quizStats, recordQuizAnswer,
     drillPass, markDrillPass, exercisePass, markExercisePass,
