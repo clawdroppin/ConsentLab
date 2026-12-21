@@ -45,7 +45,7 @@ export default function Checkpoint({ labId, topic, questions }: { labId: string;
     <div className="my-4 rounded-xl border border-violet-500/30 bg-violet-500/5 p-3.5">
       <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-violet-300">
         <Brain className="h-3.5 w-3.5" /> Checkpoint · {topic}
-        <span className="ml-auto font-mono text-[10.5px] normal-case tracking-normal text-slate-500">
+        <span className="ml-auto font-mono text-[11px] normal-case tracking-normal text-slate-400">
           {done ? `${score}/${questions.length}` : `Q ${idx + 1}/${questions.length}`}
         </span>
       </div>
@@ -92,7 +92,7 @@ export default function Checkpoint({ labId, topic, questions }: { labId: string;
                 {picked === q.answer ? 'Correct. ' : 'Not quite. '}
               </span>
               {q.why}
-              <button onClick={next} className="ml-2 rounded-md bg-violet-600 px-2.5 py-1 text-[11.5px] font-bold text-white transition hover:bg-violet-500">
+              <button onClick={next} className="ml-2 rounded-md bg-violet-600 px-3 py-2 min-h-11 text-[11.5px] font-bold text-white transition hover:bg-violet-700">
                 {idx + 1 >= questions.length ? 'Finish' : 'Next →'}
               </button>
             </div>

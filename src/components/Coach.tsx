@@ -235,23 +235,23 @@ export default function Coach() {
           <div className="flex items-center gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2.5">
             <Sparkles className="h-4 w-4 text-violet-400" />
             <span className="text-[13px] font-bold text-slate-200">AI Coach</span>
-            <span className="ml-1 rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-500">{model || 'no model'}</span>
-            <button onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings} aria-label="Server settings" className="ml-auto text-slate-500 hover:text-slate-200" title="Server settings"><Settings2 className="h-4 w-4" /></button>
-            <button onClick={() => setOpen(false)} aria-label="Close AI Coach" className="text-slate-500 hover:text-slate-200" title="Close"><X className="h-4 w-4" /></button>
+            <span className="ml-1 rounded-full border border-slate-700 px-2 py-0.5 text-[11px] text-slate-400">{model || 'no model'}</span>
+            <button onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings} aria-label="Server settings" className="ml-auto text-slate-400 hover:text-slate-200" title="Server settings"><Settings2 className="h-4 w-4" /></button>
+            <button onClick={() => setOpen(false)} aria-label="Close AI Coach" className="text-slate-400 hover:text-slate-200" title="Close"><X className="h-4 w-4" /></button>
           </div>
 
           {/* Settings */}
           {showSettings && (
             <div className="space-y-2 border-b border-slate-800 bg-slate-900/60 px-3 py-2.5">
-              <label htmlFor="coach-endpoint" className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500">OpenAI-compatible endpoint</label>
+              <label htmlFor="coach-endpoint" className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">OpenAI-compatible endpoint</label>
               <div className="flex gap-2">
-                <input id="coach-endpoint" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-violet-500" placeholder="http://localhost:1234/v1" />
+                <input id="coach-endpoint" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-base text-slate-200 focus:border-violet-500" placeholder="http://localhost:1234/v1" />
                 <button onClick={loadModels} className="rounded-md border border-violet-500/40 px-2.5 py-1 text-[11.5px] font-semibold text-violet-300 hover:bg-violet-500/10">Connect</button>
               </div>
               {models.length > 0 && (
                 <>
                   <label htmlFor="coach-model" className="sr-only">Model</label>
-                  <select id="coach-model" value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12px] text-slate-200">
+                  <select id="coach-model" value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-base text-slate-200">
                   {models.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </>
@@ -266,12 +266,12 @@ export default function Coach() {
             {chat.length === 0 && (
               <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-3 text-[12px] leading-relaxed text-slate-400">
                 Your personal privacy-engineering tutor. It sees which lab you're on and can read your code draft — but it's wired to <em>coach</em>, not to hand you answers.
-                <div className="mt-2 text-[11px] text-slate-500">Works with any local OpenAI-compatible server: LM Studio (port 1234), Ollama (11434), llama.cpp (8080).</div>
+                <div className="mt-2 text-[11px] text-slate-400">Works with any local OpenAI-compatible server: LM Studio (port 1234), Ollama (11434), llama.cpp (8080).</div>
               </div>
             )}
             {chat.map((m, i) => (
               <div key={i} className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-[12.5px] leading-relaxed ${m.role === 'user' ? 'ml-8 bg-cyan-600/20 text-slate-100' : 'mr-4 bg-slate-900 text-slate-300'}`}>
-                {m.role === 'assistant' && <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-violet-400">Coach</div>}
+                {m.role === 'assistant' && <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-violet-400">Coach</div>}
                 {m.content || (busy && i === chat.length - 1 ? '…' : '')}
               </div>
             ))}
@@ -298,9 +298,9 @@ export default function Coach() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={model ? 'Ask the Coach…' : 'Set your server in ⚙ settings first'}
-              className="flex-1 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-[12.5px] text-slate-200 outline-none focus:border-violet-500"
+              className="flex-1 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-base text-slate-200 focus:border-violet-500"
             />
-            <button type="submit" disabled={busy || !input.trim()} className="rounded-md bg-violet-600 px-3 py-2 text-slate-100 hover:bg-violet-500 disabled:opacity-40">
+            <button type="submit" disabled={busy || !input.trim()} className="rounded-md bg-violet-600 px-3 py-2 min-h-11 text-slate-100 hover:bg-violet-700 disabled:opacity-40">
               <Send className="h-4 w-4" />
             </button>
           </form>

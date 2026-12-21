@@ -27,9 +27,49 @@ body {
 /* Code editor textarea */
 .code-area {
   font-family: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.55;
   tab-size: 2;
+}
+
+/* Accessibility floors (P4-04): visible keyboard focus, no iOS focus-zoom,
+   minimum interactive target sizes. Tailwind utilities add on top of these;
+   the input font-size needs !important because a text-[…px] utility would
+   otherwise win over this element selector and reintroduce zoom. */
+:focus-visible {
+  outline: 2px solid #67e8f9; /* cyan-300 — 9.02:1 on #0b0e14 */
+  outline-offset: 2px;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+  font-size: 16px !important;
+}
+button {
+  min-height: 24px;
+  min-width: 24px;
+}
+/* Solid primary fills (darkened to >=4.5:1 white-text variants) get 44px. */
+button[class*="bg-cyan-700"],
+button[class*="bg-emerald-700"],
+button[class*="bg-violet-600"],
+button[class*="bg-green-700"],
+button[class*="bg-purple-700"] {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .audit-fail-new {
+    animation: none;
+  }
 }
 
 /* Light-mode ShopDemo iframe-ish surface */

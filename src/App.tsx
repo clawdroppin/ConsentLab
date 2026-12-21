@@ -76,7 +76,7 @@ export default function App() {
                 <button
                   onClick={() => setRightOpen(false)}
                   aria-label="Hide sandbox pane"
-                  className="absolute right-2 top-2 z-10 rounded-md border border-slate-700 bg-slate-950/80 px-2 py-1 text-[10.5px] font-semibold text-slate-400 hover:text-slate-200"
+                  className="absolute right-2 top-2 z-10 rounded-md border border-slate-700 bg-slate-950/80 px-2 py-1 text-[11px] font-semibold text-slate-400 hover:text-slate-200"
                 >
                   hide
                 </button>

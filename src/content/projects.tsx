@@ -32,7 +32,7 @@ function Lab4ProjectTask({ draft, setDraft }: TaskProps) {
     <div className="space-y-3">
       {SCENARIOS.map((s, i) => (
         <div key={s.id} className="rounded-lg border border-slate-700/60 bg-slate-900/50 p-3">
-          <p className="mb-2 text-[13px] text-slate-200"><span className="mr-1 font-mono text-slate-500">{i + 1}.</span>{s.text}</p>
+          <p className="mb-2 text-[13px] text-slate-200"><span className="mr-1 font-mono text-slate-400">{i + 1}.</span>{s.text}</p>
           <div className="flex flex-wrap gap-2">
             {(['pass', 'fail', 'blocker'] as const).map((v) => {
               const chosen = answers[s.id] === v

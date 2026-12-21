@@ -12,7 +12,7 @@ import { lessonFlashcardItems, conceptStatsFromLessons, lessonCompletion, LESSON
 import Certificate from './Certificate'
 
 function ItemIcon({ kind }: { kind: 'lesson' | 'lab' | 'project' }) {
-  if (kind === 'lesson') return <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+  if (kind === 'lesson') return <BookOpen className="h-3.5 w-3.5 shrink-0 text-slate-400" />
   if (kind === 'lab') return <FlaskConical className="h-3.5 w-3.5 shrink-0 text-cyan-500/80" />
   return <Hammer className="h-3.5 w-3.5 shrink-0 text-purple-400/80" />
 }
@@ -110,14 +110,14 @@ export default function Home() {
         <span className="flex items-center gap-1.5 font-semibold text-orange-300">
           <Flame className="h-4 w-4" /> {s.streak.count > 0 ? `${s.streak.count}-day streak` : 'No streak yet'}
         </span>
-        <span className="text-slate-700">·</span>
+        <span className="text-slate-400">·</span>
         <span className="flex items-center gap-1.5 text-slate-300">
           <CalendarClock className="h-4 w-4 text-cyan-400" /> <b>{dueCount}</b>&nbsp;card{dueCount === 1 ? '' : 's'} due
         </span>
         {weakTopics.map((t) => (
           <span key={t} className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">weak: {t}</span>
         ))}
-        <button onClick={() => s.setView('review')} className="ml-auto rounded-md bg-cyan-600 px-3 py-1.5 text-[12px] font-bold text-white transition hover:bg-cyan-500">
+        <button onClick={() => s.setView('review')} className="ml-auto rounded-md bg-cyan-700 px-3 py-1.5 text-[12px] min-h-11 font-bold text-white transition hover:bg-cyan-800">
           Today's review →
         </button>
       </div>
@@ -143,7 +143,7 @@ export default function Home() {
       <h2 className="mt-7 flex items-center gap-2 text-[13px] font-bold uppercase tracking-widest text-slate-400">
         <Map className="h-4 w-4 text-cyan-400" /> Your roadmap — {TOTAL_ITEMS} steps, one path
       </h2>
-      <p className="mt-1 text-[12.5px] text-slate-500">
+      <p className="mt-1 text-[12.5px] text-slate-400">
         Each stage teaches a concept, then immediately puts it to work in a lab. Nothing is locked — follow the order and it all clicks.
       </p>
 
@@ -164,9 +164,9 @@ export default function Home() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <h3 className="text-[15px] font-bold text-slate-100">{stage.title}</h3>
-                    <span className="ml-auto shrink-0 font-mono text-[11px] text-slate-500">{done}/{items.length}</span>
+                    <span className="ml-auto shrink-0 font-mono text-[11px] text-slate-400">{done}/{items.length}</span>
                   </div>
-                  <p className="mt-0.5 text-[12px] leading-snug text-slate-500">{stage.blurb}</p>
+                  <p className="mt-0.5 text-[12px] leading-snug text-slate-400">{stage.blurb}</p>
                   <p className="mt-1 text-[12px] italic leading-snug text-slate-400">
                     <span className="font-semibold not-italic text-emerald-400/90">When you're done: </span>{stage.outcome}
                   </p>
@@ -187,11 +187,11 @@ export default function Home() {
                         >
                           {itemIsDone
                             ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                            : <Circle className="h-3.5 w-3.5 shrink-0 text-slate-700" />}
+                            : <Circle className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
                           <ItemIcon kind={it.kind} />
                           <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-slate-300 group-hover:text-slate-100">{it.title}</span>
                           {it.kind !== 'lesson' && (
-                            <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide ${
+                            <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
                               it.kind === 'lab' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-purple-500/10 text-purple-300'
                             }`}>{it.kindLabel}</span>
                           )}
@@ -217,11 +217,11 @@ export default function Home() {
         <Brain className="h-5 w-5 shrink-0 text-cyan-400" />
         <span className="flex-1">
           <span className="text-[14px] font-bold text-slate-100">Flashcards (Leitner) · Quiz · Drill · Timed exam</span>
-          <span className="mt-0.5 block text-[12.5px] text-slate-500">
+          <span className="mt-0.5 block text-[12.5px] text-slate-400">
             Every lesson's flashcards and quizzes feed the same scheduler — {allCards.length} cards and counting as you learn. Misses come back until they stick.
           </span>
         </span>
-        <ChevronRight className="h-4 w-4 shrink-0 text-slate-700" />
+        <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
       </button>
 
       {/* Certificate */}
@@ -251,12 +251,12 @@ export default function Home() {
             className="group rounded-lg border border-slate-800 bg-slate-900/60 p-3 transition hover:border-cyan-700/60 hover:bg-slate-900"
           >
             <span className="block text-[13px] font-semibold text-slate-200 group-hover:text-cyan-300">{r.label}</span>
-            <span className="mt-0.5 block text-[11.5px] leading-snug text-slate-500">{r.note}</span>
+            <span className="mt-0.5 block text-[11.5px] leading-snug text-slate-400">{r.note}</span>
           </a>
         ))}
       </div>
 
-      <p className="mt-6 text-center text-[11px] text-slate-600">
+      <p className="mt-6 text-center text-[11px] text-slate-400">
         Progress is stored locally in your browser. No accounts, no tracking — fittingly enough.
       </p>
     </div>

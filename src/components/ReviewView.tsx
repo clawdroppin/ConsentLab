@@ -91,7 +91,7 @@ export default function ReviewView() {
               aria-controls={`review-panel-${m.id}`}
               tabIndex={mode === m.id ? 0 : -1}
               onClick={() => setMode(m.id)}
-              className={`px-3 py-1.5 ${mode === m.id ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}
+              className={`px-3 py-1.5 ${mode === m.id ? 'bg-cyan-700 min-h-11 text-white' : 'bg-slate-900 text-slate-400'}`}
             >
               {m.icon} {m.label}
             </button>
@@ -200,7 +200,7 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
             <button
               onClick={startSession}
               disabled={dueCount === 0}
-              className="ml-auto rounded-md bg-cyan-600 px-3 py-1.5 text-[12.5px] font-bold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+              className="ml-auto rounded-md bg-cyan-700 min-h-11 px-3 py-1.5 text-[12.5px] font-bold text-white transition hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400"
             >
               Review {Math.min(dueCount, 20)} due card{dueCount === 1 ? '' : 's'}
             </button>
@@ -222,7 +222,7 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
             {t}
           </button>
         ))}
-        <span className="ml-auto text-[11px] text-slate-500" title="Cards at each Leitner box (0 = missed, 5 = 35-day interval)">
+        <span className="ml-auto text-[11px] text-slate-400" title="Cards at each Leitner box (0 = missed, 5 = 35-day interval)">
           Boxes 0–5: {boxDist.join(' / ')}
         </span>
       </div>
@@ -236,10 +236,10 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
           className="block w-full rounded-2xl border border-slate-700 bg-slate-900/60 p-6 text-left transition-colors hover:border-slate-600"
           style={{ minHeight: 180 }}
         >
-          <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500">
+          <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-400">
             <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-slate-400">{card.topic}</span>
             {card.source && (
-              <span className="rounded-full border border-slate-800 px-2 py-0.5 text-slate-600" title={`From lesson: ${card.source}`}>📖 lesson</span>
+              <span className="rounded-full border border-slate-800 px-2 py-0.5 text-slate-400" title={`From lesson: ${card.source}`}>📖 lesson</span>
             )}
             <span>{state ? `Box ${state.box}/5 · ${dueLabel(state.due)}` : 'New card'}</span>
             <span className="ml-auto font-mono">{(idx % deck.length) + 1}/{deck.length}</span>
@@ -250,7 +250,7 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
               {card.back}
             </div>
           )}
-          <div className="mt-3 text-[11px] text-slate-600">{flipped ? 'Click to hide answer' : 'Click card to reveal answer'}</div>
+          <div className="mt-3 text-[11px] text-slate-400">{flipped ? 'Click to hide answer' : 'Click card to reveal answer'}</div>
         </button>
       ) : (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-[13px] text-slate-400">
@@ -267,13 +267,13 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
           <button onClick={() => grade(true)} className="flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-[13px] font-semibold text-emerald-300 hover:bg-emerald-500/20">
             <Check className="h-4 w-4" /> Knew it (next interval: {['1 day', '3 days', '1 week', '16 days', '35 days', 'mastered'][Math.min(5, (state?.box ?? -1) + 1)]})
           </button>
-          <button onClick={() => { setIdx(0); setFlipped(false) }} className="ml-auto flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-300">
+          <button onClick={() => { setIdx(0); setFlipped(false) }} className="ml-auto flex items-center gap-1 text-[12px] text-slate-400 hover:text-slate-300">
             <RotateCcw className="h-3.5 w-3.5" /> restart deck
           </button>
         </div>
       )}
 
-      <p className="mt-3 text-[11px] leading-relaxed text-slate-600">
+      <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
         Cards you know come back after 1, 3, 7, 16, then 35 days. Cards you miss come back immediately. A few minutes a day beats hours the night before.
       </p>
     </div>
@@ -338,7 +338,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
     return (
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-[13px] text-slate-400">
         No drill items for “{topic}” yet — this topic comes from lesson quizzes. Answer a few more lessons and it will populate here.
-        <div><button onClick={() => rebuild('All')} className="mt-3 rounded-md bg-cyan-600 px-3 py-1.5 text-[12.5px] font-bold text-white hover:bg-cyan-500">Drill all topics</button></div>
+        <div><button onClick={() => rebuild('All')} className="mt-3 rounded-md bg-cyan-700 min-h-11 px-3 py-1.5 text-[12.5px] font-bold text-white hover:bg-cyan-800">Drill all topics</button></div>
       </div>
     )
   }
@@ -366,7 +366,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
         <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
         <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{deck.length} recalled from memory ({pct}%)</div>
         <p className="mt-1 text-[13px] text-slate-400">Typed recall beats recognition — anything you missed is now back in your Leitner queue.</p>
-        <button onClick={() => rebuild(topic)} className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">Drill again</button>
+        <button onClick={() => rebuild(topic)} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">Drill again</button>
       </div>
     )
   }
@@ -379,14 +379,14 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
             {t}
           </button>
         ))}
-        <span className="ml-auto font-mono text-[11px] text-slate-500">{(idx % deck.length) + 1}/{deck.length} · score {score}</span>
+        <span className="ml-auto font-mono text-[11px] text-slate-400">{(idx % deck.length) + 1}/{deck.length} · score {score}</span>
       </div>
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
         <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${(deck.length ? ((idx % deck.length) / deck.length) * 100 : 0) }%` }} />
       </div>
       {item && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-          <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-500">
+          <div className="mb-2 flex items-center gap-2 text-[11px] text-slate-400">
             <span className="rounded-full bg-slate-800 px-2 py-0.5 font-semibold text-slate-400">{item.topic}</span>
             <span>{item.kind === 'quiz' ? 'multiple-choice, recalled from memory' : 'flashcard — type the answer'}</span>
           </div>
@@ -400,7 +400,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
             placeholder="Type your answer…"
             disabled={result !== null}
             autoFocus
-            className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-[13px] text-slate-100 outline-none focus:border-cyan-500 disabled:opacity-60"
+            className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-base text-slate-100 focus:border-cyan-500 disabled:opacity-60"
           />
           {result !== null && (
             <div role="status" aria-live="polite" className={`mt-3 rounded-lg border p-3 text-[12.5px] leading-relaxed ${result ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200' : 'border-red-500/50 bg-red-500/10 text-red-200'}`}>
@@ -413,11 +413,11 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
       )}
       <div className="mt-3 flex items-center gap-2">
         {result === null ? (
-          <button onClick={submit} disabled={!input.trim()} className="rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500">Check (Enter)</button>
+          <button onClick={submit} disabled={!input.trim()} className="rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400">Check (Enter)</button>
         ) : (
-          <button onClick={next} className="flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">{idx + 1 >= deck.length ? 'See results' : 'Next'} <ChevronRight className="h-4 w-4" /></button>
+          <button onClick={next} className="flex items-center gap-1 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">{idx + 1 >= deck.length ? 'See results' : 'Next'} <ChevronRight className="h-4 w-4" /></button>
         )}
-        <button onClick={() => rebuild(topic)} className="ml-auto flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-300"><RotateCcw className="h-3.5 w-3.5" /> reshuffle</button>
+        <button onClick={() => rebuild(topic)} className="ml-auto flex items-center gap-1 text-[12px] text-slate-400 hover:text-slate-300"><RotateCcw className="h-3.5 w-3.5" /> reshuffle</button>
       </div>
     </div>
   )
@@ -535,8 +535,8 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
           {EXAM_LEN} random questions from the curated bank <b>and every lesson quiz</b> · {EXAM_SECONDS / 60} minutes · no feedback until you submit.
           Simulates audit pressure: recall under time, then review every miss.
         </p>
-        <button onClick={start} className="mt-4 rounded-md bg-cyan-600 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-500">Start exam</button>
-        <p className="mt-3 text-[11px] text-slate-600">Scores feed your weak-topic tracking, same as the quiz.</p>
+        <button onClick={start} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-800">Start exam</button>
+        <p className="mt-3 text-[11px] text-slate-400">Scores feed your weak-topic tracking, same as the quiz.</p>
       </div>
     )
   }
@@ -562,17 +562,17 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
               ))}
             </div>
           )}
-          <button onClick={() => setPhase('setup')} className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">New exam</button>
+          <button onClick={() => setPhase('setup')} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">New exam</button>
         </div>
         <div className="mt-4 space-y-2">
-          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Full review</div>
+          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Full review</div>
           {qs.map((q, i) => {
             const ok = answers[i] === q.answer
             return (
               <div key={q.id} className={`rounded-xl border p-3 text-[12.5px] ${ok ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
-                <div className="font-semibold text-slate-200">{i + 1}. {q.q} <span className="ml-1 rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">{q.topic}</span></div>
+                <div className="font-semibold text-slate-200">{i + 1}. {q.q} <span className="ml-1 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">{q.topic}</span></div>
                 <div className="mt-1 text-slate-400">Your answer: <span className={ok ? 'text-emerald-300' : 'text-red-300'}>{answers[i] !== null ? q.options[answers[i]!] : '— skipped —'}</span>{!ok && <> · Correct: <span className="text-emerald-300">{q.options[q.answer]}</span></>}</div>
-                {!ok && <div className="mt-1 text-slate-500">{q.why}</div>}
+                {!ok && <div className="mt-1 text-slate-400">{q.why}</div>}
               </div>
             )
           })}
@@ -585,7 +585,7 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   return (
     <div>
       <div aria-live="polite" role="status" className="sr-only">{timerAnnouncement}</div>
-      <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-500">
+      <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-400">
         <span>Question {idx + 1} / {qs.length} · {q.topic}</span>
         <span aria-hidden="true" className={`font-mono ${remaining < 60 ? 'font-bold text-red-400' : 'text-cyan-300'}`}>{mm}:{ss}</span>
       </div>
@@ -596,9 +596,9 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
         <div className="text-[15px] font-semibold text-slate-100">{q.q}</div>
         <div role="radiogroup" aria-label={q.q} className="mt-3 space-y-2">
           {q.options.map((opt, i) => (
-            <label key={i} className={`flex cursor-pointer items-center rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-1 focus-within:ring-cyan-400 ${answers[idx] === i ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
+            <label key={i} className={`flex cursor-pointer items-center rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-2 focus-within:ring-cyan-300 ${answers[idx] === i ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
               <input type="radio" name="exam-answer" value={i} checked={answers[idx] === i} onChange={() => pick(i)} className="sr-only" />
-              <span className="mr-2 font-mono text-slate-500">{String.fromCharCode(65 + i)}.</span>{opt}
+              <span className="mr-2 font-mono text-slate-400">{String.fromCharCode(65 + i)}.</span>{opt}
             </label>
           ))}
         </div>
@@ -606,11 +606,11 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
       <div className="mt-3 flex items-center gap-2">
         <button onClick={() => setIdx((v) => Math.max(0, v - 1))} disabled={idx === 0} className="flex items-center gap-1 rounded-md border border-slate-700 px-3 py-2 text-[13px] font-semibold text-slate-300 hover:text-white disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> Prev</button>
         {idx + 1 < qs.length ? (
-          <button onClick={() => setIdx((v) => v + 1)} className="flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">Next <ChevronRight className="h-4 w-4" /></button>
+          <button onClick={() => setIdx((v) => v + 1)} className="flex items-center gap-1 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">Next <ChevronRight className="h-4 w-4" /></button>
         ) : (
-          <button onClick={finish} className="rounded-md bg-emerald-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-500">Submit exam</button>
+          <button onClick={finish} className="rounded-md bg-emerald-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-emerald-800">Submit exam</button>
         )}
-        <button onClick={finish} className="ml-auto text-[12px] text-slate-500 hover:text-slate-300">end early & submit</button>
+        <button onClick={finish} className="ml-auto text-[12px] text-slate-400 hover:text-slate-300">end early & submit</button>
       </div>
     </div>
   )
@@ -688,7 +688,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
         </p>
         {weakTopics.length > 0 && (
           <div className="mt-4">
-            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-500">Your weakest topics — drill them</div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Your weakest topics — drill them</div>
             <div className="mt-2 flex flex-wrap justify-center gap-2">
               {weakTopics.map((t) => (
                 <button key={t} onClick={() => onDrillTopic(t)} className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[12px] font-semibold text-amber-300 hover:bg-amber-500/20">
@@ -698,7 +698,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
             </div>
           </div>
         )}
-        <button onClick={restart} className="mt-4 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">
+        <button onClick={restart} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">
           Retake quiz
         </button>
       </div>
@@ -707,7 +707,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
 
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-500">
+      <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-400">
         <span>Question {(idx % QUIZ.length) + 1} / {QUIZ.length} · {q.topic}</span>
         <span className="font-mono text-cyan-300">score {score}</span>
       </div>
@@ -723,12 +723,12 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
             if (picked !== null) {
               if (i === q.answer) cls = 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
               else if (i === picked) cls = 'border-red-500/60 bg-red-500/10 text-red-200'
-              else cls = 'border-slate-800 bg-slate-900/50 text-slate-500'
+              else cls = 'border-slate-800 bg-slate-900/50 text-slate-400'
             }
             return (
-              <label key={i} className={`flex cursor-pointer items-center rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-1 focus-within:ring-cyan-400 ${cls}`}>
+              <label key={i} className={`flex cursor-pointer items-center rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-2 focus-within:ring-cyan-300 ${cls}`}>
                 <input type="radio" name="review-quiz-answer" value={i} checked={picked === i} disabled={picked !== null} onChange={() => pick(i)} className="sr-only" />
-                <span className="mr-2 font-mono text-slate-500">{String.fromCharCode(65 + i)}.</span>{opt}
+                <span className="mr-2 font-mono text-slate-400">{String.fromCharCode(65 + i)}.</span>{opt}
               </label>
             )
           })}
@@ -744,7 +744,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
       </div>
 
       {picked !== null && (
-        <button onClick={next} className="mt-3 flex items-center gap-1 rounded-md bg-cyan-600 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-500">
+        <button onClick={next} className="mt-3 flex items-center gap-1 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">
           {idx + 1 >= QUIZ.length ? 'See results' : 'Next question'} <ChevronRight className="h-4 w-4" />
         </button>
       )}

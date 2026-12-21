@@ -28,14 +28,14 @@ export default function Sandbox() {
     <div className="flex h-full min-h-0 flex-col">
       {/* Controls bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2">
-        <span className="text-[10.5px] font-bold uppercase tracking-widest text-slate-500">Live sandbox</span>
+        <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Live sandbox</span>
 
         {/* Region switcher */}
         <div className="flex overflow-hidden rounded-md border border-slate-700 text-[11.5px] font-semibold">
           <button
             aria-pressed={s.region === 'EU'}
             onClick={() => s.setRegion('EU')}
-            className={`px-2.5 py-1 transition-colors ${s.region === 'EU' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-1 transition-colors ${s.region === 'EU' ? 'bg-cyan-700 min-h-11 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
             title="EU/EEA — strict prior opt-in (ePrivacy + GDPR)"
           >
             🇪🇺 EU/EEA · Opt-in
@@ -43,7 +43,7 @@ export default function Sandbox() {
           <button
             aria-pressed={s.region === 'US'}
             onClick={() => s.setRegion('US')}
-            className={`px-2.5 py-1 transition-colors ${s.region === 'US' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-1 transition-colors ${s.region === 'US' ? 'bg-cyan-700 min-h-11 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
             title="California/US — opt-out (CCPA/CPRA)"
           >
             🇺🇸 US · Opt-out
@@ -51,7 +51,7 @@ export default function Sandbox() {
           <button
             aria-pressed={s.region === 'JP'}
             onClick={() => s.setRegion('JP')}
-            className={`px-2.5 py-1 transition-colors ${s.region === 'JP' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
+            className={`px-2.5 py-1 transition-colors ${s.region === 'JP' ? 'bg-cyan-700 min-h-11 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
             title="Japan — notice-first (APPI + 外部送信規律 27-12)"
           >
             🇯🇵 JP · Notice
@@ -92,7 +92,7 @@ export default function Sandbox() {
       {/* Japan-only levers — the two facts that make JP behave differently */}
       {s.region === 'JP' && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">Japan levers</span>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Japan levers</span>
           <button
             aria-pressed={s.noticePublished}
             onClick={() => s.setNoticePublished(!s.noticePublished)}
@@ -208,7 +208,7 @@ export default function Sandbox() {
                   <span className="text-[13px] font-semibold text-slate-800">{p.name}</span>
                   <span className="text-[13px] font-bold text-indigo-700">{p.price}</span>
                 </div>
-                {p.tag && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800">{p.tag}</span>}
+                {p.tag && <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{p.tag}</span>}
               </div>
             ))}
           </div>
@@ -282,14 +282,14 @@ export default function Sandbox() {
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button data-autofocus onClick={() => { s.decide('accept'); setPrefsOpen(false) }}
-                  className="rounded-full bg-green-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-green-700">
+                  className="rounded-full bg-green-700 px-4 py-2 min-h-11 text-[13px] font-semibold text-white hover:bg-green-700">
                   Accept All
                 </button>
                 <button onClick={() => { s.decide('reject'); setPrefsOpen(false) }}
                   className="rounded-full border border-slate-400 bg-white px-4 py-2 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">
                   Reject All
                 </button>
-                <button onClick={() => setPrefsOpen(false)} className="ml-auto text-[12px] text-slate-400 hover:text-slate-600">
+                <button onClick={() => setPrefsOpen(false)} className="ml-auto text-[12px] text-slate-600 hover:text-slate-600">
                   Close
                 </button>
               </div>
@@ -299,7 +299,7 @@ export default function Sandbox() {
       </div>
 
       {/* Star rating strip to fill the light surface */}
-      <div className="flex items-center gap-1 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-600">
+      <div className="flex items-center gap-1 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-400">
         <Star className="h-3 w-3 text-amber-400" /> ShopDemo is a simulation — every tracker request is faked by the ConsentLab engine.
       </div>
     </div>

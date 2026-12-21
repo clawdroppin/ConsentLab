@@ -82,7 +82,7 @@ export default function LessonPane({ kind, def }: Props) {
         <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
           {kind === 'lab' ? `Lab ${def.index} / ${total}` : `Project ${def.index} / ${total}`}
         </span>
-        <span className="text-[11.5px] text-slate-500">⏱ {def.estTime}</span>
+        <span className="text-[11.5px] text-slate-400">⏱ {def.estTime}</span>
         {done && (
           <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
             <CheckCircle2 className="h-3.5 w-3.5" /> Completed
@@ -111,18 +111,18 @@ export default function LessonPane({ kind, def }: Props) {
       </div>
 
       <h1 className="text-xl font-extrabold tracking-tight text-slate-100">{def.title}</h1>
-      {'tagline' in def && <p className="mt-0.5 text-[13px] italic text-slate-500">{(def as LabDef).tagline}</p>}
+      {'tagline' in def && <p className="mt-0.5 text-[13px] italic text-slate-400">{(def as LabDef).tagline}</p>}
 
       {/* Concept / brief */}
       <section className="mt-4 rounded-xl border border-slate-800 bg-slate-900/50 p-4">
         {'concept' in def ? (def as LabDef).concept : (def as ProjectDef).brief}
         {'milestones' in def && (
           <div className="mt-3">
-            <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-500">Pass criteria</div>
+            <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">Pass criteria</div>
             <ul className="space-y-0.5">
               {(def as ProjectDef).milestones.map((m, i) => (
                 <li key={i} className="flex items-start gap-1.5 text-[12.5px] text-slate-400">
-                  <span className="text-slate-600">▸</span> {m}
+                  <span className="text-slate-400">▸</span> {m}
                 </li>
               ))}
             </ul>
@@ -146,7 +146,7 @@ export default function LessonPane({ kind, def }: Props) {
         <button
           onClick={runVerify}
           className={`flex items-center gap-1.5 rounded-md px-4 py-2 text-[13px] font-bold transition-colors ${
-            livePassed ? 'bg-emerald-600 text-white hover:bg-emerald-500' : 'bg-cyan-600 text-white hover:bg-cyan-500'
+            livePassed ? 'bg-emerald-700 text-white hover:bg-emerald-800 min-h-11' : 'bg-cyan-700 text-white hover:bg-cyan-800 min-h-11'
           }`}
         >
           <PlayCircle className="h-4 w-4" /> Verify Solution
@@ -172,7 +172,7 @@ export default function LessonPane({ kind, def }: Props) {
             <Sparkles className="h-4 w-4" /> Load reference solution
           </button>
         )}
-        <span className="ml-auto text-[11.5px] text-slate-500">
+        <span className="ml-auto text-[11.5px] text-slate-400">
           live checks: <span className={livePassed ? 'text-emerald-400' : 'text-slate-400'}>
             {liveChecks.filter((c) => c.ok).length}/{liveChecks.length} passing
           </span>
@@ -186,7 +186,7 @@ export default function LessonPane({ kind, def }: Props) {
             <div key={i} className="flex items-start gap-2 text-[13px] leading-relaxed text-amber-200/90">
               <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <div>
-                <span className="mr-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                <span className="mr-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   {i === 0 ? 'nudge' : i === 1 ? 'direction' : 'near solution'}
                 </span>
                 {h}
@@ -243,7 +243,7 @@ export default function LessonPane({ kind, def }: Props) {
           {nextItem && (
             <button
               onClick={() => s.openItem(nextItem.key)}
-              className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-600 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-500"
+              className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
             >
               {nextItem.kind === 'lesson' ? 'Continue to lesson' : `Continue to ${nextItem.kindLabel}`} — {nextItem.title} <ChevronRight className="h-4 w-4" />
             </button>

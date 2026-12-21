@@ -72,10 +72,10 @@ function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-slate-800">
       <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-3 py-1">
-        <span className="font-mono text-[10.5px] uppercase tracking-widest text-slate-500">{lang || 'code'} — try editing it, then run</span>
+        <span className="font-mono text-[11px] uppercase tracking-widest text-slate-400">{lang || 'code'} — try editing it, then run</span>
         <button
           onClick={run}
-          className="flex items-center gap-1 rounded-md bg-emerald-600/90 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+          className="flex items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
         >
           <Play className="h-3 w-3" /> Run
         </button>
@@ -87,7 +87,7 @@ function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
         onChange={(e) => setDraft(e.target.value)}
         spellCheck={false}
         rows={Math.max(draft.split('\n').length, 1)}
-        className="block w-full resize-y bg-[#0d1220] p-3 font-mono text-[12.5px] leading-relaxed text-slate-300 outline-none focus:ring-1 focus:ring-cyan-700/60"
+        className="block w-full resize-y bg-[#0d1220] p-3 font-mono text-base leading-relaxed text-slate-300 focus:ring-1 focus:ring-cyan-700/60"
       />
       {output && (
         <div className="border-t border-slate-800 bg-black/40 px-3 py-2">
@@ -261,10 +261,10 @@ function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
           return (
             <label
               key={i}
-              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-1 focus-within:ring-cyan-400 ${
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-2 focus-within:ring-cyan-300 ${
                 showCorrect ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
                 : showWrong ? 'border-red-500/60 bg-red-500/10 text-red-300'
-                : picked !== null ? 'border-slate-800 bg-slate-950/40 text-slate-500'
+                : picked !== null ? 'border-slate-800 bg-slate-950/40 text-slate-400'
                 : 'border-slate-700/70 bg-slate-950/40 text-slate-300 hover:border-slate-500'
               }`}
             >
@@ -323,9 +323,9 @@ function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
           onKeyDown={(e) => { if (e.key === 'Enter') check() }}
           spellCheck={false}
           placeholder="Type your answer from memory…"
-          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-[13px] text-slate-200 outline-none focus:border-cyan-600"
+          className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-base text-slate-200 focus:border-cyan-600"
         />
-        <button onClick={check} className="rounded-lg bg-purple-600/90 px-4 py-2 text-[12.5px] font-semibold text-white hover:bg-purple-500">
+        <button onClick={check} className="rounded-lg bg-purple-700 px-4 py-2 min-h-11 text-[12.5px] font-semibold text-white hover:bg-purple-700">
           Check
         </button>
       </div>
@@ -371,7 +371,7 @@ function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; block
                       if (wasGraded !== undefined) return // grade once — repeat clicks would inflate the Leitner box
                       setGraded((g) => ({ ...g, [i]: true })); s.gradeFlash(flashKey(lessonId, blockIdx * 100 + i), true)
                     }}
-                    className={`rounded px-2 py-1 text-[11px] font-semibold ${graded[i] === true ? 'bg-emerald-600/30 text-emerald-300' : wasGraded !== undefined ? 'bg-slate-800/50 text-slate-600' : 'bg-slate-800 text-slate-300 hover:bg-emerald-600/40'}`}
+                    className={`rounded px-2 py-1 text-[11px] font-semibold ${graded[i] === true ? 'bg-emerald-600/30 text-emerald-300' : wasGraded !== undefined ? 'bg-slate-800/50 text-slate-400' : 'bg-slate-800 text-slate-300 hover:bg-emerald-600/40'}`}
                   >
                     Knew it
                   </button>
@@ -381,7 +381,7 @@ function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; block
                       if (wasGraded !== undefined) return
                       setGraded((g) => ({ ...g, [i]: false })); s.gradeFlash(flashKey(lessonId, blockIdx * 100 + i), false)
                     }}
-                    className={`rounded px-2 py-1 text-[11px] font-semibold ${graded[i] === false ? 'bg-red-600/30 text-red-300' : wasGraded !== undefined ? 'bg-slate-800/50 text-slate-600' : 'bg-slate-800 text-slate-300 hover:bg-red-600/40'}`}
+                    className={`rounded px-2 py-1 text-[11px] font-semibold ${graded[i] === false ? 'bg-red-600/30 text-red-300' : wasGraded !== undefined ? 'bg-slate-800/50 text-slate-400' : 'bg-slate-800 text-slate-300 hover:bg-red-600/40'}`}
                   >
                     Missed
                   </button>
@@ -451,7 +451,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
         <CodeEditor value={code} onChange={(v) => { setCode(v); s.setDraft(draftKey, v) }} height={220} sourceId={sourceId} />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button onClick={run} className="rounded-lg bg-emerald-600 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-500">
+        <button onClick={run} className="rounded-lg bg-emerald-700 min-h-11 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-800">
           ▶ Run tests
         </button>
         {block.hint && (
@@ -471,7 +471,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
         >
           <RotateCcw className="h-3.5 w-3.5" /> Reset
         </button>
-        <span className="ml-auto text-[11px] text-slate-600">Ctrl+Enter to run</span>
+        <span className="ml-auto text-[11px] text-slate-400">Ctrl+Enter to run</span>
       </div>
       {showHint && block.hint && (
         <p id={hintId} className="mt-2 flex items-start gap-2 rounded-lg border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-amber-200">
@@ -526,7 +526,7 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
     <div className="flex h-full flex-col overflow-hidden">
       {/* Header */}
       <div className="border-b border-slate-800 bg-slate-950/80 px-5 py-3">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-500">
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">
           <BookOpen className="h-3.5 w-3.5" /> {track?.title ?? lesson.track} · lesson
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-3">
@@ -540,7 +540,7 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
         </div>
         {lesson.objectives.length > 0 && (
           <div className="mt-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2">
-            <div className="text-[10.5px] font-bold uppercase tracking-widest text-cyan-300">Learning objectives</div>
+            <div className="text-[11px] font-bold uppercase tracking-widest text-cyan-300">Learning objectives</div>
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12.5px] leading-relaxed text-slate-300">
               {lesson.objectives.map((o, i) => <li key={i}>{o}</li>)}
             </ul>
@@ -549,7 +549,7 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
         {lesson.concepts.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {lesson.concepts.map((c) => (
-              <span key={c} className="rounded-full border border-slate-700/70 px-2 py-0.5 text-[10.5px] text-slate-400">{c}</span>
+              <span key={c} className="rounded-full border border-slate-700/70 px-2 py-0.5 text-[11px] text-slate-400">{c}</span>
             ))}
           </div>
         )}
@@ -613,7 +613,7 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
               return (
                 <button
                   onClick={() => s.openItem(next.key)}
-                  className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-600 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-500"
+                  className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
                 >
                   {next.kind === 'lesson' ? 'Continue to next lesson' : `Next: ${next.kindLabel} — ${next.title}`}
                   <ChevronRight className="h-4 w-4" />
@@ -641,7 +641,7 @@ function LessonNav({ lesson }: { lesson: Lesson }) {
   const prev = itemByKey(prevKey(key))
   const next = itemByKey(nextKey(key))
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-slate-800 px-5 py-2 text-[11px] text-slate-600">
+    <div className="flex items-center justify-between gap-2 border-t border-slate-800 px-5 py-2 text-[11px] text-slate-400">
       <span className="min-w-0 truncate">
         Track: <span className="text-slate-400">{track?.title ?? lesson.track}</span>
       </span>
