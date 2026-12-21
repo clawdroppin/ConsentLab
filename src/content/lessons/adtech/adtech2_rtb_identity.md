@@ -1,5 +1,11 @@
 @@lesson adtech2_rtb_identity RTB, Cookie Sync & Identity Resolution
 @@concepts rtb, cookie-sync, identity, dsp
+
+@@objectives
+- Trace an RTB bid request and cookie sync as consent-governed data flows, not as neutral plumbing.
+- Apply more than one gate before a bid request leaves: storage, purpose/vendor, ad_user_data for hashed identifiers, and regime rules.
+- Strip identifiers safely and rank post-cookie identity options without overstating any single key.
+
 @@text
 Behind every "personalized ad" is a milliseconds-scale auction and a messy identity graph. A CMP engineer doesn't run the exchange, but must understand what the signals do — because every sync and every bid is a data flow your consent state must govern.
 
@@ -226,3 +232,8 @@ function filterBidRequest(request, consent) {
   if (!consent.identityResolution || !consent.userDataTransmission) delete out.identifiers.emailHash;
   return out;
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. Real-time bidding and cookie-sync behaviour as described by exchange and DSP documentation in the lesson; identity practices change with vendor and browser policy. This lesson is a teaching model of consent gates, not a legal determination for a specific vendor or exchange.

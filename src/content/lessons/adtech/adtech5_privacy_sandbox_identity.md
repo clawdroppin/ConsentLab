@@ -1,5 +1,11 @@
 @@lesson adtech5 Privacy Sandbox & the Post-Cookie Identity Landscape
 @@concepts privacy-sandbox, identity, post-cookie
+
+@@objectives
+- Classify the deprecated Privacy Sandbox APIs (Protected Audience, Attribution Reporting, and peers) and the 2026-12-21 status verdict for each.
+- Rank identity alternatives without cookies by consent, freshness, and browser support, and run the audience-eligibility check.
+- State plainly that the Sandbox is not consent-free and that third-party cookies remain alive-but-gated in Chrome.
+
 @@text
 For five years the ad industry planned around a deadline: Chrome would kill third-party cookies. The deadline came, went, and was abandoned — Google dropped deprecation in 2024 and confirmed in 2025 that third-party cookies stay in Chrome, with user-choice controls. *The Sandbox-API status below was verified 2026-12-21; the Chrome deprecation-abandonment timeline itself was not individually re-fetched in that check — treat it as reported background, not a verified verdict.* Meanwhile Safari and Firefox killed them by default years ago. The result is the messiest possible status quo: **cookies are dead in two major browsers, alive-but-gated in Chrome, and regulated to death everywhere else.**
 

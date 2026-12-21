@@ -1,5 +1,11 @@
 @@lesson law4_global_map Global Privacy Regimes & Geo-Logic
 @@concepts global, geo, lgpd, pipl, pecr
+
+@@objectives
+- Classify global regimes by behaviour (prior consent, opt-out, registration, notice-only) and apply the qualifications for LGPD, PIPL, Canada (RSSIH-gated 72h), Australia, and Korea.
+- Build a geo-regime classifier and state strictest-wins as a heuristic anchored in GDPR Article 3, not a universal rule.
+- Place the GPP layer in the map without merging it with TCF or legacy USP.
+
 @@text
 A production CMP serves visitors from everywhere. The 2026 map has ~20 active or imminent national/regional privacy laws, and the differences are behavioral: prior consent vs opt-out vs registration vs notice-only. Your geo-logic engine must classify a visitor into a regime and apply the right ruleset — without breaking for the 80% of the world with no specific law.
 
@@ -206,3 +212,8 @@ function classifyRegime(signals) {
   }
   return 'general';
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. Regime descriptions from the statutes named in the lesson (GDPR/PECR, LGPD, PIPL, PIPEDA, Privacy Act 1988, Korea PIPA). Adequacy durations (notably EU–UK) and fast-moving ANPD/OAIC guidance status were **UNVERIFIED** in that check — re-check the primary source before asserting them.

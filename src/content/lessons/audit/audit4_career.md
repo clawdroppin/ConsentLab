@@ -1,5 +1,11 @@
 @@lesson audit4_career Building a CMP Career & Portfolio
 @@concepts career, portfolio, certs, interviews
+
+@@objectives
+- Build portfolio artifacts that prove CMP competence, and answer interview questions with paired specific claims (regime + rule, action + timing) rather than keyword stuffing.
+- Choose certifications as signal, not substance, and map the 2026 privacy-engineering role landscape.
+- Run a 90-day plan from this curriculum to a demonstrable portfolio piece.
+
 @@text
 You now have the full stack: law (track 2), engineering (track 3), adtech (track 4), and audit methodology (track 5). This lesson converts knowledge into career capital — the portfolio, the certifications, and the interview answers that hire people for privacy engineering roles.
 

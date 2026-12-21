@@ -1,6 +1,12 @@
 @@lesson japan4_anonymized_info 匿名加工情報 & 仮名加工情報: Data You Can Move
 @@concepts anonymized-info, pseudonymized-info, tokumei-kakou, kame-kakou, data-movement
 
+@@objectives
+- Distinguish 匿名加工情報 (Arts. 2(6), 43–46) from 仮名加工情報 (Arts. 2(5), 41–42) by provision rights and re-identification risk.
+- Apply the 仮名加工情報 freedoms and bans: purpose change by publicisation, no external provision, no re-identification, no contacting the individual.
+- Route a dataset correctly: masking alone is not anonymisation, and only the required processed form may be sold or shared.
+
+
 @@text
 Japan's 2020 rewrite added two special "processed information" categories that solve a real business problem: *how do we use and share user data without re-asking consent for everything?* They are **匿名加工情報** (anonymously processed information) and **仮名加工情報** (pseudonymously processed information). They are easy to confuse and the difference decides what you can ship externally versus what must stay inside. Get this right and you unlock data reuse; get it wrong and you either over-block your data team or commit an Article 41/43 violation.
 

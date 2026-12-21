@@ -1,5 +1,11 @@
 @@lesson audit1_methodology Audit Methodology & DevTools Evidence
 @@concepts audit, methodology, evidence, devtools
+
+@@objectives
+- Write an admissible audit finding: claim, reproducible evidence, verdict — not opinion.
+- Capture DevTools evidence that proves a tracker fired before consent, and score severity honestly.
+- Score findings with a reproducible rubric and distinguish critical (pre-consent firing, cookie walls) from lower severities.
+
 @@text
 An audit is a reproducible argument: *here is the claim, here is the evidence, here is the verdict.* This lesson teaches the methodology professional auditors use — the same methodology your ConsentLab sandbox automates, at production scale.
 

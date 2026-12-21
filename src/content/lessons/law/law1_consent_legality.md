@@ -1,5 +1,11 @@
 @@lesson law1_consent_legality ePrivacy, GDPR Consent & DPA Enforcement
 @@concepts eprivacy, gdpr, consent, dpas
+
+@@objectives
+- State the ePrivacy Article 5(3) storage/access rule and the GDPR Articles 4(11) and 7 validity conditions for consent.
+- Apply Planet49 (C-673/17): pre-ticked boxes and 'continue browsing' are not consent, and withdrawal must be as easy as giving consent.
+- Encode a consent-validity checklist (affirmative action, specificity, withdrawability) and explain DPA enforcement in practice.
+
 @@text
 Before you write a line of CMP code you must be able to state, precisely, *what the law requires*. This lesson covers the two legal instruments that shape every cookie banner you will ever build: the ePrivacy Directive (as national implementations) and the GDPR consent standard.
 
@@ -171,3 +177,8 @@ function validateConsent(interaction) {
   if (!interaction.withdrawable) reasons.push('withdrawal harder than giving');
   return { valid: reasons.length === 0, reasons };
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. ePrivacy Directive Art. 5(3) (national implementations) and GDPR Arts. 4(11) and 7; CJEU Planet49 (C-673/17, 2019). The CNIL/EDPB reject-parity and cookie-wall specifics were **UNVERIFIED** in the 2026-12-21 G1 re-check (DPA/EDPB pages returned 404) — re-check current EDPB consent guidelines and national DPA guidance before relying on them.

@@ -1,5 +1,11 @@
 @@lesson eng1_blocking_architecture Blocking Architecture: type=text/plain, Categories & GTM Consent
 @@concepts blocking, gtm, architecture
+
+@@objectives
+- Explain the type="text/plain" + data-src blocking pattern — as a house convention with no unfetch guarantee — and why blocked means 'never ran'.
+- Apply the canonical category model (essential, functional, analytics, marketing) and promote scripts only when consent[category] is true.
+- Use GTM as a blocking layer while keeping prior blocking for non-Google tags, and handle revocation honestly after promotion.
+
 @@text
 This is the hardest engineering problem in the whole domain: **a script you never execute cannot fire — but a script the browser has already downloaded and parsed can.** Blocking architecture is about making "blocked" mean *never ran*, provably.
 

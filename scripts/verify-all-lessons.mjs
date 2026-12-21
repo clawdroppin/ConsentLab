@@ -12,6 +12,7 @@ const TRACKS = ['web', 'law', 'eng', 'adtech', 'audit', 'japan'];
 function parseLesson(raw) {
   const lines = raw.replace(/\r\n/g, '\n').split('\n');
   let id = '', title = '', concepts = [];
+  const objectives = [];
   const blocks = [];
   let mode = 'header', textBuf = [], quiz = null, quizQ = [], drill = null, drillPrompt = [],
       flash = [], ex = null, exDesc = [], subKey = '', subBuf = [];
@@ -33,6 +34,7 @@ function parseLesson(raw) {
       if (mode === 'sub') flushSub();
       if (marker === 'lesson') { const p = rest.split(/\s+/); id = p[0] || ''; title = p.slice(1).join(' ') || id; mode = 'header'; }
       else if (marker === 'concepts') { concepts.push(...rest.split(',').map(c => c.trim()).filter(Boolean)); mode = 'header'; }
+      else if (marker === 'objectives') mode = 'objectives';
       else if (marker === 'text') mode = 'text';
       else if (marker === 'quiz') { mode = 'quiz'; quiz = { kind: 'quiz', question: '', options: [] }; }
       else if (marker === 'drill') { mode = 'drill'; drill = { kind: 'drill', prompt: '', answers: [] }; }
@@ -42,6 +44,11 @@ function parseLesson(raw) {
       else if (marker === 'tests' && ex) { mode = 'sub'; subKey = 'tests'; }
       else if (marker === 'hint' && ex) { mode = 'sub'; subKey = 'hint'; }
       else if (marker === 'solution' && ex) { mode = 'sub'; subKey = 'solution'; }
+      continue;
+    }
+    if (mode === 'objectives') {
+      if (line.startsWith('- ')) objectives.push(line.slice(2).trim());
+      else if (line.trim()) objectives.push(line.trim());
       continue;
     }
     if (mode === 'text') { textBuf.push(line); continue; }
@@ -67,7 +74,7 @@ function parseLesson(raw) {
   if (mode === 'drill') flushDrill();
   if (mode === 'flash') flushFlash();
   flushEx();
-  return { id, title, concepts, blocks };
+  return { id, title, concepts, objectives, blocks };
 }
 
 // --- run one exercise: solution must pass all tests; starter must fail ---
@@ -93,6 +100,13 @@ function runExercise(ex) {
 let totalExercises = 0, failedExercises = 0, totalQuizzes = 0, totalDrills = 0, totalFlash = 0;
 const problems = [];
 const lessonIds = new Set();
+// Fast-moving lessons (standards, vendor APIs, enforcement guidance): must
+// carry a Sources footer with a 2026-12-21 check date. Prefix match, so both
+// short ids (eng6, law5) and full ids (law1_consent_legality) are covered.
+const FAST_MOVING = ['web5', 'law1', 'law3', 'law4', 'law5', 'eng3', 'eng5', 'eng6',
+  'adtech1', 'adtech2', 'adtech3', 'adtech4', 'adtech5', 'audit3',
+  'japan1', 'japan2', 'japan3', 'japan4', 'japan5'];
+const isFastMoving = (id) => FAST_MOVING.some((p) => id === p || id.startsWith(p + '_'));
 
 for (const track of TRACKS) {
   const dir = join(ROOT, track);
@@ -110,6 +124,8 @@ for (const track of TRACKS) {
     totalQuizzes += quizzes.length; totalDrills += drills.length;
     for (const fb of flashBlocks) totalFlash += fb.cards.length;
     // structure checks
+    if (!lesson.objectives || lesson.objectives.length < 2) problems.push(`${lesson.id}: missing @@objectives block (need at least 2 objectives)`);
+    if (isFastMoving(lesson.id) && !(raw.includes('Sources') && raw.includes('2026-12-21'))) problems.push(`${lesson.id}: fast-moving lesson lacks a Sources footer with a 2026-12-21 check date`);
     if (quizzes.length < 3) problems.push(`${lesson.id}: only ${quizzes.length} quizzes`);
     if (drills.length < 1) problems.push(`${lesson.id}: no drill`);
     if (flashBlocks.length < 1) problems.push(`${lesson.id}: no flashcards`);
@@ -135,7 +151,7 @@ for (const track of TRACKS) {
       if (!starterOk) problems.push(`${lesson.id} EX "${ex.title}": STARTER passes tests (must fail)`);
       if (!ex.hint.trim()) problems.push(`${lesson.id} EX "${ex.title}": no hint`);
     }
-    console.log(`${lesson.id.padEnd(8)} q:${quizzes.length} d:${drills.length} f:${flashBlocks.reduce((n, b) => n + b.cards.length, 0)} ex:${exercises.length}  ${lesson.title.slice(0, 50)}`);
+    console.log(`${lesson.id.padEnd(8)} obj:${lesson.objectives.length} q:${quizzes.length} d:${drills.length} f:${flashBlocks.reduce((n, b) => n + b.cards.length, 0)} ex:${exercises.length}  ${lesson.title.slice(0, 50)}`);
   }
 }
 

@@ -1,5 +1,11 @@
 @@lesson eng5 GTM & Tag Manager Integration
 @@concepts gtm, datalayer, tag-management
+
+@@objectives
+- Use the dataLayer as the event bus, queue events before consent, and gate tags by category with consent-update triggers that re-evaluate on change.
+- Build Consent Mode v2 consent commands through GTM so denied Google tags enter a limited-data state instead of firing with storage.
+- Choose when to embed the CMP as a GTM Custom HTML template so marketing self-service cannot bypass the consent engine.
+
 @@text
 You can write a perfect consent engine — and if the marketing team drops a Google tag straight into the `<head>` "just this once," your engine is bypassed before first paint. **Google Tag Manager (GTM)** is where consent engineering meets reality: hundreds of tags, dozens of triggers, and a marketing team that self-serves. A production CMP doesn't just block scripts — it *integrates* with the tag manager so consent state flows through every tag decision.
 
@@ -172,3 +178,8 @@ function gateDataLayer(events, consent) {
     })
     .map((e) => e.name);
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. Google Tag Manager and Consent Mode v2 documentation (dataLayer, tags, triggers, consent triggers). GTM and Consent Mode behaviour change with Google releases — re-check current GTM/Consent Mode documentation before relying on a trigger or signal detail.

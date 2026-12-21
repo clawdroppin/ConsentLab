@@ -1,6 +1,12 @@
 @@lesson japan2_cookies_tracking Cookies & Tracking Under Japanese Law
 @@concepts cookies, kokujin-kanren-joho, article-31, gaibusoushin-kiritsu, ppc
 
+@@objectives
+- Apply the notice-first 外部送信規律 (Telecommunications Business Act Art. 27-12) instead of an EU-style cookie banner for plain external sends.
+- Apply Article 31: matching cookie-derived 個人関連情報 to a third party's own customer data requires consent.
+- Recognise the 外部送信規律 exemptions and the 委託 trap that does not avoid Article 31.
+
+
 @@text
 Now the lesson that reframes everything an EU-trained engineer believes about banners: **Japan has no ePrivacy-style cookie-consent law.** There is no statute that says "non-essential cookies require prior opt-in." Instead, Japanese law regulates tracking through *two separate lenses*, and in the common case the answer is **notice, not consent**. If you copy an EU blocking banner into Japan by default, you are over-complying on storage and *under*-complying on the rules that actually bite (matching and cross-border). This lesson gives you the correct mental model.
 

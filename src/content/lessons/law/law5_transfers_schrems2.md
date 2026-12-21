@@ -1,5 +1,11 @@
 @@lesson law5 International Transfers: Schrems II, SCCs & Why CMPs Care
 @@concepts transfers, schrems2, sccs
+
+@@objectives
+- Decide whether a data flow is a restricted transfer (including remote access and vendor storage abroad) and which route applies: adequacy, SCCs plus transfer impact assessment, or the EU–US Data Privacy Framework.
+- Explain the Schrems II rationale and why SCCs alone are no longer sufficient.
+- Find transfer gaps in a vendor record: missing adequacy, missing SCCs, missing TIA.
+
 @@text
 You collected valid consent in Paris. Your analytics vendor stores the consent-linked data in a Virginia data center. Customer support at your Manila-based BPO can view the account. Nothing left the building — but GDPR treats all three as **restricted transfers**, because "transfer" follows the *data*, not the paperwork.
 
@@ -169,3 +175,8 @@ function vendorTransferGaps(vendor) {
   if (restricted && vendor.hasSCCs && !vendor.hasTIA) gaps.push("missing-tia");
   return gaps;
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. GDPR Chapter V, CJEU Schrems II (C-311/18), Commission SCCs and the EU–US Data Privacy Framework adequacy decision. Adequacy decisions are renewed, amended, and revoked — re-check the current Commission adequacy register; do not quote an EU–UK duration (UNVERIFIED in this check).

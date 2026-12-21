@@ -1,6 +1,12 @@
 @@lesson japan1_appi_basics APPI: Japan's Privacy Foundation
 @@concepts appi, ppc, kokujin-joho, third-party-provision, purpose-of-use, sensitive-data
 
+@@objectives
+- Distinguish 個人情報, 個人関連情報, and 要配慮個人情報, and place cookies correctly under the APPI.
+- Apply Article 27 third-party provision and the 委託 (entrustment) limits: purpose, supervision, and the bar on the processor's own use survive.
+- Apply purpose-of-use duties (Articles 17–18) and the Article 29 provision record.
+
+
 @@text
 If you work on consent for a service that touches Japanese users, Japan's rules will feel *familiar but inverted* from the EU set you learned earlier. The foundation is the **個人情報保護法** (Act on the Protection of Personal Information — **APPI**, 平成15年法律第57号), enforced by the **個人情報保護委員会** (Personal Information Protection Commission — **PPC**). The law was overhauled in 2020 (令和2年改正, in force April 2022). No 2026 amendment had been shown enacted or in force at the time this lesson was last checked: the Personal Information Protection Commission (PPC) decided a reform policy under the triennial review on 9 January 2026, and a policy decision is not an enacted amendment. Treat the text as the 2020 rewrite (in force April 2022) until an enacted 2026 text is verified at the PPC. It protects information about *living individuals* handled by a **個人情報取扱事業者** (a business operator handling personal information).
 

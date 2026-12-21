@@ -1,5 +1,11 @@
 @@lesson web4 How Requests Fire & What Leaks
 @@concepts network, cors, referrer, geo
+
+@@objectives
+- Trace the request pipeline (DNS, preconnect, redirect, CORS preflight, fetch/XHR, beacon) and identify every interception point a CMP can use.
+- Identify leaks that survive blocking — Referer, DNS, preconnect, and fire-and-forget pings — and close them with CSP and request gating.
+- Parse CSP directives and decide which origins a consent-gated request lifecycle may call.
+
 @@text
 Consent engineering is network engineering. Every "blocked tracker" is ultimately a request that never leaves the browser — and every leak is a request that did. This lesson maps the request pipeline you will manipulate.
 

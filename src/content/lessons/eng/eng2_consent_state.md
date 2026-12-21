@@ -1,5 +1,11 @@
 @@lesson eng2_consent_state Consent State: Schema, Versioning, Tamper-Evidence
 @@concepts state, versioning, receipts, storage
+
+@@objectives
+- Design a consent receipt schema (consentId, categories, policyVersion, timestamp, regime) with defence-in-depth storage strategy.
+- Apply versioning and re-prompt logic: stale receipts below the current policy version are invalid, and opt-out windows expire.
+- State tamper-evidence honestly: a local hash chain is rewritable, so server-side trust is what actually evidences integrity.
+
 @@text
 The consent object is the smallest piece of software in your stack and the one with the highest legal blast radius. Get its schema, persistence, and versioning right and everything else gets easier; get it wrong and every downstream component inherits the bug.
 

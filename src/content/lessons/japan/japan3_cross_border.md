@@ -1,6 +1,12 @@
 @@lesson japan3_cross_border Cross-Border Transfers: Article 28 Deep Dive
 @@concepts cross-border, article-28, ekkyo-ido, kijun-goutai-seido, disclosure
 
+@@objectives
+- Apply Article 28: equivalent-level countries (EU/EEA and UK as checked 2026-12-21) and 基準適合体制 (ABECs) need no Article 28 consent; otherwise disclose and obtain specific consent.
+- Handle foreign 委託 (cloud processors) separately from third-party provision, and keep purpose, supervision, and records duties in both cases.
+- Build an Article 28 transfer gate that fails closed on missing disclosure or consent.
+
+
 @@text
 This is the one place Japan's regime is *genuinely strict* — and the reason a "we just use AWS us-east-1 / a US SaaS / Google Analytics" architecture needs a real consent flow. **Article 28** (外国にある第三者への提供 — provision to a third party located in a foreign country) sits right after the domestic third-party-provision rule (Article 27) and adds a layer on top: if the recipient is **outside Japan**, consent alone is not enough — you must also **disclose, before asking**, information about the destination country and the recipient's safeguards.
 

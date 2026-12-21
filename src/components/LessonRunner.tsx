@@ -518,6 +518,14 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
             <span className="font-mono text-[11px] text-cyan-300">{pct}%</span>
           </div>
         </div>
+        {lesson.objectives.length > 0 && (
+          <div className="mt-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2">
+            <div className="text-[10.5px] font-bold uppercase tracking-widest text-cyan-300">Learning objectives</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12.5px] leading-relaxed text-slate-300">
+              {lesson.objectives.map((o, i) => <li key={i}>{o}</li>)}
+            </ul>
+          </div>
+        )}
         {lesson.concepts.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
             {lesson.concepts.map((c) => (

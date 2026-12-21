@@ -1,5 +1,11 @@
 @@lesson audit2_documents DPA, ROPA & DPIA Documentation
 @@concepts dpia, ropa, dpa, documentation
+
+@@objectives
+- Distinguish the DPA (Article 28), ROPA (Article 30), and DPIA (Article 35) and what each must actually contain.
+- Treat boolean presence as triage only: route a DPA whose Art. 28 headings are present but whose SLA, sub-processor list, or retention is missing to legal review.
+- Write DPAs you can enforce, including breach-notification hours and named sub-processors.
+
 @@text
 Auditors don't just test behavior — they read documents. The three artifacts every organization must be able to produce (and a CMP engineer must understand deeply) are the **DPA** (Data Processing Agreement), the **ROPA** (Record of Processing Activities), and the **DPIA** (Data Protection Impact Assessment).
 
