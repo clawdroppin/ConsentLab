@@ -58,22 +58,30 @@ export default function App() {
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
-          <div className={`min-h-0 flex-1 ${rightOpen ? '' : ''}`}>{center}</div>
+        {/*
+          Below xl the center and right pane stack. The stack scrolls instead
+          of using fixed vh heights: the sandbox wrapper has a 360px floor
+          (controls + >=160px scroll area + footer strip at 375x568) and
+          DevTools is capped at 140px, so neither can crush the other.
+          At xl+ the row layout is unchanged.
+        */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
+          <div className="min-h-[220px] flex-1 xl:min-h-0">{center}</div>
 
           {/* Right pane: sandbox + devtools */}
           {rightOpen && (
-            <aside className="flex h-[46vh] min-h-0 shrink-0 flex-col border-t border-slate-800 xl:h-auto xl:w-[480px] xl:border-l xl:border-t-0">
-              <div className="relative min-h-0 flex-1">
+            <aside className="flex min-h-0 flex-[1.5_1_0%] flex-col border-t border-slate-800 xl:flex-1 xl:w-[480px] xl:border-l xl:border-t-0">
+              <div className="relative min-h-[360px] flex-1 xl:min-h-0">
                 <Sandbox />
                 <button
                   onClick={() => setRightOpen(false)}
-                  className="absolute right-2 top-2 z-10 rounded-md border border-slate-700 bg-slate-950/80 px-2 py-1 text-[10.5px] font-semibold text-slate-400 hover:text-slate-200 xl:hidden"
+                  aria-label="Hide sandbox pane"
+                  className="absolute right-2 top-2 z-10 rounded-md border border-slate-700 bg-slate-950/80 px-2 py-1 text-[10.5px] font-semibold text-slate-400 hover:text-slate-200"
                 >
                   hide
                 </button>
               </div>
-              <div className="h-[38%] min-h-[180px]">
+              <div className="h-[140px] shrink-0 xl:h-[38%] xl:min-h-[180px]">
                 <DevTools />
               </div>
             </aside>
@@ -83,11 +91,17 @@ export default function App() {
 
       <Coach />
 
-      {/* Desktop re-open button for right pane */}
+      {/*
+        Re-open button for right pane. Visible at every width: the pane can
+        be closed at all widths (hide button above), and below lg the top
+        bar toggle is a second path. bottom-16 keeps it clear of the
+        Coach FAB at bottom-4.
+      */}
       {!rightOpen && (
         <button
           onClick={() => setRightOpen(true)}
-          className="fixed bottom-4 right-4 z-40 hidden items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-[12px] font-semibold text-slate-300 shadow-lg hover:text-cyan-300 xl:flex"
+          aria-label="Open sandbox"
+          className="fixed bottom-16 right-4 z-40 flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-[12px] font-semibold text-slate-300 shadow-lg hover:text-cyan-300"
         >
           <PanelRightOpen className="h-4 w-4" /> Open sandbox
         </button>
