@@ -213,7 +213,7 @@ export default function LessonPane({ kind, def }: Props) {
 
       {/* Verification results */}
       {results && (
-        <div className={`mt-3 rounded-lg border p-3 ${results.every((c) => c.ok) ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
+        <div role="status" aria-live="polite" className={`mt-3 rounded-lg border p-3 ${results.every((c) => c.ok) ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
           <div className="mb-1.5 flex items-center gap-2 text-[13px] font-bold">
             {results.every((c) => c.ok)
               ? <><Trophy className="h-4 w-4 text-emerald-400" /><span className="text-emerald-300">All checks passed — nicely done.</span></>
@@ -230,7 +230,7 @@ export default function LessonPane({ kind, def }: Props) {
 
       {/* Completion celebration */}
       {justCompleted && (
-        <div className="mt-3 rounded-lg border border-emerald-500/50 bg-gradient-to-r from-emerald-500/10 to-cyan-500/10 p-4 text-center">
+        <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-emerald-500/50 bg-gradient-to-r from-emerald-500/10 to-cyan-500/10 p-4 text-center">
           <div className="text-[15px] font-bold text-emerald-300">✓ Verified — {def.title} complete</div>
           <div className="mt-1 text-[12.5px] text-slate-400">
             {nextItem

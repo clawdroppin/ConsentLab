@@ -270,7 +270,8 @@ function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
         })}
       </div>
       {picked !== null && block.explanation && (
-        <p className="mt-3 rounded-lg border border-slate-700/60 bg-slate-950/60 px-3 py-2 text-[12.5px] leading-relaxed text-slate-400">
+        <p role="status" aria-live="polite" className="mt-3 rounded-lg border border-slate-700/60 bg-slate-950/60 px-3 py-2 text-[12.5px] leading-relaxed text-slate-400">
+          {picked === options.findIndex((o) => o.correct) ? 'Correct. ' : 'Not quite. '}
           {block.explanation}
         </p>
       )}
@@ -311,12 +312,12 @@ function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
         </button>
       </div>
       {result === 'ok' && (
-        <p className="mt-2 text-[12.5px] text-emerald-300">
+        <p role="status" aria-live="polite" className="mt-2 text-[12.5px] text-emerald-300">
           ✓ Correct. {block.explanation || ''}
         </p>
       )}
       {result === 'bad' && (
-        <p className="mt-2 text-[12.5px] text-red-300">
+        <p role="status" aria-live="polite" className="mt-2 text-[12.5px] text-red-300">
           ✗ Not quite — try again. {block.explanation ? <span className="text-slate-400">(hint: {block.explanation})</span> : null}
         </p>
       )}
@@ -459,7 +460,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
         </p>
       )}
       {results && (
-        <div className="mt-3 space-y-1">
+        <div role="status" aria-live="polite" className="mt-3 space-y-1">
           {results.map((r, i) => (
             <div key={i} className={`flex items-start gap-2 rounded-lg px-3 py-1.5 text-[12.5px] ${r.ok ? 'bg-emerald-500/10 text-emerald-300' : 'bg-red-500/10 text-red-300'}`}>
               {r.ok ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}

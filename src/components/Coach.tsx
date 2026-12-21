@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useOverlay } from '../hooks/useOverlay'
 import { Bot, Send, Settings2, X, Sparkles } from 'lucide-react'
 import { useStore } from '../store'
 import { LABS } from '../content/labs'
@@ -99,6 +100,7 @@ export default function Coach() {
   })
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number; moved: boolean } | null>(null)
   const justDragged = useRef(false)
+  const panelRef = useOverlay<HTMLDivElement>(open, () => setOpen(false))
 
   useEffect(() => { localStorage.setItem(ENDPOINT_KEY, endpoint) }, [endpoint])
   useEffect(() => { localStorage.setItem(MODEL_KEY, model) }, [model])
@@ -182,6 +184,9 @@ export default function Coach() {
     <>
       {/* Floating launcher — drag anywhere; position persists; double-click to reset */}
       <button
+        aria-expanded={open}
+        aria-controls="coach-panel"
+        aria-label="AI Coach"
         onClick={() => { if (justDragged.current) return; setOpen((v) => !v) }}
         onPointerDown={(e) => {
           const rect = e.currentTarget.getBoundingClientRect()
@@ -217,14 +222,22 @@ export default function Coach() {
       </button>
 
       {open && (
-        <div className="fixed inset-y-0 left-0 z-50 flex w-full max-w-[400px] flex-col border-r border-violet-500/30 bg-[#0d1017] shadow-2xl">
+        <div
+          ref={panelRef}
+          id="coach-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-label="AI Coach"
+          tabIndex={-1}
+          className="fixed inset-y-0 left-0 z-50 flex w-full max-w-[400px] flex-col border-r border-violet-500/30 bg-[#0d1017] shadow-2xl"
+        >
           {/* Header */}
           <div className="flex items-center gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2.5">
             <Sparkles className="h-4 w-4 text-violet-400" />
             <span className="text-[13px] font-bold text-slate-200">AI Coach</span>
             <span className="ml-1 rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-500">{model || 'no model'}</span>
-            <button onClick={() => setShowSettings((v) => !v)} className="ml-auto text-slate-500 hover:text-slate-200" title="Server settings"><Settings2 className="h-4 w-4" /></button>
-            <button onClick={() => setOpen(false)} className="text-slate-500 hover:text-slate-200" title="Close"><X className="h-4 w-4" /></button>
+            <button onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings} aria-label="Server settings" className="ml-auto text-slate-500 hover:text-slate-200" title="Server settings"><Settings2 className="h-4 w-4" /></button>
+            <button onClick={() => setOpen(false)} aria-label="Close AI Coach" className="text-slate-500 hover:text-slate-200" title="Close"><X className="h-4 w-4" /></button>
           </div>
 
           {/* Settings */}
@@ -276,6 +289,8 @@ export default function Coach() {
             onSubmit={(e) => { e.preventDefault(); if (input.trim() && !busy) send(input.trim()) }}
           >
             <input
+              data-autofocus
+              aria-label="Ask the Coach"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={model ? 'Ask the Coach…' : 'Set your server in ⚙ settings first'}

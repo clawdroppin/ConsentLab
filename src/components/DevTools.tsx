@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Globe, Database, ScrollText, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
 import { snapshotNetwork, cookieJar, complianceScan } from '../engine'
@@ -37,6 +37,19 @@ export default function DevTools() {
 
   const failCount = scan.filter((c) => !c.ok).length
 
+  // Announce only the newest audit entry (visually hidden live region,
+  // rendered regardless of the active tab so entries added while the
+  // Network/Storage tab is showing are still heard).
+  const [announcement, setAnnouncement] = useState('')
+  const lastAnnouncedId = useRef(0)
+  useEffect(() => {
+    const latest = s.audit[0]
+    if (latest && latest.id !== lastAnnouncedId.current) {
+      lastAnnouncedId.current = latest.id
+      setAnnouncement(`${latest.time} ${latest.level}: ${latest.message}`)
+    }
+  }, [s.audit])
+
   const tabs: { id: Tab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'network', label: 'Network', icon: <Globe className="h-3.5 w-3.5" />, badge: network.filter((n) => n.status === 'FIRED').length },
     { id: 'storage', label: 'Storage', icon: <Database className="h-3.5 w-3.5" /> },
@@ -45,6 +58,7 @@ export default function DevTools() {
 
   return (
     <div className="flex h-full min-h-0 flex-col border-t border-slate-800 lg:border-t-0 lg:border-l">
+      <div aria-live="polite" role="status" className="sr-only">{announcement}</div>
       {/* Tab bar */}
       <div className="flex items-center gap-1 border-b border-slate-800 bg-slate-950 px-2 pt-1.5">
         {tabs.map((t) => (

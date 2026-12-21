@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, Check, X, Brain, ListChecks, Flame, CalendarClock, PenLine, Timer } from 'lucide-react'
 import { useStore } from '../store'
 import { FLASHCARDS, QUIZ } from '../content/review'
@@ -318,7 +318,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
   if (finished) {
     const pct = deck.length ? Math.round((score / deck.length) * 100) : 0
     return (
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
+      <div role="status" aria-live="polite" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
         <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
         <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{deck.length} recalled from memory ({pct}%)</div>
         <p className="mt-1 text-[13px] text-slate-400">Typed recall beats recognition — anything you missed is now back in your Leitner queue.</p>
@@ -357,7 +357,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
             className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-[13px] text-slate-100 outline-none focus:border-cyan-500 disabled:opacity-60"
           />
           {result !== null && (
-            <div className={`mt-3 rounded-lg border p-3 text-[12.5px] leading-relaxed ${result ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200' : 'border-red-500/50 bg-red-500/10 text-red-200'}`}>
+            <div role="status" aria-live="polite" className={`mt-3 rounded-lg border p-3 text-[12.5px] leading-relaxed ${result ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-200' : 'border-red-500/50 bg-red-500/10 text-red-200'}`}>
               <span className="font-bold">{result ? 'Correct. ' : 'Missed. '}</span>
               {!result && <span className="text-slate-200">Expected: <b className="text-emerald-300">{item.answer}</b></span>}
               {item.why && <div className="mt-1 text-slate-300">{item.why}</div>}
@@ -420,6 +420,11 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   const [idx, setIdx] = useState(0)
   const [deadline, setDeadline] = useState(0)
   const [now, setNow] = useState(Date.now())
+  // Announce only at coarse thresholds (5 min / 1 min / 30 s / 10 s left)
+  // and on start — the visible clock ticks every 500 ms, which would
+  // otherwise flood a polite live region.
+  const [timerAnnouncement, setTimerAnnouncement] = useState('')
+  const announcedThresholds = useRef<Set<number>>(new Set())
 
   useEffect(() => {
     if (phase !== 'running') return
@@ -440,6 +445,8 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
     setIdx(0)
     setDeadline(Date.now() + EXAM_SECONDS * 1000)
     setNow(Date.now())
+    announcedThresholds.current = new Set()
+    setTimerAnnouncement(`Exam started — ${EXAM_SECONDS / 60} minutes`)
     setPhase('running')
   }
 
@@ -457,6 +464,21 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   const remaining = Math.max(0, Math.ceil((deadline - now) / 1000))
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0')
   const ss = String(remaining % 60).padStart(2, '0')
+
+  useEffect(() => {
+    if (phase !== 'running') return
+    for (const threshold of [300, 60, 30, 10]) {
+      if (remaining <= threshold && !announcedThresholds.current.has(threshold)) {
+        announcedThresholds.current.add(threshold)
+        setTimerAnnouncement(
+          threshold >= 60
+            ? `${threshold / 60} minute${threshold === 60 ? '' : 's'} remaining`
+            : `${threshold} seconds remaining`,
+        )
+        break
+      }
+    }
+  }, [phase, remaining])
 
   if (phase === 'setup') {
     return (
@@ -483,7 +505,7 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
     const weakTopics = Array.from(new Set(missed.map((q) => q.topic))).slice(0, 3)
     return (
       <div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center">
+        <div role="status" aria-live="polite" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center">
           <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
           <div className="mt-2 text-xl font-extrabold text-slate-100">{correct}/{qs.length} ({pct}%)</div>
           <p className="mt-1 text-[13px] text-slate-400">{pct >= 80 ? 'Exam-ready. This is roughly the level a DPA audit expects you to operate at.' : pct >= 50 ? 'Passing — review the misses below, then drill the weak topics.' : 'Work the flashcards and drills, then retake.'}</p>
@@ -516,9 +538,10 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   const q = qs[idx]
   return (
     <div>
+      <div aria-live="polite" role="status" className="sr-only">{timerAnnouncement}</div>
       <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-500">
         <span>Question {idx + 1} / {qs.length} · {q.topic}</span>
-        <span className={`font-mono ${remaining < 60 ? 'font-bold text-red-400' : 'text-cyan-300'}`}>{mm}:{ss}</span>
+        <span aria-hidden="true" className={`font-mono ${remaining < 60 ? 'font-bold text-red-400' : 'text-cyan-300'}`}>{mm}:{ss}</span>
       </div>
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
         <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${(idx / qs.length) * 100}%` }} />
@@ -606,7 +629,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   if (finished) {
     const pct = Math.round((score / QUIZ.length) * 100)
     return (
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
+      <div role="status" aria-live="polite" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
         <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
         <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{QUIZ.length} correct ({pct}%)</div>
         <p className="mt-1 text-[13px] text-slate-400">
@@ -663,7 +686,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
           })}
         </div>
         {picked !== null && (
-          <div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3 text-[12.5px] leading-relaxed text-slate-300">
+          <div role="status" aria-live="polite" className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3 text-[12.5px] leading-relaxed text-slate-300">
             <span className={picked === q.answer ? 'font-bold text-emerald-400' : 'font-bold text-red-400'}>
               {picked === q.answer ? 'Correct. ' : 'Not quite. '}
             </span>
