@@ -602,21 +602,22 @@ function verifyLab12(draft: string): CheckResult[] {
 
 function verifyLab13(draft: string): CheckResult[] {
   const checks: CheckResult[] = []
+  const siteHost = 'example.com'
   const embeds = [
-    { id: 'cart', provider: 'first-party', category: 'essential' },
-    { id: 'promo-video', provider: 'youtube', category: 'marketing' },
-    { id: 'support-form', provider: 'typeform', category: 'functional' },
-    { id: 'brand-font', provider: 'google-fonts', category: 'functional' },
-    { id: 'ad-pixel', provider: 'facebook', category: 'marketing' },
+    { id: 'cart', provider: 'first-party', category: 'essential', url: 'https://example.com/cart/widget.js' },
+    { id: 'promo-video', provider: 'youtube', category: 'marketing', url: 'https://www.youtube.com/embed/dQw4w9WgXcQ' },
+    { id: 'support-form', provider: 'typeform', category: 'functional', url: 'https://form.typeform.com/to/abc' },
+    { id: 'brand-font', provider: 'google-fonts', category: 'functional', url: '/fonts/self-hosted.css' },
+    { id: 'ad-pixel', provider: 'facebook', category: 'marketing', url: 'https://www.facebook.com/tr?id=123' },
   ]
   const scenarios: { consent: Record<string, boolean>; expect: string[]; label: string }[] = [
-    { consent: { functional: false, analytics: false, marketing: false }, expect: ['cart', 'brand-font'], label: 'No consent → only essential + self-hosted fonts load' },
+    { consent: { functional: false, analytics: false, marketing: false }, expect: ['cart', 'brand-font'], label: 'No consent → only essential + first-party (root-relative font URL) load' },
     { consent: { functional: true, analytics: false, marketing: false }, expect: ['cart', 'support-form', 'brand-font'], label: 'Functional on → form allowed, marketing embeds still blocked' },
     { consent: { functional: false, analytics: true, marketing: true }, expect: ['cart', 'promo-video', 'brand-font', 'ad-pixel'], label: 'Marketing on → video + pixel allowed' },
     { consent: { functional: true, analytics: true, marketing: true }, expect: ['cart', 'promo-video', 'support-form', 'brand-font', 'ad-pixel'], label: 'Everything on → all embeds allowed' },
   ]
   for (const sc of scenarios) {
-    const res = runLearner<string[]>(draft, `return consentAwareEmbed(${JSON.stringify(embeds)}, ${JSON.stringify(sc.consent)});`)
+    const res = runLearner<string[]>(draft, `return consentAwareEmbed(${JSON.stringify(embeds)}, ${JSON.stringify(sc.consent)}, ${JSON.stringify(siteHost)});`)
     if (!res.ok) { checks.push({ ok: false, label: `Your code threw: ${res.error}` }); continue }
     const got = res.value ?? []
     checks.push({
@@ -624,11 +625,37 @@ function verifyLab13(draft: string): CheckResult[] {
       label: `${sc.label} — expected [${sc.expect.join(', ')}], got [${got.join(', ')}]`,
     })
   }
+  // URL/host traps: provider name and category alone must NOT exempt an embed.
+  // A third-party font URL named "google-fonts" is still third-party — with no
+  // functional consent it must stay blocked.
+  const cdnFont = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'cdn-font', provider: 'google-fonts', category: 'functional', url: 'https://fonts.googleapis.com/css2?family=Inter' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push({
+    ok: cdnFont.ok && JSON.stringify(cdnFont.value ?? []) === '[]',
+    label: 'Third-party URL named google-fonts (fonts.googleapis.com), no consent → blocked (name alone is not self-hosting)',
+  })
+  // The same provider name with a first-party URL must pass with no consent.
+  const firstPartyFont = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'self-font', provider: 'google-fonts', category: 'functional', url: 'https://example.com/fonts/self-hosted.css' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push({
+    ok: firstPartyFont.ok && JSON.stringify(firstPartyFont.value ?? []) === JSON.stringify(['self-font']),
+    label: 'First-party URL (host === siteHost), no consent → allowed (host, not provider name, decides)',
+  })
+  // Protocol-relative third-party URLs are third-party too.
+  const protoRelative = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'proto-font', provider: 'google-fonts', category: 'functional', url: '//fonts.gstatic.com/s/inter/v1/font.woff2' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push({
+    ok: protoRelative.ok && JSON.stringify(protoRelative.value ?? []) === '[]',
+    label: 'Protocol-relative third-party font URL (//fonts.gstatic.com), no consent → blocked',
+  })
   // Hardcoding trap: a marketing embed with NO marketing consent must stay blocked.
-  const trap = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'x', provider: 'youtube', category: 'marketing' }], { functional: false, analytics: false, marketing: false });`)
+  const trap = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'x', provider: 'youtube', category: 'marketing', url: 'https://www.youtube.com/embed/dQw4w9WgXcQ' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
   checks.push({
     ok: trap.ok && JSON.stringify(trap.value ?? []) === '[]',
     label: 'Marketing embed with no marketing consent → blocked (the gate is logic, not a hardcoded list)',
+  })
+  // Fail closed: a missing URL cannot be proved first-party.
+  const noUrl = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'no-url', provider: 'youtube', category: 'marketing' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push({
+    ok: noUrl.ok && JSON.stringify(noUrl.value ?? []) === '[]',
+    label: 'Missing embed URL, no consent → blocked (fail closed, not first-party by assumption)',
   })
   return checks
 }
@@ -908,16 +935,25 @@ function serverRoute(event) {
 // requests your banner never classified. This is the gate a real CMP
 // loader calls BEFORE rendering any embed.
 //
-// \`embeds\` is an array of { id, provider, category }
+// \`embeds\` is an array of { id, provider, category, url }
 // \`consent\` is { functional, analytics, marketing }
+// \`siteHost\` is your own host, e.g. "example.com" — the only host that
+// counts as first-party.
 //
 // TASK: return the ids of embeds allowed to load RIGHT NOW:
 //   - category "essential"     -> always allowed (strictly necessary)
-//   - provider "google-fonts"  -> always allowed (self-hosted = no
-//                                  third-party request, no consent needed)
+//   - first-party URL          -> always allowed (no third-party request):
+//                                  a relative/root-relative path, or an
+//                                  absolute URL whose host === siteHost
 //   - everything else          -> allowed only when consent[category] === true
+//
+// A provider name never exempts an embed: "google-fonts" pointing at
+// fonts.googleapis.com is third-party. A missing or malformed URL cannot
+// be proved first-party — fail closed and fall through to the consent gate.
+// A click-to-load facade only defers the request; it is not consent by
+// itself (purpose, scope, record and revocation still apply).
 
-function consentAwareEmbed(embeds, consent) {
+function consentAwareEmbed(embeds, consent, siteHost) {
   // TODO: your code here
   return [];
 }`,
@@ -1138,12 +1174,28 @@ function shouldFireFromGPP(payload, gpc, state) {
   window.__cmpTeardown = function () { ac.abort(); };
 })();`,
 
-  lab13: `function consentAwareEmbed(embeds, consent) {
+  lab13: `function consentAwareEmbed(embeds, consent, siteHost) {
+  // First-party is a property of the URL/host, never of the provider name:
+  // "google-fonts" on fonts.googleapis.com is a third-party request.
+  const isFirstParty = (url) => {
+    if (typeof url !== 'string' || url.length === 0) return false;
+    if (typeof siteHost !== 'string' || siteHost.length === 0) {
+      // No site host to compare against: only root-relative paths are provably first-party.
+      return url.startsWith('/') && !url.startsWith('//');
+    }
+    if (url.startsWith('//')) { // protocol-relative: the host is explicit
+      try { return new URL('https:' + url).hostname === siteHost; } catch { return false; }
+    }
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) { // absolute URL with a scheme
+      try { return new URL(url).hostname === siteHost; } catch { return false; }
+    }
+    return true; // relative or root-relative path: no host of its own
+  };
   return embeds
     .filter((e) => {
-      if (e.category === 'essential') return true;     // strictly necessary — exempt
-      if (e.provider === 'google-fonts') return true;  // self-hosted — no third-party request
-      return consent[e.category] === true;             // everything else needs an explicit grant
+      if (e.category === 'essential') return true; // strictly necessary — exempt
+      if (isFirstParty(e.url)) return true;        // no third-party request
+      return consent[e.category] === true;         // third-party: explicit grant only
     })
     .map((e) => e.id);
 }`,
@@ -1192,7 +1244,7 @@ const HINTS: Record<string, string> = {
   lab10: 'The server is where blocking becomes real: a dropped request never reaches the vendor, no matter what the browser did. Route on vendor first (security always relays), then check the matching consent_mode signal — remembering that a MISSING signal means denied. First-party measurement is the interesting case: when analytics is denied you do not have to drop it; you anonymize it (strip IP + user id) and keep aggregate counts.',
   lab11: 'Ask two questions per row: what regime governs the visitor, and what is the strictest applicable rule? EU/UK = prior opt-in for non-essential storage; US = opt-out for sale/share BUT opt-in for sensitive data; China PIPL = separate, documented, affirmative consent ("explicit") — a banner bundled with everything else is not PIPL-compliant. The session-cookie row is the one genuine exemption.',
   lab12: 'Run the six checks mentally against your loader: is anything render-blocking? Can site CSS reach your banner DOM (or vice versa)? What happens on a client-side route change? Does the page layout jump when the banner appears? Do listeners accumulate? Is document.write anywhere? Real CMP loaders solve all six — async injection, an isolation boundary, history awareness, reserved space, AbortController cleanup, and zero document.write.',
-  lab13: 'Two embeds are ALWAYS allowed: essential (strictly-necessary exemption) and google-fonts (self-hosted fonts make no third-party request, so no consent question exists). Everything else checks consent[e.category] === true. Filter the list with that three-way rule, then map to ids — order must follow the input array. The fifth scenario proves your gate is logic, not a hardcoded allowlist.',
+  lab13: 'Check the URL/host first, not the provider name. Essential is always allowed. A URL is first-party when it is relative/root-relative, or when its hostname is exactly siteHost (parse absolute and protocol-relative URLs with new URL; strict hostname equality — example.com.evil.com and subdomains do not match). First-party URLs make no third-party request, so they load without consent. Everything else needs consent[e.category] === true. A missing or malformed URL cannot be proved first-party: fail closed. Filter with that three-way rule, then map to ids — order must follow the input array. The traps prove it: "google-fonts" on fonts.googleapis.com must fail with no consent, the same name on your own host must pass.',
   lab14: 'Walk the japan5 gate table IN ORDER and return on the first match: (1) sensitive → consent (Art. 20, never opt-out). (2) recipientMatches → consent (Art. 31 — the recipient consents, you confirm + record; publication never substitutes). (3) personal data going foreign with neither adequate nor equivalentSystem → consent (Art. 28 + pre-disclosure). (4) non-essential external send that is not a first-party-self-return → notice (外部送信規律 — do NOT block). (5) otherwise → allow. The trap scenario is GA: it is related info, not personal data, sent to Google — notice, not consent, not block.',
 }
 
@@ -1581,17 +1633,17 @@ export const LABS: LabDef[] = [
         <P>The content team’s embeds are your compliance debt: every iframe, font link, and captcha is a third-party request your banner never classified. This lab grades the gating function a real CMP loader calls before rendering any embed — the same logic that keeps “we didn’t choose that embed” from being an audit finding.</P>
         <Checkpoint labId="lab13" topic="embed tracking" questions={[
           { q: "A YouTube iframe renders on page load. What happens, technically?", options: ["Nothing until the user presses play", "A connection to Google fires (IP/UA exposed) and cookies are set — tracking before any user action", "Only the video thumbnail loads", "The browser sandbox blocks it"], answer: 1, why: "Rendering an embed IS the tracking event: connection, cookies, and fingerprintable scripts all happen on page view — ePrivacy Art. 5(3) covers it like any other storage." },
-          { q: "The facade pattern’s compliance guarantee is…", options: ["The embed loads faster", "No request to the third-party domain until the user explicitly clicks — placeholder fully first-party", "Cookies are deleted after playback", "The provider can’t see the page"], answer: 1, why: "Facade = static first-party placeholder now, real embed on click. A provider-CDN poster image would defeat it — that’s the #1 facade bug in audits." },
+          { q: "The facade pattern’s compliance guarantee is…", options: ["The embed loads faster", "No request to the third-party domain until the user explicitly clicks — placeholder fully first-party", "Cookies are deleted after playback", "The provider can’t see the page"], answer: 1, why: "Facade = static first-party placeholder now, real embed on click. A provider-CDN poster image would defeat it — that’s the #1 facade bug in audits. The click only defers the request; it is not consent by itself — purpose, scope, record and revocation still apply." },
         ]} />
         <H>Three embed families, three fixes</H>
-        <Li><strong className="text-slate-100">Video / maps / social</strong> → facade (click-to-load). youtube-nocookie.com only AFTER the click — nocookie reduces cookies, it is not a consent bypass.</Li>
-        <Li><strong className="text-slate-100">Google Fonts</strong> → self-host (subset + font-display: swap). No user action can gate a font needed to render — removing the third party removes the question.</Li>
+        <Li><strong className="text-slate-100">Video / maps / social</strong> → facade (click-to-load). youtube-nocookie.com only AFTER the click — nocookie reduces cookies, it is not a consent bypass. A click defers the request; it is not consent by itself. The facade must state the purpose before the click, scope the decision to that one embed/provider, record it, and support revocation (tear down the loaded embed and clear its storage).</Li>
+        <Li><strong className="text-slate-100">Google Fonts</strong> → self-host (subset + font-display: swap). No user action can gate a font needed to render — removing the third party removes the question. “google-fonts” is a label, not proof: only a first-party URL (your own host) is self-hosted; fonts.googleapis.com / fonts.gstatic.com is third-party.</Li>
         <Li><strong className="text-slate-100">reCAPTCHA</strong> → prefer Turnstile / hCaptcha / self-hosted proof-of-work; if you keep Google’s, consent-gate it and document the basis.</Li>
         <Checkpoint labId="lab13" topic="embed audit" questions={[
           { q: "Your HAR shows fonts.gstatic.com responding on every page load. The finding is…", options: ["Cosmetic — fonts are just assets", "Every visitor’s IP is exposed to Google on load — GDPR violation risk; self-host the fonts", "Fine as long as you use the CDN", "Fixed by adding a cookie banner"], answer: 1, why: "Font CDN requests are third-party tracking requests. Consent doesn’t fix the architecture — self-hosting does." },
           { q: "A facade’s placeholder thumbnail is hotlinked from the video provider’s CDN. Verdict?", options: ["Compliant — the video itself isn’t loaded", "Not compliant — the poster image is itself a third-party request firing on page view", "Compliant if lazy-loaded", "Only a performance issue"], answer: 1, why: "Any request to a third-party domain on page view is a finding — including the “harmless” preview image. Self-host the poster." },
         ]} />
-        <P><strong className="text-cyan-300">Your task:</strong> implement <C>consentAwareEmbed(embeds, consent)</C> — four consent scenarios plus a hardcoding trap. The verifier runs YOUR code against all of them.</P>
+        <P><strong className="text-cyan-300">Your task:</strong> implement <C>consentAwareEmbed(embeds, consent, siteHost)</C> — each embed carries a <C>url</C>. Four consent scenarios plus URL/host traps: a third-party URL named <C>google-fonts</C> must fail with no consent, a first-party URL must pass. The verifier runs YOUR code against all of them.</P>
       </>
     ),
     Task: (p: TaskProps) => <CodeTask {...p} height={260} />,
