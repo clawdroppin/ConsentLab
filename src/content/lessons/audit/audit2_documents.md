@@ -32,7 +32,7 @@ console.log("unlawful processors:", unlawful.map((v) => v.id));
 function ropaRow(category, basis, retention) {
   return { activity: `store/${category}`, basis, retention };
 }
-const ropa = [ropaRow("essential", "legitimate interest", "session"), ropaRow("marketing", "consent", "12 months")];
+const ropa = [ropaRow("essential", "legitimate interest", "session"), ropaRow("marketing", "consent", "per policy/DPA (purpose-specific)")];
 console.log(ropa.length, "ROPA rows — the map a DPA audit asks for first");
 ```
 

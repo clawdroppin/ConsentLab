@@ -112,7 +112,7 @@ Treat every storage read as untrusted input:
 }
 ```
 
-Every field earns its place: `consentId` ties you to an audit log, `policyVersion` triggers re-prompting, `timestamp` feeds retention rules (e.g. 12–24 months), `region` selects the legal regime, `gpc` records that an opt-out signal was honored, and `signature` makes the receipt tamper-evident.
+Every field earns its place: `consentId` ties you to an audit log, `policyVersion` triggers re-prompting, `timestamp` feeds the purpose-specific retention schedule set by your policy/DPA (there is no universal 12–24-month evidence-retention period — the US 12-month opt-out re-ask window and the 13-month TCF TC-string cap are different clocks), `region` selects the legal regime, `gpc` records that an opt-out signal was honored, and `signature` makes the receipt tamper-evident.
 
 @@quiz
 A user on shopdemo.example embeds a CMP from consentlab.app in an iframe. Where does the receipt most reliably live?

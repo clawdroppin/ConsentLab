@@ -40,12 +40,12 @@ console.log("cross-site profiling:", needsDPIA({ highRisk: true }));
 console.log("'the site has 12 cookies':", needsDPIA({ highRisk: false }), "<- not the trigger");
 ```
 
-**5. Retention is a schedule, not a vibe.** Consent evidence outlives the re-ask cycle, then dies:
+**5. Retention is a schedule, not a vibe.** `retentionMonths` comes from your purpose-specific policy/DPA schedule — there is no universal evidence-retention period, and it is a different clock from the US 12-month opt-out re-ask window and the 13-month TCF TC-string cap (see Storage limitation below):
 
 ```javascript
 function expired(savedAt, now, retentionMonths) { return now - savedAt > retentionMonths * 30 * 24 * 3600 * 1000; }
 const t = Date.now();
-console.log("record 13 months old, 12-month retention:", expired(t - 13 * 30 * 24 * 3600 * 1000, t, 12));
+console.log("record 13 months old, illustrative 12-month policy schedule:", expired(t - 13 * 30 * 24 * 3600 * 1000, t, 12));
 ```
 
 ## The Art. 5 principles (and their engineering translations)
@@ -53,7 +53,7 @@ console.log("record 13 months old, 12-month retention:", expired(t - 13 * 30 * 2
 - **Lawfulness, fairness, transparency** → a privacy notice that says what trackers do, in plain language, *at the moment of collection*.
 - **Purpose limitation** → each purpose toggle must map to a distinct downstream destination; you cannot collect "for analytics" and then feed ad bidding.
 - **Data minimization** → the CMP itself must collect the minimum: a consent receipt needs categories, timestamp, version, and a pseudonymous id — not the user's name, email, or full IP unless legally required.
-- **Storage limitation** → retention schedules for consent records. Many DPAs expect consent evidence kept ~2 years (beyond the banner re-ask cycle), and deleted when the purpose dies.
+- **Storage limitation** → retention schedules for consent records. There is **no universal consent-evidence retention period**: keep evidence as long as the decision may be challenged, per your policy/DPA, and delete it when the purpose dies. Do not confuse evidence retention with two different clocks: (a) the US **12-month opt-out re-ask** window — California opt-outs only; honor the opt-out for at least 12 months before re-asking, and it is *not* consent expiry; (b) the **13-month maximum validity of a TCF TC string** (TCF 2.2 only) — a TC string past 13 months is stale even if your own policy retention is longer. Neither duration — and no blanket multi-year period — sets how long you keep consent evidence.
 - **Integrity & confidentiality** → consent records must be tamper-evident (hash chains, signed receipts) — see Lab 's audit log.
 - **Accountability (Art. 5(2), 24)** → *you* must be able to prove all of the above. This is the principle that turns engineering into evidence.
 
@@ -117,6 +117,14 @@ A vendor claims "our analytics cookies run on legitimate interest, so no consent
 - Accept it if the LIA exists — an LIA converts LI into a storage exemption
 ? Regulator position (EDPB/CNIL): the storage act requires consent or the narrow strictly-necessary exemption regardless of the processing basis. Even a perfect LIA does not create an ePrivacy exemption.
 
+@@quiz
+Which pairing of durations to rules is correct?
+* US opt-out re-ask window ≥12 months (California only, not consent expiry); TCF TC-string maximum validity 13 months (TCF 2.2 only); consent-evidence retention is purpose-specific, per policy/DPA
+- Consent expires after 12 months everywhere, and evidence must be kept for a blanket multi-year period
+- A TCF TC string stays valid for 12 months, then US opt-outs expire after 13 months
+- Consent evidence is always kept for 13 months, and US opt-outs are never re-asked
+? Three different clocks: 12 months is a US opt-out re-ask window, 13 months caps TCF TC-string validity, and evidence retention has no universal period — it follows purpose and policy/DPA.
+
 @@drill
 Name the four transfer mechanisms a controller can rely on for sending EU personal data to a non-adequate country (hint: one is adequacy itself; the others come from Chapter V / the 2021 SCC package).
 = adequacy decision, standard contractual clauses, binding corporate rules, derogations
@@ -140,6 +148,9 @@ EU-US DPF :: Data Privacy Framework — adequacy for certified US companies sinc
 Art 9 :: special categories need explicit consent or another condition — block inference entirely
 LIA :: Legitimate Interests Assessment — purpose / necessity / balancing test; undocumented = no basis
 LI ≠ storage bypass :: GDPR legitimate interest never overrides ePrivacy Art. 5(3) — non-essential cookies still need consent
+US 12-month rule :: opt-out re-ask window only (California) — honor opt-out ≥12 months before re-asking; not consent expiry
+TCF TC-string cap :: 13 months maximum validity (TCF 2.2 only) — stale after that, re-consent
+Consent evidence retention :: purpose-specific — no universal fixed period; keep while the decision may be challenged, per policy/DPA
 
 @@exercise Warm-up: Allowlist a legal basis
 GDPR Art. 6 recognises exactly six lawful bases. Write `isAllowedBasis(basis)` that returns `true` only when `basis` is one of: `'consent'`, `'legitimate_interests'`, `'contract'`, `'legal_obligation'`, `'vital_interests'`, `'public_task'`.

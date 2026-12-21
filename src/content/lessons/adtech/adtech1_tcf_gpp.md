@@ -75,6 +75,7 @@ The **TCF** (Transparency & Consent Framework, IAB Europe, v2.2 since 2023) gove
 - **Features**: the *how* — e.g., Feature 1 = match combined info to create profiles, Feature 4 = precise geolocation.
 - **Vendors**: ~1,700 registered companies, each mapped to purposes/features they claim.
 - **The consent string**: a base64url-encoded blob carrying the user's vendor purposes, publisher purposes, TC string (the TCF policy version), and a boolean for "eu consent" — plus an encoded "numAds" etc. Vendors decode it server-side to decide what they may do.
+- **Maximum validity — 13 months (TCF 2.2 only)**: a TC string is valid for at most **13 months**; after that it is stale and must be re-consented / re-issued, even if your own `policyVersion` is unchanged. This 13-month cap is a TCF-only clock: it is not the US 12-month opt-out re-ask window (California opt-outs only), and neither duration sets how long you keep consent-record evidence — that retention is purpose-specific, per policy/DPA (law2).
 - **GCID vs consent**: the string is the *legal* artifact; the Google Client ID cookie is the *technical* one. Consent Mode v2 (eng3) is the bridge for Google properties.
 
 ## GPP: the global container
@@ -86,7 +87,7 @@ The **Global Privacy Platform** (IAB, 2023+) generalizes this: one signal contai
 - **Debugging**: a vendor says "we didn't get consent" — you decode the string and check the vendor/purpose bit. Tools: IAB's TCF decoder, GPP debugger extension.
 - **Emission correctness**: wrong TC string version, missing GPC section, or stale string = the exact failures DPAs and ad partners flag.
 - **Storage**: strings are long (hundreds of bytes to KBs) → they belong in localStorage/IndexedDB, not cookies (web1's 4KB lesson applies).
-- **Rotation**: TCF policy versions change; a string encoded under an old TC string must be re-consented when the framework version bumps — same versioning logic as policyVersion (eng2).
+- **Rotation**: TCF policy versions change; a string encoded under an old TC string must be re-consented when the framework version bumps — same versioning logic as policyVersion (eng2) — and every TC string goes stale at the 13-month maximum validity regardless of version.
 
 ## The vendor list is a moving target
 
@@ -116,6 +117,14 @@ A TCF policy version bumps (new TC string). What must your CMP do for existing c
 - Switch to GPP only
 ? Framework version changes invalidate prior consent basis — same re-prompt logic as your own policyVersion (eng2).
 
+@@quiz
+Which duration is the maximum validity of a TCF TC string?
+* 13 months (TCF 2.2 only)
+- 12 months — that is the US opt-out re-ask window (California only)
+- A blanket multi-year period — that sets no rule for consent evidence
+- Forever, as long as the policy version is unchanged
+? The 13-month cap is TCF-specific. The US 12-month rule only governs re-asking after an opt-out, and consent-record evidence retention is purpose-specific per policy/DPA (law2).
+
 @@drill
 Name the three core TCF concepts a vendor permission is built from (hint: the legal bases, the technical capabilities, and the companies).
 = purposes, features, vendors
@@ -131,6 +140,7 @@ USNat :: GPP section for US state-law opt-outs
 GVL :: Global Vendor List — the live registry of TCF vendors
 Purposes vs Features :: purposes = legal bases; features = technical capabilities
 TC string :: the TCF policy-version identifier inside the consent string
+TCF TC-string cap :: 13 months maximum validity (TCF 2.2 only) — stale after that, re-consent
 
 @@exercise Warm-up: Parse a purpose list
 Consent strings encode purposes as comma-separated integers (`"1,2"`). Write `parsePurposes(list)` that takes such a string and returns an array of integers — but only when every part is a valid integer; any malformed input (`""`, `"x"`, `"1,x"`) returns an empty array.
