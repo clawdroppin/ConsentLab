@@ -357,11 +357,11 @@ function verifyLab7(draft: string): CheckResult[] {
 
   const lastUpdate = [...updates].reverse().find((c) => {
     const o = (c[2] ?? {}) as Record<string, string>
-    return o.ad_storage === 'denied' && o.analytics_storage === 'denied'
+    return ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization'].every((k) => o[k] === 'denied')
   })
   checks.push({
     ok: !!lastUpdate,
-    label: '“Reject All” produces a final UPDATE denying ad_storage + analytics_storage (revocation works)',
+    label: '“Reject All” produces a final UPDATE denying ALL FOUR signals (ad_storage, analytics_storage, ad_user_data, ad_personalization) — revocation works',
   })
   return checks
 }
@@ -776,6 +776,8 @@ function shouldHonorGPC(nav) {
 //   'default' -> gtag('consent','default',{ all four signals: 'denied' })
 //   'accept'  -> gtag('consent','update',{ all four: 'granted' })
 //   'reject'  -> gtag('consent','update',{ all four: 'denied' })
+// All-or-nothing only: partial category -> signal mapping (with ad_user_data
+// distinct) is eng3's dispatcher, not this lab's.
 
 function dispatchConsentMode(action) {
   // TODO
@@ -1238,7 +1240,7 @@ const HINTS: Record<string, string> = {
   lab4: 'saveConsent must merge the categories, stamp version + Date.now() and mint a unique consentId. shouldShowBanner is a chain of guard clauses: null → true; version mismatch → true; older than 12 months → true; otherwise false. The verifier runs your function against all four cases — including a receipt that is 400 days old.',
   lab5: 'EU needs mode "opt-in" with blocking: true — the banner gates everything non-essential. US needs mode "opt-out", blocking: false (the site must remain usable before any choice), and footerLink: true so "Do Not Sell or Share My Personal Information" is always one click away. Then flip the Region Switcher in the sandbox and watch the banner morph.',
   lab6: 'GPC arrives as navigator.globalPrivacyControl — a boolean that may be undefined or the whole navigator may be null in simulation. Guard both: return !!(nav && nav.globalPrivacyControl === true). Then toggle the GPC switch in the sandbox: the Meta pixel must flip to BLOCKED instantly and the "GPC Signal Honored" badge appears.',
-  lab7: 'Consent Mode v2 has two verbs. "default" runs ONCE before any tag fires and must deny all four signals (that is the 2026 baseline — denied-by-default is mandatory for EEA/UK traffic). "update" runs on every user action with granted/denied. Your dispatcher receives the action string; branch on it. Once Lab 7 passes, the ShopDemo Accept/Reject buttons will route through YOUR dispatcher and the Audit Log will prove it.',
+  lab7: 'Consent Mode v2 has two verbs. "default" runs ONCE before any tag fires and must deny all four signals (the course baseline for EEA/UK traffic — a house convention, not a protocol rule; whether a property must use Consent Mode at all is a Google-policy question). "update" runs on every user action with granted/denied, all four on reject. Your dispatcher receives the action string; branch on it. Once Lab 7 passes, the ShopDemo Accept/Reject buttons will route through YOUR dispatcher and the Audit Log will prove it.',
   lab8: 'Think of the TC string as a matrix: rows = vendors, columns = purposes. A vendor can only fire if (a) the vendor itself is consented AND (b) the purpose is covered — either by purpose consent or by recorded legitimate interest. Purpose 1 ("Store and/or access information on a device") takes the same vendor gate as every other purpose — no bypass. Legitimate interest does not cover purposes 3–6. And when the string is missing or malformed, the only safe answer is false — fail closed. Separately, a TC string older than 13 months is stale: re-surface consent.',
   lab9: 'Keep the three layers apart. parseUSP is positional: char 0 version, char 1 offered (not opted out), char 2 sale opt-out, char 3 share opt-out — validate length 4, version "1", flags in [YN]. parseGPP works on the decoded payload: required header (type 3, version 1 — GPP core is 1.0 only, so 1.1 fails closed), section ids 1–27, and a deprecated uspv1 (6) section invalidates it; USNat (7) is one MSPA signal, sections 8–27 are per-state. Both firing functions are conjunctions of guards (valid, no opt-out, GPC only in applicable US states) — every guard failure returns false, i.e. fail closed. Remember "1YNN": offered, opted out of neither, so it fires when GPC does not apply.',
   lab10: 'The server is where blocking becomes real: a dropped request never reaches the vendor, no matter what the browser did. Route on vendor first (security always relays), then check the matching consent_mode signal — remembering that a MISSING signal means denied. First-party measurement is the interesting case: when analytics is denied you do not have to drop it; you anonymize it (strip IP + user id) and keep aggregate counts.',
@@ -1436,10 +1438,10 @@ export const LABS: LabDef[] = [
         <P>Consent Mode v2 is Google’s signal layer: instead of (or alongside) blocking tags, you tell Google’s infrastructure what the visitor allows, and tags degrade gracefully (cookieless pings, modeled conversions) instead of leaking.</P>
         <H>The four signals</H>
         <Li><C>ad_storage</C>, <C>analytics_storage</C> — cookie/storage permission for ads & analytics.</Li>
-        <Li><C>ad_user_data</C>, <C>ad_personalization</C> — whether user-level data and personalization may be used (required since the 2024 EEA/UK enforcement wave).</Li>
+        <Li><C>ad_user_data</C>, <C>ad_personalization</C> — whether user-level data and personalization may be used. Added in Consent Mode v2 beyond the original storage pair; <C>ad_user_data</C> (sending user-provided data) is a distinct decision, not implied by a marketing grant.</Li>
         <Checkpoint labId="lab7" topic="Consent Mode v2" questions={[
           { q: "What is the compliant Consent Mode v2 baseline for EEA/UK traffic?", options: ["All four signals default granted", "All four signals default denied, before any tag loads", "Only ad_storage denied", "No baseline — it's set per-click"], answer: 1, why: "Default-granted is non-compliant for EEA/UK: prior consent is required, so the baseline must be denied and updated only on real user action." },
-          { q: "Which two signals were added in Consent Mode v2 beyond the original storage pair?", options: ["geo_storage and locale_storage", "ad_user_data and ad_personalization", "cookie_storage and pixel_storage", "sale_optout and gpc_storage"], answer: 1, why: "ad_user_data and ad_personalization control user-level data and personalization — required since the 2024 EEA/UK enforcement wave." },
+          { q: "Which two signals were added in Consent Mode v2 beyond the original storage pair?", options: ["geo_storage and locale_storage", "ad_user_data and ad_personalization", "cookie_storage and pixel_storage", "sale_optout and gpc_storage"], answer: 1, why: "ad_user_data and ad_personalization control user-level data and personalization. ad_user_data is distinct: sending user-provided data is its own decision, not implied by a marketing grant." },
         ]} />
         <H>The 2026 baseline</H>
         <Li>Fire <C>gtag('consent','default', …)</C> with <strong className="text-slate-100">all four denied</strong> before any tag loads. Default-granted is non-compliant for EEA/UK traffic.</Li>

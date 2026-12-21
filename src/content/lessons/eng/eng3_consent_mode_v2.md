@@ -1,7 +1,7 @@
 @@lesson eng3_consent_mode_v2 Google Consent Mode v2 & Revocation
 @@concepts consent-mode, gtag, google, revocation
 @@text
-Consent Mode v2 is Google's protocol for making Google tags (gtag.js, Google Ads, GA4, Floodlight) respect consent *without* blocking the script download. It is mandatory-in-spirit for any EU traffic to Google properties: without it, Google's own policy requires cookieless pings or traffic loss; with it, you get modeled conversions and compliant behavior.
+Consent Mode v2 is Google's protocol for making Google tags (gtag.js, Google Ads, GA4, Floodlight) respect consent *without* blocking the script download. It is a signal layer, not a legal requirement in itself: whether a given Google property must use it is a Google-policy question (check the current Google documentation for your property), and this course teaches the default-denied baseline for EEA/UK traffic as its house convention. With the signals set, denied tags fall back to cookieless pings and modeled conversions rather than firing with storage.
 
 ## Learn it by running it
 
@@ -27,14 +27,14 @@ const defaultDenied = {
 console.log(Object.keys(defaultDenied).length, "signals, all denied");
 ```
 
-**3. Partial consent maps two booleans onto three signals.** Marketing drives three Google signals; analytics drives one:
+**3. Partial consent maps category booleans onto four signals — with `ad_user_data` kept distinct.** In this scenario, `ad_storage` and `ad_personalization` follow `marketing`, `analytics_storage` follows `analytics`, and `ad_user_data` follows its own `adUserData` choice (sending user-provided data such as an email for enhanced conversions is a separate purpose, not implied by a marketing toggle). This two-plus-one shorthand is a *teaching convention for this scenario only* — real CMPs map each signal from its own purpose decision, and a site may grant `marketing` while denying `ad_user_data`:
 
 ```javascript
 const map = (b) => (b ? "granted" : "denied");
-const partial = { analytics: true, marketing: false };
+const partial = { analytics: true, marketing: false, adUserData: false };
 const payload = {
   ad_storage: map(partial.marketing),
-  ad_user_data: map(partial.marketing),
+  ad_user_data: map(partial.adUserData),
   ad_personalization: map(partial.marketing),
   analytics_storage: map(partial.analytics),
 };
@@ -80,8 +80,12 @@ console.log("grace window elapsed; signals applied:", tagsFired);
 Consent Mode v2 manages four consent states, each `granted` or `denied`:
 - **ad_storage** — cookies for advertising (Ads, DoubleClick, remarketing lists)
 - **analytics_storage** — cookies for analytics (GA4, Google Analytics)
-- **ad_user_data** — sending user-provided data (e.g., email for enhanced conversions) to Google for ads personalization
+- **ad_user_data** — sending user-provided data (e.g., email for enhanced conversions) to Google for ads. Distinct from `ad_storage`/`ad_personalization`: sending user data is its own decision, not implied by a marketing grant.
 - **ad_personalization** — personalized ads/remarketing
+
+## The category-to-signal mapping is a convention, not a rule
+
+The four signals above are Google's wire vocabulary. Your banner uses the course's four categories (`essential`, `functional`, `analytics`, `marketing`, eng1/eng2) — Consent Mode has no `functional` or `essential` signal. Any mapping from categories to signals is therefore a *teaching convention you choose per site and scenario*, not a Consent Mode rule: nothing in the protocol says "marketing means all three ad signals". In particular, **`ad_user_data` is distinct**: it governs sending user-provided data to Google, and a user can grant ad storage/personalization while withholding it. The exercises in this lesson use the simple mapping in example 3 (`ad_storage`/`ad_personalization` ← `marketing`, `analytics_storage` ← `analytics`, `ad_user_data` ← its own input) only so the dispatcher stays testable; a production CMP records each signal's decision separately.
 
 Default state must be **denied** for all four before any user action (in EU). The pattern:
 
@@ -162,7 +166,7 @@ Write the gtag call (object form) that sets all four Consent Mode v2 signals to 
 @@flashcards
 ad_storage :: Consent Mode signal — advertising cookies (Ads/DoubleClick)
 analytics_storage :: Consent Mode signal — analytics cookies (GA4)
-ad_user_data :: Consent Mode signal — user-provided data to Google for ads
+ad_user_data :: Consent Mode signal — user-provided data to Google for ads; distinct decision, not implied by marketing
 ad_personalization :: Consent Mode signal — personalized ads/remarketing
 default denied :: the pre-consent baseline; set before any tag fires
 wait_for_update :: ms grace window for persisted-consent updates on return visits
@@ -206,7 +210,7 @@ function defaultDeniedPayload() {
   return { ad_storage: "denied", analytics_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" };
 }
 @@exercise Write a Consent Mode dispatcher
-Write `consentModeUpdate(action)` that returns the gtag-style args array `[command, subtype, payload]` for a user action. `action` is `'accept-all'`, `'reject-all'`, or an object `{ analytics: boolean, marketing: boolean }`. Rules: `'accept-all'` → `['consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' }]`. `'reject-all'` → all four `'denied'`. Object form → `ad_storage`/`ad_user_data`/`ad_personalization` follow `marketing`, `analytics_storage` follows `analytics` (each mapped to 'granted'/'denied').
+Write `consentModeUpdate(action)` that returns the gtag-style args array `[command, subtype, payload]` for a user action. `action` is `'accept-all'`, `'reject-all'`, or an object `{ analytics: boolean, marketing: boolean, adUserData: boolean }` — the object form is this course's teaching-convention mapping (see "The category-to-signal mapping is a convention"), scenario-specific, not a protocol rule. Rules: `'accept-all'` → `['consent', 'update', { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' }]`. `'reject-all'` → all four `'denied'`. Object form → `ad_storage`/`ad_personalization` follow `marketing`, `analytics_storage` follows `analytics`, and `ad_user_data` follows `adUserData` — its own input, never copied from `marketing` (each mapped to 'granted'/'denied').
 @@starter
 function consentModeUpdate(action) {
   throw new Error("TODO: consentModeUpdate");
@@ -220,10 +224,14 @@ check(acc[2].ad_personalization, 'granted', "accept ad_personalization");
 const rej = consentModeUpdate('reject-all');
 check(rej[2].analytics_storage, 'denied', "reject analytics_storage");
 check(rej[2].ad_user_data, 'denied', "reject ad_user_data");
-const partial = consentModeUpdate({ analytics: true, marketing: false });
+const partial = consentModeUpdate({ analytics: true, marketing: false, adUserData: false });
 check(partial[2].analytics_storage, 'granted', "partial analytics granted");
 check(partial[2].ad_storage, 'denied', "partial marketing denied");
 check(partial[2].ad_personalization, 'denied', "partial personalization denied");
+check(partial[2].ad_user_data, 'denied', "partial ad_user_data denied");
+const split = consentModeUpdate({ analytics: false, marketing: true, adUserData: false });
+check(split[2].ad_storage, 'granted', "split marketing granted");
+check(split[2].ad_user_data, 'denied', "split ad_user_data distinct from marketing");
 @@hint
 Build a payload object with a helper that maps boolean → 'granted'/'denied', then return the triple.
 @@solution
@@ -238,7 +246,7 @@ function consentModeUpdate(action) {
     payload = {
       ad_storage: map(action.marketing),
       analytics_storage: map(action.analytics),
-      ad_user_data: map(action.marketing),
+      ad_user_data: map(action.adUserData),
       ad_personalization: map(action.marketing),
     };
   }

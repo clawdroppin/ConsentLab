@@ -77,8 +77,8 @@ console.log("requests on cold load:", head.filter((t) => t.type === "text/javasc
 
 The browser does not execute a `<script>` whose `type` is not a JavaScript MIME type. So the standard pattern is:
 
-1. Render every non-essential tracker as `<script type="text/plain" data-category="marketing" data-src="https://...">` — inert text, zero network activity, zero execution.
-2. Keep the real URL in `data-src` (never in `src` — a `src` attribute on a text/plain script is still *fetched* by some browsers/optimizers, and auditors flag it).
+1. Render every non-essential tracker as `<script type="text/plain" data-category="marketing" data-src="https://...">` — a data block the browser does not execute.
+2. Keep the real URL in `data-src` (not `src`) as this course's house convention. A `src` on a non-executable script is not *supposed* to fetch in a spec-conforming browser, but do not rely on that guarantee across browsers, optimizers, or future parsers — `data-src` is the inert, auditable choice, and auditors flag a `src` even where it would not have fetched.
 3. On consent, the loader promotes approved tags: set `type` back to `text/javascript` (or remove the attribute), copy `data-src` → `src`, and append/replace the node. Only then does the request fire.
 
 Critical details that separate production-grade from demo-grade:
@@ -89,7 +89,7 @@ Critical details that separate production-grade from demo-grade:
 
 ## Category model
 
-Every blocked tag carries a `data-category` from a fixed taxonomy. The core four you have used since Lab  are `essential`, `functional`, `analytics`, `marketing`; production stacks serving Google/TCF traffic often add a fifth, `personalization` (Google Consent Mode v2, eng3, treats it as its own switch). The consent object maps categories → boolean. The loader filters tags by category. This 1:1 mapping between *UI toggles*, *consent state*, and *actual tags* is the invariant every audit checks — Lab 's registry exercise is the same idea at data level.
+Every blocked tag carries a `data-category` from one fixed taxonomy used across this course: `essential`, `functional`, `analytics`, `marketing`. That is the house vocabulary for UI toggles, consent state, and tags — not a list the law mandates, and not Google's wire vocabulary. Google Consent Mode v2 signals (`ad_storage`, `analytics_storage`, `ad_user_data`, `ad_personalization`, eng3) are a separate layer mapped from these categories by convention; do not add a `personalization` *category* for them. The consent object maps categories → boolean. The loader filters tags by category. This 1:1 mapping between *UI toggles*, *consent state*, and *actual tags* is the invariant every audit checks — Lab 's registry exercise is the same idea at data level.
 
 ## GTM as a blocking layer
 
@@ -110,11 +110,11 @@ Your own audit checklist for blocking:
 
 @@quiz
 Why must a blocked tracker's URL live in `data-src` and not `src`?
-* A text/plain script with a src attribute may still be fetched/warmed by browsers or optimizers — data-src guarantees zero network activity
+* data-src is the inert house convention: a src on a non-executable script is not supposed to fetch, but relying on that across browsers and optimizers is fragile — data-src makes "no request" auditable
 - src is case-sensitive
 - data-src is required by GDPR
 - It doesn't matter; both are equally inert
-? The whole point of prior blocking is *no request at all*. Anything that can warm a connection or leak timing undermines the guarantee.
+? The whole point of prior blocking is *no request at all*. data-src does not magically guarantee more than src in every parser — it removes the ambiguity, which is why this course uses it everywhere and auditors flag a src.
 
 @@quiz
 You promote a marketing script after Accept, then the user revokes consent. What is the honest engineering answer about the beacon that already fired?
@@ -139,8 +139,8 @@ Write the data attribute pair that (a) classifies a script as marketing and (b) 
 ? Category attribute + inert URL attribute. Quotes optional in HTML but the attribute names must be exact.
 
 @@flashcards
-type="text/plain" :: the inert-script pattern — browser won't execute or fetch it
-data-src :: holds the real tracker URL until promotion; src would risk a fetch
+type="text/plain" :: the inert-script pattern — browser treats it as a data block, not executable code
+data-src :: holds the real tracker URL until promotion; house convention — do not rely on src being unfetched in every browser/optimizer
 Promotion :: swapping type/src to activate a blocked tag after consent
 Idempotent loader :: guard against double-firing when promoted twice
 data-category :: the taxonomy link between UI toggles, consent state, and tags

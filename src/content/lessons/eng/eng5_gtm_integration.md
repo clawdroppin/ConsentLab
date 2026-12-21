@@ -11,33 +11,33 @@ GTM doesn't read your page — it reads `window.dataLayer`, a JavaScript array y
 // Simulating the dataLayer contract
 const dataLayer = [];
 dataLayer.push({ event: "gtm.js", ecommerce: {} });        // container loaded
-dataLayer.push({ event: "consent_updated", analytics: true, ads: false }); // CMP decision
+dataLayer.push({ event: "consent_updated", analytics: true, marketing: false }); // CMP decision
 dataLayer.push({ event: "purchase", value: 49.99, currency: "EUR" });       // site event
 
 const consent = dataLayer.find((e) => e.event === "consent_updated");
-console.log("GTM sees consent:", consent ? { analytics: consent.analytics, ads: consent.ads } : "NOT SET — default to denied");
-// Rule of the road: no consent_updated event yet -> every non-necessary tag stays blocked.
+console.log("GTM sees consent:", consent ? { analytics: consent.analytics, marketing: consent.marketing } : "NOT SET — default to denied");
+// Rule of the road: no consent_updated event yet -> every non-essential tag stays blocked. Categories here are the course vocabulary: essential, functional, analytics, marketing (eng1/eng2).
 ```
 
 ## Gating tags by consent
 
-Every tag in GTM has a category. Your gating rule is boring on purpose: **necessary tags always fire; everything else fires only when its category is consented.** Unknown category = denied — default-deny is the only posture that survives an audit:
+Every tag in GTM has a category from the course vocabulary (`essential`, `functional`, `analytics`, `marketing` — eng1/eng2). Your gating rule is boring on purpose: **essential tags always fire; everything else fires only when its category is consented.** Unknown category = denied — default-deny is the only posture that survives an audit:
 
 ```javascript
 function shouldFireTag(tag, consent) {
-  if (tag.category === "necessary") return true;
+  if (tag.category === "essential") return true;
   if (tag.category === "analytics") return consent.analytics === true;
-  if (tag.category === "ads") return consent.ads === true;
+  if (tag.category === "marketing") return consent.marketing === true;
   if (tag.category === "functional") return consent.functional === true;
   return false; // unknown category -> deny
 }
 const tags = [
-  { name: "cookie-banner", category: "necessary" },
+  { name: "cookie-banner", category: "essential" },
   { name: "ga4", category: "analytics" },
-  { name: "meta-pixel", category: "ads" },
-  { name: "surprise-partner-script", category: "marketing" },
+  { name: "meta-pixel", category: "marketing" },
+  { name: "surprise-partner-script", category: "preferences" },
 ];
-const consent = { analytics: true, ads: false, functional: true };
+const consent = { analytics: true, marketing: false, functional: true };
 for (const t of tags) console.log(shouldFireTag(t, consent) ? "FIRE " : "BLOCK", t.name);
 ```
 
@@ -54,6 +54,8 @@ for (const [signal, state] of buildGtmConsentCommands(false)) {
   console.log(`gtag('consent', 'update', { ${signal}: '${state}' })`);
 }
 // 'update' (not 'default') is what revocation flows through — the same command path both ways.
+// This helper takes a single boolean only for the all-or-nothing demo. It is NOT a category mapping:
+// per-signal decisions (especially ad_user_data, distinct from marketing) belong in eng3's dispatcher.
 ```
 
 ## Why a CMP lives inside GTM as a Custom HTML template
@@ -69,7 +71,7 @@ What is `window.dataLayer` in Google Tag Manager?
 ? Everything in GTM is event-driven off this array: page events, purchase data, consent updates. No dataLayer push = GTM sees nothing.
 
 @@quiz
-With Consent Mode v2, a user denies ads storage. What happens to Google tags loaded via GTM?
+With Consent Mode v2, a user denies `ad_storage`. What happens to Google tags loaded via GTM?
 * They still load, but run in a limited-data state — cookie writes and personalization are blocked, and conversions may be modeled
 - They never load at all — GTM removes them from the page
 - They load normally but anonymize the user's IP
@@ -103,23 +105,23 @@ Server container :: GTM container hosted on your own subdomain — moves firing 
 Consent update :: the gtag('consent','update',...) call / dataLayer event that propagates a new decision to every waiting tag — revocation included
 
 @@exercise Warm-up: Should this tag fire?
-Write `shouldFireTag(tag, consent)` where `tag` is `{ category }` and `consent` is `{ analytics, ads, functional }`. Rules: category `"necessary"` always fires; `"analytics"`/`"ads"`/`"functional"` fire only when the matching consent flag is `true`; ANY other category returns `false` (default-deny).
+Write `shouldFireTag(tag, consent)` where `tag` is `{ category }` and `consent` is `{ analytics, marketing, functional }`. Rules: category `"essential"` always fires; `"analytics"`/`"marketing"`/`"functional"` fire only when the matching consent flag is `true`; ANY other category returns `false` (default-deny).
 @@starter
 function shouldFireTag(tag, consent) {
   throw new Error("TODO: implement shouldFireTag");
 }
 @@tests
-check(shouldFireTag({ category: "necessary" }, { analytics: false, ads: false, functional: false }), true, "necessary always fires");
-check(shouldFireTag({ category: "analytics" }, { analytics: true, ads: false, functional: false }), true, "analytics with consent");
-check(shouldFireTag({ category: "ads" }, { analytics: true, ads: false, functional: true }), false, "ads without consent");
-check(shouldFireTag({ category: "marketing" }, { analytics: true, ads: true, functional: true }), false, "unknown category = denied");
-check(shouldFireTag({ category: "functional" }, { analytics: false, ads: false, functional: true }), true, "functional with consent");
+check(shouldFireTag({ category: "essential" }, { analytics: false, marketing: false, functional: false }), true, "essential always fires");
+check(shouldFireTag({ category: "analytics" }, { analytics: true, marketing: false, functional: false }), true, "analytics with consent");
+check(shouldFireTag({ category: "marketing" }, { analytics: true, marketing: false, functional: true }), false, "marketing without consent");
+check(shouldFireTag({ category: "ads" }, { analytics: true, marketing: true, functional: true }), false, "unknown category = denied");
+check(shouldFireTag({ category: "functional" }, { analytics: false, marketing: false, functional: true }), true, "functional with consent");
 @@hint
-Handle `"necessary"` first, then map the three known categories to their consent flag (`consent[tag.category]` works for analytics/ads/functional), and fall through to `return false` for anything else.
+Handle `"essential"` first, then map the three known categories to their consent flag (`consent[tag.category]` works for analytics/marketing/functional), and fall through to `return false` for anything else.
 @@solution
 function shouldFireTag(tag, consent) {
-  if (tag.category === "necessary") return true;
-  if (tag.category === "analytics" || tag.category === "ads" || tag.category === "functional") {
+  if (tag.category === "essential") return true;
+  if (tag.category === "analytics" || tag.category === "marketing" || tag.category === "functional") {
     return consent[tag.category] === true;
   }
   return false;
@@ -141,31 +143,31 @@ function buildGtmConsentCommands(granted) {
   return SIGNALS.map((signal) => [signal, granted ? "granted" : "denied"]);
 }
 @@exercise Gate a dataLayer event queue
-Write `gateDataLayer(events, consent)` where each event is `{ name, category }` and consent is `{ analytics, ads }`. Return the array of event NAMES that would fire: `"necessary"` events always; `"analytics"` only with `consent.analytics`; `"ads"` only with `consent.ads`; anything else is dropped.
+Write `gateDataLayer(events, consent)` where each event is `{ name, category }` and consent is `{ analytics, marketing }`. Return the array of event NAMES that would fire: `"essential"` events always; `"analytics"` only with `consent.analytics`; `"marketing"` only with `consent.marketing`; anything else is dropped.
 @@starter
 function gateDataLayer(events, consent) {
   throw new Error("TODO: implement gateDataLayer");
 }
 @@tests
 const events = [
-  { name: "page_view", category: "necessary" },
+  { name: "page_view", category: "essential" },
   { name: "ga4_event", category: "analytics" },
-  { name: "meta_pixel", category: "ads" },
-  { name: "mystery", category: "marketing" },
+  { name: "meta_pixel", category: "marketing" },
+  { name: "mystery", category: "ads" },
 ];
-check(gateDataLayer(events, { analytics: true, ads: false }), ["page_view", "ga4_event"], "analytics on, ads off");
-check(gateDataLayer(events, { analytics: false, ads: true }), ["page_view", "meta_pixel"], "ads on, analytics off");
-check(gateDataLayer(events, { analytics: false, ads: false }), ["page_view"], "everything denied except necessary");
-check(gateDataLayer([], { analytics: true, ads: true }), [], "empty queue");
+check(gateDataLayer(events, { analytics: true, marketing: false }), ["page_view", "ga4_event"], "analytics on, marketing off");
+check(gateDataLayer(events, { analytics: false, marketing: true }), ["page_view", "meta_pixel"], "marketing on, analytics off");
+check(gateDataLayer(events, { analytics: false, marketing: false }), ["page_view"], "everything denied except essential");
+check(gateDataLayer([], { analytics: true, marketing: true }), [], "empty queue");
 @@hint
 Filter the array and map to names. Write the consent condition per category explicitly (or with a small lookup object) — remember the default-deny fall-through for unknown categories.
 @@solution
 function gateDataLayer(events, consent) {
   return events
     .filter((e) => {
-      if (e.category === "necessary") return true;
+      if (e.category === "essential") return true;
       if (e.category === "analytics") return consent.analytics === true;
-      if (e.category === "ads") return consent.ads === true;
+      if (e.category === "marketing") return consent.marketing === true;
       return false;
     })
     .map((e) => e.name);
