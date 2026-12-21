@@ -1359,6 +1359,7 @@ export const LABS: LabDef[] = [
         <Li><C>security</C> → always RELAY. <C>analytics</C> → RELAY only if <C>analytics_storage</C> granted. <C>marketing</C> → RELAY only if <C>ad_storage</C> granted.</Li>
         <Li>First-party measurement with denied analytics → <C>ANONYMIZE</C>: strip IP + user id, keep aggregate counts. Measurement survives, identity doesn’t.</Li>
         <Li>Missing <C>consent_mode</C> → treat as denied. Fail closed.</Li>
+        <P>Server-side routing is an enforcement point, not an exemption: it is not a lawful basis and does not bypass browser tracking protections — first-party cookies still face ITP/partitioning and ePrivacy consent. Hashed identifiers (e.g. hashed email in a RELAY) are pseudonymous personal data, not anonymous data, and need purpose, access, retention, and security controls. ANONYMIZE only counts as anonymization when identifiers are genuinely removed and re-identification is not reasonably possible.</P>
         <P><strong className="text-cyan-300">Your task:</strong> write <C>serverRoute(event)</C>. Seven scenarios, each mapping to RELAY / DROP / ANONYMIZE.</P>
       </>
     ),
