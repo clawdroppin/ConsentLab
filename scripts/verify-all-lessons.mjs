@@ -1,81 +1,98 @@
 // Full curriculum verification: parse every lesson MD, run every exercise
 // solution against its tests, confirm starters fail, check structure counts.
 // Usage (from anywhere): node scripts/verify-all-lessons.mjs
-import { readFileSync, readdirSync } from 'fs';
+//
+// Single parser: this script imports parseLesson from
+// src/content/lessonFormat.ts — the exact module the app ships via
+// lessonIndex.ts — instead of keeping a second copy. The verifier therefore
+// cannot drift from the app parser (notably: flushing an open exercise when
+// a non-sub marker such as a trailing @@text follows it, and stripping a
+// leading BOM). Loaded via Node's type-stripping, with a typescript-transpile
+// fallback for older Node — the same pattern as scripts/verify-lab14.mjs.
+import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
 import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
+import { createRequire } from 'module';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = join(REPO, 'src/content/lessons');
 const TRACKS = ['web', 'law', 'eng', 'adtech', 'audit', 'japan'];
 
-function parseLesson(raw) {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n');
-  let id = '', title = '', concepts = [];
-  const objectives = [];
-  const blocks = [];
-  let mode = 'header', textBuf = [], quiz = null, quizQ = [], drill = null, drillPrompt = [],
-      flash = [], ex = null, exDesc = [], subKey = '', subBuf = [];
-  const flushText = () => { if (textBuf.length) { const md = textBuf.join('\n').trim(); if (md) blocks.push({ kind: 'text', md }); textBuf = []; } };
-  const flushQuiz = () => { if (quiz) { if (!quiz.question && quizQ.length) quiz.question = quizQ.join(' '); blocks.push(quiz); quiz = null; quizQ = []; } };
-  const flushDrill = () => { if (drill) { if (!drill.prompt && drillPrompt.length) drill.prompt = drillPrompt.join('\n'); blocks.push(drill); drill = null; drillPrompt = []; } };
-  const flushFlash = () => { if (flash.length) { blocks.push({ kind: 'flashcards', cards: flash }); flash = []; } };
-  const flushSub = () => { if (!ex || !subKey) return; const body = subBuf.join('\n').trim(); if (subKey === 'starter') ex.starter = body; else if (subKey === 'tests') ex.tests = body; else if (subKey === 'hint') ex.hint = body; else if (subKey === 'solution') ex.solution = body; subBuf = []; subKey = ''; };
-  const flushEx = () => { if (!ex) return; flushSub(); ex.description = exDesc.join('\n').trim(); blocks.push(ex); ex = null; exDesc = []; subKey = ''; };
-  for (const line of lines) {
-    if (line.startsWith('@@')) {
-      const m = line.slice(2).trim();
-      const marker = m.split(/\s+/)[0].toLowerCase();
-      const rest = m.slice(marker.length).trim();
-      if (mode === 'text') flushText();
-      if (mode === 'quiz') flushQuiz();
-      if (mode === 'drill') flushDrill();
-      if (mode === 'flash') flushFlash();
-      if (mode === 'sub') flushSub();
-      if (marker === 'lesson') { const p = rest.split(/\s+/); id = p[0] || ''; title = p.slice(1).join(' ') || id; mode = 'header'; }
-      else if (marker === 'concepts') { concepts.push(...rest.split(',').map(c => c.trim()).filter(Boolean)); mode = 'header'; }
-      else if (marker === 'objectives') mode = 'objectives';
-      else if (marker === 'text') mode = 'text';
-      else if (marker === 'quiz') { mode = 'quiz'; quiz = { kind: 'quiz', question: '', options: [] }; }
-      else if (marker === 'drill') { mode = 'drill'; drill = { kind: 'drill', prompt: '', answers: [] }; }
-      else if (marker === 'flashcards') mode = 'flash';
-      else if (marker === 'exercise') { flushEx(); mode = 'exercise'; ex = { kind: 'exercise', title: rest || 'Exercise', description: '', starter: '', tests: '', hint: '', solution: '' }; exDesc = []; subKey = ''; }
-      else if (marker === 'starter' && ex) { mode = 'sub'; subKey = 'starter'; }
-      else if (marker === 'tests' && ex) { mode = 'sub'; subKey = 'tests'; }
-      else if (marker === 'hint' && ex) { mode = 'sub'; subKey = 'hint'; }
-      else if (marker === 'solution' && ex) { mode = 'sub'; subKey = 'solution'; }
-      continue;
-    }
-    if (mode === 'objectives') {
-      if (line.startsWith('- ')) objectives.push(line.slice(2).trim());
-      else if (line.trim()) objectives.push(line.trim());
-      continue;
-    }
-    if (mode === 'text') { textBuf.push(line); continue; }
-    if (mode === 'quiz' && quiz) {
-      if (line.startsWith('* ')) quiz.options.push({ text: line.slice(2), correct: true });
-      else if (line.startsWith('- ')) quiz.options.push({ text: line.slice(2), correct: false });
-      else if (line.startsWith('? ')) quiz.explanation = line.slice(2);
-      else if (line.trim()) quizQ.push(line.trim());
-      continue;
-    }
-    if (mode === 'drill' && drill) {
-      if (line.startsWith('= ')) drill.answers.push(line.slice(2).trim());
-      else if (line.startsWith('? ')) drill.explanation = line.slice(2);
-      else if (line.trim()) drillPrompt.push(line.trim());
-      continue;
-    }
-    if (mode === 'flash') { const i = line.indexOf('::'); if (i > 0) flash.push({ term: line.slice(0, i).trim(), def: line.slice(i + 2).trim() }); continue; }
-    if (mode === 'exercise' && ex) { if (line.trim()) exDesc.push(line.trim()); continue; }
-    if (mode === 'sub') { subBuf.push(line); continue; }
+const lessonFormatPath = join(REPO, 'src', 'content', 'lessonFormat.ts');
+let lessonFormat;
+try {
+  lessonFormat = await import(pathToFileURL(lessonFormatPath).href);
+} catch (e) {
+  const require = createRequire(import.meta.url);
+  const ts = require('typescript');
+  const out = ts.transpileModule(readFileSync(lessonFormatPath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const dir = mkdtempSync(join(tmpdir(), 'consentlab-lessonformat-'));
+  try {
+    const file = join(dir, 'lessonFormat.mjs');
+    writeFileSync(file, out);
+    lessonFormat = await import(pathToFileURL(file).href);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  if (mode === 'text') flushText();
-  if (mode === 'quiz') flushQuiz();
-  if (mode === 'drill') flushDrill();
-  if (mode === 'flash') flushFlash();
-  flushEx();
-  return { id, title, concepts, objectives, blocks };
 }
+const { parseLesson } = lessonFormat;
+if (typeof parseLesson !== 'function') {
+  console.error('FAIL: src/content/lessonFormat.ts does not export parseLesson');
+  process.exit(1);
+}
+
+const problems = [];
+
+// --- Parser fixtures (run against the shared parser) -----------------------
+// BOM fixture: a BOM-prefixed lesson must parse to its real ID/title and
+// identically to the same lesson without a BOM. The fixture also carries an
+// exercise followed by a trailing @@text: the exercise must be flushed
+// (with its solution intact) BEFORE that text block, in both parses.
+const BOM_FIXTURE = [
+  '@@lesson bom_fixture BOM Fixture Title',
+  '@@concepts bom, parser',
+  '@@objectives',
+  '- First objective',
+  '- Second objective',
+  '@@text',
+  'Intro.',
+  '@@exercise Flush Order',
+  'Describe the flush.',
+  '@@starter',
+  'throw new Error("TODO: implement")',
+  '@@tests',
+  'check(1, 1, "one")',
+  '@@hint',
+  'Use the hint.',
+  '@@solution',
+  'function answer() { return 1; }',
+  '@@text',
+  '## Summary',
+  'Trailing summary.',
+  '',
+].join('\n');
+const fixturePlain = parseLesson(BOM_FIXTURE, 'web');
+const fixtureBom = parseLesson('\uFEFF' + BOM_FIXTURE, 'web');
+if (fixtureBom.id !== 'bom_fixture' || fixtureBom.title !== 'BOM Fixture Title') {
+  problems.push(`BOM fixture: expected id bom_fixture / title "BOM Fixture Title", got "${fixtureBom.id}" / "${fixtureBom.title}"`);
+}
+if (JSON.stringify(fixturePlain) !== JSON.stringify(fixtureBom)) {
+  problems.push('BOM fixture: BOM-prefixed parse differs from plain parse');
+}
+const fixtureExIdx = fixturePlain.blocks.findIndex((b) => b.kind === 'exercise');
+const fixtureTextIdx = fixturePlain.blocks.findIndex((b, i) => b.kind === 'text' && i > fixtureExIdx);
+if (fixtureExIdx < 0) problems.push('flush fixture: no exercise block parsed');
+if (fixtureTextIdx < 0) problems.push('flush fixture: trailing @@text not parsed after the exercise');
+if (fixtureExIdx >= 0 && fixtureTextIdx >= 0 && fixtureTextIdx < fixtureExIdx) {
+  problems.push('flush fixture: trailing @@text block precedes the exercise (open exercise not flushed on non-sub marker)');
+}
+if (fixtureExIdx >= 0 && !fixturePlain.blocks[fixtureExIdx].solution.includes('function answer')) {
+  problems.push('flush fixture: exercise solution lost when flushed by trailing @@text');
+}
+if (!problems.length) console.log('ok   BOM fixture: real id/title, BOM-identical parse, exercise flushed before trailing @@text');
 
 // --- run one exercise: solution must pass all tests; starter must fail ---
 function runExercise(ex) {
@@ -98,7 +115,7 @@ function runExercise(ex) {
 }
 
 let totalExercises = 0, failedExercises = 0, totalQuizzes = 0, totalDrills = 0, totalFlash = 0;
-const problems = [];
+let filesChecked = 0, agreementChecked = 0;
 const lessonIds = new Set();
 // Fast-moving lessons (standards, vendor APIs, enforcement guidance): must
 // carry a Sources footer with a 2026-12-21 check date. Prefix match, so both
@@ -113,8 +130,19 @@ for (const track of TRACKS) {
   const files = readdirSync(dir).filter(f => f.endsWith('.md')).sort();
   for (const f of files) {
     const raw = readFileSync(join(dir, f), 'utf8');
-    const lesson = parseLesson(raw);
-    if (!lesson.id) problems.push(`${track}/${f}: no @@lesson id`);
+    filesChecked++;
+    const lesson = parseLesson(raw, track);
+    // Parser-agreement over the full corpus: re-parsing the same bytes with
+    // a leading BOM must yield a deep-identical Lesson. (Both parses use the
+    // shared lessonFormat.ts, so this pins BOM handling on real content,
+    // not just on the synthetic fixture above.)
+    agreementChecked++;
+    if (JSON.stringify(lesson) !== JSON.stringify(parseLesson('\uFEFF' + raw, track))) {
+      problems.push(`${track}/${f}: BOM-prefixed parse differs from plain parse`);
+    }
+    // Shared parser falls back to id=track when no @@lesson id is present,
+    // so check the (BOM-stripped) source rather than the fallback value.
+    if (!/^@@lesson\s+\S/m.test(raw.replace(/^\uFEFF+/, ''))) problems.push(`${track}/${f}: no @@lesson id`);
     if (lessonIds.has(lesson.id)) problems.push(`DUPLICATE lesson id: ${lesson.id} (${track}/${f})`);
     lessonIds.add(lesson.id);
     const quizzes = lesson.blocks.filter(b => b.kind === 'quiz');
@@ -162,6 +190,12 @@ if (!lessonRefs.length) problems.push('curriculum.ts: no lesson: refs found');
 for (const id of lessonRefs) if (!lessonIds.has(id)) problems.push(`curriculum references missing lesson: ${id}`);
 // every lesson on disk should appear in the curriculum
 for (const id of lessonIds) if (!lessonRefs.includes(id)) problems.push(`lesson on disk not in curriculum: ${id}`);
+
+if (agreementChecked !== filesChecked) {
+  problems.push(`parser-agreement: BOM re-parse checked for ${agreementChecked}/${filesChecked} lesson files`);
+} else {
+  console.log(`parser-agreement: ${agreementChecked} lessons parsed by shared lessonFormat.ts; BOM-prefixed parse deep-identical for all ${agreementChecked}`);
+}
 
 console.log(`\n${lessonIds.size} lessons | ${totalQuizzes} quizzes | ${totalDrills} drills | ${totalFlash} flashcards | ${totalExercises} exercises`);
 if (problems.length) {
