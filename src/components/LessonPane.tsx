@@ -49,7 +49,18 @@ export default function LessonPane({ kind, def }: Props) {
   const livePassed = liveChecks.length > 0 && liveChecks.every((c) => c.ok)
 
   const runVerify = () => {
-    const r = def.verify(draft)
+    let r: CheckResult[]
+    try {
+      r = def.verify(draft)
+    } catch (e) {
+      // A throwing verifier (broken learner code, bad lab data) must surface
+      // as a failing check, not an uncaught exception / dead button.
+      // Mirrors the liveChecks guard above; never marks the item complete.
+      setResults([
+        { ok: false, label: `Verification crashed: ${e instanceof Error ? e.message : String(e)}` },
+      ])
+      return
+    }
     setResults(r)
     const allOk = r.length > 0 && r.every((c) => c.ok)
     if (allOk) {
@@ -101,10 +112,12 @@ export default function LessonPane({ kind, def }: Props) {
           {nextItem && (
             <button
               onClick={() => s.openItem(nextItem.key)}
-              className="flex items-center gap-1 rounded-md bg-slate-800 px-3 py-1.5 text-[12px] font-semibold text-slate-200 hover:bg-slate-700"
+              className="flex max-w-[45vw] items-center gap-1 rounded-md bg-slate-800 px-3 py-1.5 text-[12px] font-semibold text-slate-200 hover:bg-slate-700 sm:max-w-[320px]"
               title={nextItem.title}
             >
-              Next: {nextItem.kindLabel === 'Lesson' ? nextItem.title : `${nextItem.kindLabel} — ${nextItem.title}`} <ChevronRight className="h-3.5 w-3.5" />
+              <span className="min-w-0 truncate">
+                Next: {nextItem.kindLabel === 'Lesson' ? nextItem.title : `${nextItem.kindLabel} — ${nextItem.title}`}
+              </span> <ChevronRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           )}
         </span>
@@ -243,9 +256,9 @@ export default function LessonPane({ kind, def }: Props) {
           {nextItem && (
             <button
               onClick={() => s.openItem(nextItem.key)}
-              className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
+              className="mt-3 inline-flex max-w-full items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
             >
-              {nextItem.kind === 'lesson' ? 'Continue to lesson' : `Continue to ${nextItem.kindLabel}`} — {nextItem.title} <ChevronRight className="h-4 w-4" />
+              <span className="min-w-0 truncate">{nextItem.kind === 'lesson' ? 'Continue to lesson' : `Continue to ${nextItem.kindLabel}`} — {nextItem.title}</span> <ChevronRight className="h-4 w-4 shrink-0" />
             </button>
           )}
         </div>

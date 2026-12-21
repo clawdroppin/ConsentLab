@@ -15,12 +15,15 @@ export default function Sandbox() {
   const [prefsOpen, setPrefsOpen] = useState(false)
   const prefsRef = useOverlay<HTMLDivElement>(prefsOpen, () => setPrefsOpen(false))
 
-  const lab2 = LABS[1]
+  // Guarded: an out-of-range Lab 2 (empty/short LABS) must not crash the
+  // pane. Falls back to the first lab's starter, then to empty markup —
+  // never changes which starter renders when Lab 2 exists.
+  const lab2 = LABS.find((l) => l.index === 2) ?? LABS[0]
   const bannerHtml = useMemo(() => {
     const draft = s.drafts['lab2']
     if (draft && draft.trim()) return draft
-    return lab2.starter
-  }, [s.drafts['lab2'], lab2.starter])
+    return lab2?.starter ?? ''
+  }, [s.drafts['lab2'], lab2?.starter])
 
   const gpcHonored = s.gpc
 
@@ -228,7 +231,7 @@ export default function Sandbox() {
           </div>
         )}
 
-        {/* Spacer so the fixed banner doesn't cover the footer */}
+        {/* Spacer so the pane-relative banner doesn't cover the footer */}
         <div className="h-28" />
 
         {/* Persistent revocation control (Module 7) */}
@@ -237,7 +240,7 @@ export default function Sandbox() {
             onClick={() => setPrefsOpen(true)}
             aria-label="Cookie preferences — revoke or change consent anytime"
             title="Cookie preferences — revoke or change consent anytime (GDPR Art. 7(3))"
-            className="fixed bottom-3 left-3 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg ring-2 ring-cyan-400/60 transition-transform hover:scale-105 lg:absolute lg:bottom-3 lg:left-3"
+            className="absolute bottom-3 left-3 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg ring-2 ring-cyan-400/60 transition-transform hover:scale-105"
           >
             <Cookie className="h-5 w-5 text-amber-300" />
           </button>
@@ -248,8 +251,10 @@ export default function Sandbox() {
             (which marks controls with data-action only) actually works;
             elements carrying their own inline onclick win, so nothing
             double-fires. */}
+        {/* Pane-relative (absolute to the .shopdemo container above), not
+            viewport-fixed: below lg it cannot cover the whole phone screen. */}
         <div
-          className="pointer-events-auto fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.12)] backdrop-blur lg:absolute"
+          className="pointer-events-auto absolute inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.12)] backdrop-blur"
           onClick={(e) => {
             const el = (e.target as HTMLElement).closest?.('[data-action]') as HTMLElement | null
             if (!el || el.hasAttribute('onclick')) return

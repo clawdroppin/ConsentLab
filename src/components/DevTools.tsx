@@ -112,7 +112,8 @@ export default function DevTools() {
       {/* Panel body */}
       <div role="tabpanel" id={`devtool-panel-${tab}`} aria-labelledby={`devtool-tab-${tab}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto bg-slate-900">
         {tab === 'network' && (
-          <table className="w-full text-left text-[12px]">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-[12px]">
             <thead className="sticky top-0 bg-slate-900">
               <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                 <th className="px-3 py-1.5">Status</th>
@@ -136,6 +137,7 @@ export default function DevTools() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         {tab === 'storage' && (

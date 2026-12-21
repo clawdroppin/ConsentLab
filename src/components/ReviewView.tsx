@@ -470,6 +470,7 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   // and on start — the visible clock ticks every 500 ms, which would
   // otherwise flood a polite live region.
   const [timerAnnouncement, setTimerAnnouncement] = useState('')
+  const [poolEmpty, setPoolEmpty] = useState(false)
   const announcedThresholds = useRef<Set<number>>(new Set())
 
   useEffect(() => {
@@ -485,6 +486,12 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
 
   const start = () => {
     const pool = buildExamPool()
+    if (pool.length === 0) {
+      // Stay on setup: entering 'running' with qs=[] would crash on qs[idx].
+      setPoolEmpty(true)
+      return
+    }
+    setPoolEmpty(false)
     const picked = shuffle(pool).slice(0, Math.min(EXAM_LEN, pool.length))
     setQs(picked)
     setAnswers(new Array(picked.length).fill(null))
@@ -535,7 +542,12 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
           {EXAM_LEN} random questions from the curated bank <b>and every lesson quiz</b> · {EXAM_SECONDS / 60} minutes · no feedback until you submit.
           Simulates audit pressure: recall under time, then review every miss.
         </p>
-        <button onClick={start} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-800">Start exam</button>
+        <button onClick={start} disabled={poolEmpty} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400">Start exam</button>
+        {poolEmpty && (
+          <p role="status" aria-live="polite" className="mt-3 text-[13px] font-semibold text-amber-300">
+            No exam questions are available yet — finish a lesson or two so its quiz joins the pool, then come back.
+          </p>
+        )}
         <p className="mt-3 text-[11px] text-slate-400">Scores feed your weak-topic tracking, same as the quiz.</p>
       </div>
     )
@@ -582,6 +594,15 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   }
 
   const q = qs[idx]
+  if (!q) {
+    // Defensive: start() refuses an empty pool, but never dereference qs[idx]
+    // if state somehow lands here with no question.
+    return (
+      <div role="status" aria-live="polite" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-[13px] text-slate-400">
+        No exam questions are available yet. <button onClick={() => setPhase('setup')} className="mt-3 block mx-auto rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">Back to exam setup</button>
+      </div>
+    )
+  }
   return (
     <div>
       <div aria-live="polite" role="status" className="sr-only">{timerAnnouncement}</div>
@@ -627,10 +648,10 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
 
-  const q = QUIZ[idx % QUIZ.length]
+  const q = QUIZ.length ? QUIZ[idx % QUIZ.length] : undefined
 
   const pick = (i: number) => {
-    if (picked !== null) return
+    if (picked !== null || !q) return
     setPicked(i)
     const correct = i === q.answer
     if (correct) setScore((v) => v + 1)
@@ -672,6 +693,14 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
       .slice(0, 3)
       .map(([t]) => t)
   }, [s.quizStats])
+
+  if (!q) {
+    return (
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-[13px] text-slate-400">
+        No quiz questions are available yet.
+      </div>
+    )
+  }
 
   if (finished) {
     const pct = Math.round((score / QUIZ.length) * 100)
