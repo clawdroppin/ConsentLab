@@ -22,6 +22,68 @@ function dayKey(t = Date.now()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+/** Sandbox levers, persisted as a sub-field of the single progress record
+ *  (same `consentlab.progress.v1` key — no separate storage key). */
+interface SandboxState {
+  region: Region
+  gpc: boolean
+  policyVersion: number
+  noticePublished: boolean
+  adMatching: boolean
+  consent: ConsentRecord | null
+}
+
+function defaultSandboxState(): SandboxState {
+  return {
+    region: 'EU',
+    gpc: false,
+    policyVersion: POLICY_VERSION_START,
+    noticePublished: false,
+    adMatching: false,
+    consent: null,
+  }
+}
+
+/** Validate a persisted sandboxState, falling back field-by-field to the
+ *  defaults so a corrupted/partial record never breaks restore. A stale
+ *  consent receipt (version < policyVersion) is kept as-is: restoring it
+ *  is the stale-receipt demo, and gating treats it as no consent. */
+function parseSandboxState(raw: unknown): SandboxState {
+  if (!raw || typeof raw !== 'object') return defaultSandboxState()
+  const s = raw as Record<string, unknown>
+  const region: Region = s.region === 'EU' || s.region === 'US' || s.region === 'JP' ? s.region : 'EU'
+  const policyVersion = typeof s.policyVersion === 'number' && Number.isFinite(s.policyVersion)
+    ? Math.max(POLICY_VERSION_START, Math.floor(s.policyVersion))
+    : POLICY_VERSION_START
+  let consent: ConsentRecord | null = null
+  if (s.consent && typeof s.consent === 'object') {
+    const c = s.consent as Record<string, unknown>
+    const cats = c.categories && typeof c.categories === 'object' ? c.categories as Record<string, unknown> : null
+    if (cats && typeof c.version === 'number' && Number.isFinite(c.version)
+      && typeof c.timestamp === 'number' && Number.isFinite(c.timestamp)
+      && typeof c.consentId === 'string' && c.consentId.length > 0) {
+      consent = {
+        categories: {
+          functional: !!cats.functional,
+          analytics: !!cats.analytics,
+          marketing: !!cats.marketing,
+        },
+        version: Math.floor(c.version),
+        timestamp: c.timestamp,
+        consentId: c.consentId,
+      }
+    }
+  }
+  return {
+    region,
+    gpc: s.gpc === true,
+    policyVersion,
+    noticePublished: s.noticePublished === true,
+    adMatching: s.adMatching === true,
+    consent,
+  }
+}
+
 interface Persisted {
   labsDone: boolean[]
   projectsDone: boolean[]
@@ -33,6 +95,7 @@ interface Persisted {
   exercisePass: Record<string, boolean>
   visitedLessons: string[]
   lastItem: string | null
+  sandboxState: SandboxState
 }
 
 function loadPersisted(): Persisted {
@@ -59,10 +122,11 @@ function loadPersisted(): Persisted {
         exercisePass: p.exercisePass && typeof p.exercisePass === 'object' ? p.exercisePass as Record<string, boolean> : {},
         visitedLessons: Array.isArray(p.visitedLessons) ? p.visitedLessons as string[] : [],
         lastItem: typeof p.lastItem === 'string' ? p.lastItem : null,
+        sandboxState: parseSandboxState(p.sandboxState),
       }
     }
   } catch { /* corrupted -> start fresh */ }
-  return { labsDone: [], projectsDone: [], drafts: {}, flashLeitner: {}, streak: { count: 0, lastDay: '' }, quizStats: {}, drillPass: {}, exercisePass: {}, visitedLessons: [], lastItem: null }
+  return { labsDone: [], projectsDone: [], drafts: {}, flashLeitner: {}, streak: { count: 0, lastDay: '' }, quizStats: {}, drillPass: {}, exercisePass: {}, visitedLessons: [], lastItem: null, sandboxState: defaultSandboxState() }
 }
 
 interface StoreShape {
@@ -171,25 +235,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [visitedLessons, setVisitedLessons] = useState<string[]>(initial.visitedLessons)
   const [lastItem, setLastItem] = useState<string | null>(initial.lastItem)
 
-  const [region, setRegionState] = useState<Region>('EU')
-  const [gpc, setGPCState] = useState(false)
-  const [policyVersion, setPolicyVersion] = useState(POLICY_VERSION_START)
-  const [consent, setConsent] = useState<ConsentRecord | null>(null)
+  const [region, setRegionState] = useState<Region>(initial.sandboxState.region)
+  const [gpc, setGPCState] = useState(initial.sandboxState.gpc)
+  const [policyVersion, setPolicyVersion] = useState(initial.sandboxState.policyVersion)
+  const [consent, setConsent] = useState<ConsentRecord | null>(initial.sandboxState.consent)
   const [audit, setAudit] = useState<AuditEntry[]>([])
   // Japan simulation levers (only meaningful while region === 'JP').
-  const [noticePublished, setNoticePublishedState] = useState(false)
-  const [adMatching, setAdMatchingState] = useState(false)
+  const [noticePublished, setNoticePublishedState] = useState(initial.sandboxState.noticePublished)
+  const [adMatching, setAdMatchingState] = useState(initial.sandboxState.adMatching)
 
   // Latest persisted payload, refreshed every render so the shutdown flush
   // never writes stale state.
-  const persistRef = useRef<Persisted>({ labsDone: [], projectsDone: [], drafts: {}, flashLeitner: {}, streak: { count: 0, lastDay: '' }, quizStats: {}, drillPass: {}, exercisePass: {}, visitedLessons: [], lastItem: null })
+  const persistRef = useRef<Persisted>({ labsDone: [], projectsDone: [], drafts: {}, flashLeitner: {}, streak: { count: 0, lastDay: '' }, quizStats: {}, drillPass: {}, exercisePass: {}, visitedLessons: [], lastItem: null, sandboxState: initial.sandboxState })
 
   // Persist progress — DEBOUNCED. `drafts` changes on every editor keystroke,
   // and serializing + writing the whole state per keystroke is the app's
   // biggest avoidable cost. 400ms of quiet is plenty; pagehide /
   // visibilitychange flushes guarantee nothing is lost when the tab closes.
   useEffect(() => {
-    persistRef.current = { labsDone, projectsDone, drafts, flashLeitner, streak, quizStats, drillPass, exercisePass, visitedLessons, lastItem }
+    persistRef.current = { labsDone, projectsDone, drafts, flashLeitner, streak, quizStats, drillPass, exercisePass, visitedLessons, lastItem, sandboxState: { region, gpc, policyVersion, noticePublished, adMatching, consent } }
   })
   useEffect(() => {
     const write = () => {
@@ -204,7 +268,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pagehide', write)
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [labsDone, projectsDone, drafts, flashLeitner, streak, quizStats, drillPass, exercisePass, visitedLessons, lastItem])
+  }, [labsDone, projectsDone, drafts, flashLeitner, streak, quizStats, drillPass, exercisePass, visitedLessons, lastItem, region, gpc, policyVersion, noticePublished, adMatching, consent])
 
   // A study day counts toward the streak when the learner grades a card or
   // passes a unit — consecutive days build the count, a gap resets it to 1.
@@ -423,6 +487,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setExercisePass({})
     setVisitedLessons([])
     setLastItem(null)
+    // Sandbox levers reset too — otherwise a reset would leave a stale
+    // receipt / bumped policy / JP levers behind for the next session.
+    setRegionState('EU')
+    setGPCState(false)
+    setPolicyVersion(POLICY_VERSION_START)
+    setNoticePublishedState(false)
+    setAdMatchingState(false)
     setConsent(null)
     setAudit([])
     try { localStorage.removeItem(LS_KEY) } catch { /* ignore */ }
