@@ -43,7 +43,10 @@ export interface Track {
 }
 
 export function parseLesson(raw: string, track: string): Lesson {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n')
+  // Strip a leading UTF-8 BOM (U+FEFF) before anything else: a BOM-prefixed
+  // file would otherwise fail the `@@lesson` check on the first line and
+  // silently fall back to `id = track`.
+  const lines = raw.replace(/^\uFEFF+/, '').replace(/\r\n/g, '\n').split('\n')
   let id = ''
   let title = ''
   const concepts: string[] = []
