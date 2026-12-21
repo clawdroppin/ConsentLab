@@ -122,7 +122,7 @@ export default function DevTools() {
             </div>
 
             <div>
-              <div className="mb-1 text-[10.5px] font-bold uppercase tracking-widest text-slate-500">localStorage["consentlab.consent"]</div>
+              <div className="mb-1 text-[10.5px] font-bold uppercase tracking-widest text-slate-500">Consent receipt — simulated, stored as sandboxState.consent in localStorage["consentlab.progress.v1"]</div>
               <pre className="overflow-x-auto rounded-md border border-slate-800 bg-[#0d1220] p-2 font-mono text-[11.5px] leading-relaxed text-slate-300">
 {JSON.stringify(s.consent ?? null, null, 2)}
               </pre>
