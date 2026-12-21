@@ -37,9 +37,9 @@ console.log("conflict? apply the strictest regime, not the loudest signal.");
 **4. GPP sections carry different laws.** Knowing *which section* a signal lives in is the difference between a working opt-out and an incident:
 
 ```javascript
-const gpp = { section: "USNat", states: ["CA", "CO", "CT"] };
-console.log("which section carries US state opt-outs?", gpp.section);
-console.log("TCF strings carry EEA purposes; GPP carries US state law — emit the right one per regime.");
+const gpp = { header: { type: 3, version: 1 }, sections: { 7: "usnat (MSPA, single national signal)", 8: "usca", 10: "usco" } };
+console.log("USNat (7) is one MSPA signal; per-state opt-outs live in sections 8–27:", Object.keys(gpp.sections));
+console.log("TCF strings carry EEA purposes; GPP carries US state law — emit the right one per regime. GPC is a browser signal, not a section.");
 ```
 
 **5. "No specific cookie law" is not "no duties."** General data protection laws still apply to personal data:
@@ -62,7 +62,7 @@ console.log("Japan has a cookie law?", false, "- but personal data is still prot
 ## The three behavioral classes
 
 1. **Prior opt-in (consent-gated)**: EU/EEA/UK, Brazil (for non-essential), South Korea. Nothing non-essential fires before consent.
-2. **Opt-out with mandatory signals**: US states (GPC honored), and increasingly others recognizing universal opt-out.
+2. **Opt-out with mandatory signals**: US states (GPC honored where a state's law recognizes it), and increasingly others recognizing universal opt-out.
 3. **No specific cookie law / general data protection only**: much of the world — treat as opt-out-ish with transparency duties, but never assume "no law = no duties" (general data protection laws still apply to personal data).
 
 ## Geo-classification engineering
@@ -77,7 +77,7 @@ Design rule: **the strictest applicable regime wins when signals conflict.** If 
 
 ## The GPP layer
 
-The **Global Privacy Platform (IAB, 2023+)** is the industry attempt to standardize all of this: one signal container carrying US state-law opt-outs (with the same string format as US privacy notices), GPC passthrough, and a framework for future regimes. A modern CMP emits GPP strings alongside TCF v2.2 for EU. Knowing when to emit which string is an adtech-adjacent skill covered in the AdTech track.
+The **Global Privacy Platform (IAB, core specification 1.0)** is the industry attempt to standardize all of this: one versioned container — a required header plus sections (IDs 1–27) — carrying the MSPA US National signal (section 7), per-state US sections (8–27), and TCF sections for Europe/Canada. The legacy 4-character USP survives only as the deprecated section 6 (`uspv1`), and GPC is a browser signal referenced as a subsection, not a section. A modern CMP emits GPP strings alongside TCF v2.4 for EU. Knowing when to emit which string is an adtech-adjacent skill covered in the AdTech track.
 
 @@quiz
 A visitor's IP geolocates to Virginia but their browser language is de-DE and their account ships to Munich. A conservative CMP should:
@@ -117,7 +117,7 @@ PIPL :: China — separate consent + cross-border transfer assessment
 PIPEDA :: Canada — consent-aware, 72h breach reporting to OPC
 Geo-IP :: the standard regime signal — IP → country, imperfect (VPNs)
 Strictest-wins :: conflicting geo signals resolve to the strictest regime
-GPP :: IAB Global Privacy Platform — unified signal container for US states + GPC
+GPP :: IAB Global Privacy Platform 1.0 — required header + versioned sections 1–27 (7 USNat/MSPA, 8–27 per-state, 6 uspv1 deprecated); GPC is a browser signal, not a section
 
 @@exercise Warm-up: Is this an opt-in jurisdiction?
 Start with the smallest piece of the classifier: membership in the strict regime. Write `isOptInCountry(code)` that returns `true` only when `code` is one of `'DE'`, `'FR'`, `'UK'`, `'IE'`, `'NL'`.

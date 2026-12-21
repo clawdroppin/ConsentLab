@@ -164,10 +164,11 @@ const FINAL_EXAM_CASES: { ev: ConsentEvent; expect: 'FIRE' | 'DROP'; rule: strin
   { ev: { region: 'EU', gpc: false, usap: '1NNN', tcString: 'TCP_STRING', consent: null, category: 'analytics' }, expect: 'DROP', rule: 'R3: null consent = denied (opt-in region)' },
   { ev: { region: 'UK', gpc: false, usap: '1NNN', tcString: 'TCP_STRING', consent: { analytics: true, marketing: false }, category: 'analytics' }, expect: 'FIRE', rule: 'R3: UK mirrors the EU regime' },
   { ev: { region: 'US', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'marketing' }, expect: 'FIRE', rule: 'R4: US is opt-out — fires by default' },
-  { ev: { region: 'US', gpc: false, usap: '1YNN', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R4: US user opted out via USP "1Y.."' },
+  { ev: { region: 'US', gpc: false, usap: '1YNN', tcString: null, consent: null, category: 'marketing' }, expect: 'FIRE', rule: 'R4: USP "1YNN" = opt-out offered, user opted out of neither sale nor share' },
+  { ev: { region: 'US', gpc: false, usap: '1YYN', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R4: USP "1YYN" = user opted out of sale (char 2 = Y)' },
   { ev: { region: 'US', gpc: false, usap: 'garbage!!', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R4: malformed USP fails closed' },
-  { ev: { region: 'US', gpc: true, usap: '1NNN', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R2: GPC suppresses sale/sharing before anything else' },
-  { ev: { region: 'EU', gpc: true, usap: '1NNN', tcString: 'TCP_STRING', consent: { analytics: true, marketing: true }, category: 'marketing' }, expect: 'DROP', rule: 'R2: GPC overrides even full consent' },
+  { ev: { region: 'US', gpc: true, usap: '1NNN', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R2: GPC is an applicable-state (US) opt-out of sale/sharing' },
+  { ev: { region: 'EU', gpc: true, usap: '1NNN', tcString: 'TCP_STRING', consent: { analytics: true, marketing: true }, category: 'marketing' }, expect: 'FIRE', rule: 'R2: GPC is not a global override — EU opt-in (consent + TCF) stands' },
   { ev: { region: 'CN', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R5: PIPL requires explicit consent' },
   { ev: { region: 'CN', gpc: false, usap: '1NNN', tcString: null, consent: { analytics: false, marketing: true }, category: 'marketing' }, expect: 'FIRE', rule: 'R5: explicit consent granted' },
   { ev: { region: 'EU', gpc: true, usap: '1YNN', tcString: null, consent: null, category: 'essential' }, expect: 'FIRE', rule: 'R1: exemption beats every signal' },
@@ -269,12 +270,14 @@ function dispatchConsentMode(action) {
 //
 // Rules you must implement (the verifier tests all of them):
 //   R1  Essential cookies are exempt — always FIRE, no exceptions.
-//   R2  gpc === true suppresses MARKETING before anything else (even with full consent).
+//   R2  gpc === true suppresses US MARKETING only — GPC is an applicable-state
+//       (US) opt-out of sale/sharing, not a global override of EU/UK consent.
 //   R3  EU/UK are OPT-IN: analytics/marketing need consent?.<category> === true
 //       AND a non-null tcString. Anything missing = DROP (fail closed).
 //   R4  US is OPT-OUT: analytics/marketing FIRE by default, BUT DROP when the
-//       user opted out (usap starts with "1Y") or the usap string is malformed
-//       (fail closed on malformed input).
+//       user opted out — legacy USP char 2 (sale) or char 3 (share) is "Y" —
+//       or the usap string is malformed (fail closed on malformed input).
+//       "1YNN" is NOT an opt-out: char 1 means opt-out is offered.
 //   R5  China (PIPL) requires explicit consent for non-essential categories.
 //
 // Every return must be { action: 'FIRE'|'DROP', reason: <non-empty string> }.
@@ -357,9 +360,10 @@ const bannerConfig = {
     return { action: 'FIRE', reason: 'Strictly necessary: exempt from consent.' };
   }
 
-  // R2: GPC is a signal, honored before any banner logic.
-  if (event.gpc === true && event.category === 'marketing') {
-    return { action: 'DROP', reason: 'GPC signal honored: marketing suppressed.' };
+  // R2: GPC is a US applicable-state opt-out of sale/sharing — it has no
+  // legal force as a global override of EU/UK opt-in consent.
+  if (event.region === 'US' && event.gpc === true && event.category === 'marketing') {
+    return { action: 'DROP', reason: 'GPC signal honored (US): sale/share marketing suppressed.' };
   }
 
   if (event.region === 'EU' || event.region === 'UK') {
@@ -378,11 +382,12 @@ const bannerConfig = {
     if (!valid) {
       return { action: 'DROP', reason: 'Malformed USP string: failing closed.' };
     }
-    const optedOut = event.usap.startsWith('1Y');
+    // Legacy USP: char 1 = opt-out offered; char 2 = sale opt-out; char 3 = share opt-out.
+    const optedOut = event.usap[2] === 'Y' || event.usap[3] === 'Y';
     if (optedOut) {
-      return { action: 'DROP', reason: 'US user opted out via USP (1Y..).' };
+      return { action: 'DROP', reason: 'US user opted out of sale/share via USP (char 2/3 = Y).' };
     }
-    return { action: 'FIRE', reason: 'US opt-out regime: no opt-out signal, default allow.' };
+    return { action: 'FIRE', reason: 'US opt-out regime: no opt-out (e.g. "1YNN" = offered, opted out of neither), default allow.' };
   }
 
   if (event.region === 'CN') {
@@ -402,7 +407,7 @@ const P_HINTS: Record<string, string> = {
   proj2: 'Delete the timer paragraph and the cookie-wall sentence. Uncheck/remove the pre-ticked input. Convert the "no thanks" anchor into a styled <button data-action="reject">. Make ✕ inert (data-action="close" only). Add a link to the cookie policy — transparency is a legal requirement, not decoration.',
   proj3: 'The dispatcher is a two-branch function. "default" fires once with all-denied; every other action maps to an update where state = granted iff action === "accept". Note "revoke" must behave like "reject" — withdrawal of consent is as easy as giving it (GDPR Art. 7(3)).',
   proj4: 'Read each scenario as an auditor: who is the data subject (EU vs US regime)? What storage was written, when, and under what basis? "Blocker" means an active violation that would not survive a DPA complaint; "fail" means a defect to remediate before launch; "pass" means the pattern is correct.',
-  proj5: 'Order of evaluation is everything. Check R1 (essential) first, then R2 (GPC), then branch on region. The two traps: EU needs consent AND a TCF string (fail closed on either), and US needs a *well-formed* USP before you trust "1NNN" to mean allow. Write the region branches as early-returns — the verifier checks 13 cases, one per rule combination.',
+  proj5: 'Order of evaluation is everything. Check R1 (essential) first, then R2 (GPC — US only, not a global override), then branch on region. The two traps: EU needs consent AND a TCF string (fail closed on either), and US needs a *well-formed* USP before you trust it — "1YNN" means opt-out offered, opted out of neither (FIRE), while "1YYN"/"1YNY" are real opt-outs (DROP). Write the region branches as early-returns — the verifier checks 14 cases, one per rule combination.',
 }
 
 export const PROJECTS: ProjectDef[] = [
@@ -453,9 +458,9 @@ export const PROJECTS: ProjectDef[] = [
   {
     id: 'proj5', index: 5, title: 'The Final Exam: Consent Decision Engine', estTime: '60 min',
     brief: (
-      <p>The capstone of capstones — and the exact function you'll write in real CMP work. Implement <code className="rounded bg-slate-800 px-1 font-mono text-cyan-300">decide(event)</code>: one pure function that routes <em>every</em> tracking event through the full rule set you've learned — essential exemption, GPC precedence, EU/UK opt-in with TCF gating, US opt-out with USP validation, and PIPL explicit consent. The verifier runs 13 cases, one per rule combination, including the fail-closed traps. Pass all 13 and you've demonstrated production-grade consent reasoning.</p>
+      <p>The capstone of capstones — and the exact function you'll write in real CMP work. Implement <code className="rounded bg-slate-800 px-1 font-mono text-cyan-300">decide(event)</code>: one pure function that routes <em>every</em> tracking event through the full rule set you've learned — essential exemption, applicable-state GPC opt-out, EU/UK opt-in with TCF gating, US opt-out with USP validation, and PIPL explicit consent. The verifier runs 14 cases, one per rule combination, including the fail-closed traps. Pass all 14 and you've demonstrated production-grade consent reasoning.</p>
     ),
-    milestones: ['R1 essential exemption always fires', 'R2 GPC suppresses marketing even with full consent', 'R3 EU/UK fail closed without consent + TCF', 'R4 US opt-out honored, malformed USP fails closed', 'R5 PIPL explicit consent enforced'],
+    milestones: ['R1 essential exemption always fires', 'R2 GPC suppresses US sale/share marketing only (not a global override)', 'R3 EU/UK fail closed without consent + TCF', 'R4 US opt-out honored (USP chars 2–3), malformed USP fails closed', 'R5 PIPL explicit consent enforced'],
     verify: verifyProject5,
     starter: P_STARTERS.proj5,
     solution: P_SOLUTIONS.proj5,

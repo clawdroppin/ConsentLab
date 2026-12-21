@@ -1,7 +1,7 @@
 @@lesson adtech1_tcf_gpp TCF v2.4, GPP & the Consent String Economy
 @@concepts tcf, gpp, iab, strings
 @@text
-The open web's consent economy runs on two standardized strings: the **TCF consent string** (Europe) and the **GPP string** (global, US-state-aware). If you can read, emit, and debug these, you can operate any major CMP. This lesson is the decode ring.
+The open web's consent economy runs on layered standardized signals: the **TCF consent string** (Europe), the **GPP string** (the container for US signals), the legacy 4-character **USP string**, and the **GPC** browser signal. These are separate layers with different formats and different legal force — conflating them is the most common US-signal bug. If you can tell them apart and read, emit, and debug each, you can operate any major CMP. This lesson is the decode ring.
 
 ## Learn it by running it
 
@@ -100,14 +100,43 @@ The **TCF** (Transparency & Consent Framework, IAB Europe; v2.4, May 2026) gover
 - **Maximum validity — 13 months**: re-surface consent at least every **13 months**; a TC string older than that is stale and must be re-consented / re-issued, even if your own `policyVersion` is unchanged. This is a TCF-only clock: it is not the US 12-month opt-out re-ask window (California opt-outs only), and neither duration sets how long you keep consent-record evidence — that retention is purpose-specific, per policy/DPA (law2).
 - **GCID vs consent**: the string is the *legal* artifact; the Google Client ID cookie is the *technical* one. Consent Mode v2 (eng3) is the bridge for Google properties.
 
-## GPP: the global container
+## Three US layers — do not merge them
 
-The **Global Privacy Platform** (IAB, 2023+) generalizes this: one signal container with **sections** per regime — **USNat** (national state-law opt-outs, e.g., CA/CO/CT/VA/UT/TX with their own segment IDs), **USState** handling, **GPC passthrough**, and extensible sections for future laws. A CMP emits the right section per visitor regime; vendors read what applies. Knowing *which section* a signal lives in is the difference between a working opt-out and a compliance incident.
+US signals travel in three distinct layers. Each has its own format, and a parser or gate written for one layer does not apply to another.
+
+### Layer 1 — Legacy USP: the 4-character string
+
+The **US Privacy String (USP)** is a fixed 4-character, version-1 string. It is the *legacy* national signal, now carried (deprecated) as GPP section 6 (`uspv1`).
+
+| Position | Meaning |
+|---|---|
+| char 0 — `1` | version |
+| char 1 — `Y`/`N` | the business **offers** a sale/share opt-out mechanism |
+| char 2 — `Y`/`N` | the user **has opted out of sale** |
+| char 3 — `Y`/`N` | the user **has opted out of share** (cross-context behavioral advertising) |
+
+Canonical example — `1YNN`: version 1, opt-out offered, and the user has opted out of **neither** sale nor share. Char 1 is *offered*, not *opted out*: `1YNN` is not an opt-out, and `1YYN` (char 2 = `Y`) is. A malformed USP (wrong length, non-`1` version, non-`Y`/`N` flags) is untrustworthy — fail closed.
+
+### Layer 2 — GPP 1.0: the versioned container
+
+The **Global Privacy Platform** (IAB; core specification **1.0**, final September 2022, clarifications November 2023 — there is no GPP 1.1 core) generalizes this into one container: a **required header**, then **sections** joined by `~`, with dot-separated subsections. On the wire, sections are Fibonacci-encoded base64url — teaching parsers work on the *decoded* form, never by decoding raw traffic with a toy parser. Section IDs are versioned per section spec (the IDs below are the current registry, 1–27):
+
+- **3** — the GPP header itself (required; type 3, version 1).
+- **2** — `tcfeuv2` (TCF v2 for the EEA/UK) and **5** — `tcfcav1` (TCF for Canada).
+- **6** — `uspv1`, the deprecated legacy USP above.
+- **7** — `usnat`: the **MSPA US National** signal. It is a *single* common signal for MSPA signatories — not a set of per-state opt-outs, and not a catch-all for every US state law.
+- **8–27** — individual US state sections, one per state (e.g. 8 `usca`, 9 `usva`, 10 `usco`, 11 `usut`, 12 `usct`, 16 `ustx`, 17 `usde`). A visitor's state law is read from *its* section, not from USNat.
+
+A CMP emits the header plus the sections that apply to the visitor's regime; vendors read what applies. Knowing *which section* a signal lives in is the difference between a working opt-out and a compliance incident.
+
+### Layer 3 — GPC: a browser signal, not a section
+
+**Global Privacy Control** is not a GPP section and not part of either string above. It is a reusable browser signal — `navigator.globalPrivacyControl` in JavaScript and the `Sec-GPC: 1` request header on the wire — that a GPP payload may reference as a subsection. Legally it is an **applicable-state opt-out of sale/sharing**: California requires honoring it as a valid opt-out, and other states recognize universal opt-out mechanisms on phased-in, state-specific schedules. It is **not a global override**: it has no statutory opt-out force in the EU or Japan, and it says nothing about consent for analytics. Gate on *state applicability first*, then on the signal — never let a bare `gpc === true` veto every regime.
 
 ## Why strings matter to a CMP engineer
 
 - **Debugging**: a vendor says "we didn't get consent" — you decode the string and check the vendor/purpose bit. Tools: IAB's TCF decoder, GPP debugger extension.
-- **Emission correctness**: wrong TC string version, missing GPC section, or stale string = the exact failures DPAs and ad partners flag.
+- **Emission correctness**: wrong TC string version, missing GPP header/section, or stale string = the exact failures DPAs and ad partners flag. (GPC is a browser signal, not a section to emit.)
 - **Storage**: strings are long (hundreds of bytes to KBs) → they belong in localStorage/IndexedDB, not cookies (web1's 4KB lesson applies).
 - **Rotation**: TCF policy versions change; a string encoded under an old version must be re-consented when the framework version bumps (2.3 → 2.4 included) — same versioning logic as policyVersion (eng2) — and every TC string goes stale at the 13-month maximum validity regardless of version.
 
@@ -115,7 +144,7 @@ The **Global Privacy Platform** (IAB, 2023+) generalizes this: one signal contai
 
 Vendors get suspended, re-registered, or change purposes. A production CMP re-validates its vendor registry against the live GVL/TCF vendor list on a schedule — your Lab  registry idea, at ecosystem scale. Hardcoding vendor IDs is a bug you'll be asked to fix in interviews.
 
-*Sources / checked 2026-12-21: IAB Tech Lab consent-string spec, version history (2.4, May 2026; 2.3, Apr 2025; 2.2, May 2023) — `github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework`; live GVL `vendorListVersion` 190, `lastUpdated` 2026-12-17 — `vendor-list.consensu.org/v3/purposes-en.json`. Purpose/feature names above are from that GVL file; re-check before reusing them elsewhere.*
+*Sources / checked 2026-12-21: IAB Tech Lab consent-string spec, version history (2.4, May 2026; 2.3, Apr 2025; 2.2, May 2023) — `github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework`; live GVL `vendorListVersion` 190, `lastUpdated` 2026-12-17 — `vendor-list.consensu.org/v3/purposes-en.json`. Purpose/feature names above are from that GVL file; re-check before reusing them elsewhere. GPP: IAB Global Privacy Platform core Consent String Specification, version history (1.0 only, final 2022-09-28; clarifications 2023-11-03) and Section Information (section IDs 1–27; 6 = uspv1 deprecated, 7 = usnat MSPA, 8–27 = US state sections) — `github.com/InteractiveAdvertisingBureau/Global-Privacy-Platform`. No GPP 1.1 core exists; do not teach one.*
 
 @@quiz
 What does the TCF consent string primarily carry?
@@ -126,12 +155,12 @@ What does the TCF consent string primarily carry?
 ? The string IS the consent artifact for programmatic ads; vendors decode it server-side to decide permitted processing.
 
 @@quiz
-GPP's USNat section exists to:
-* Carry US national/state-law opt-out signals in a standardized container
-- Store North American user names
-- Encode TCF purposes for the US
+GPP's USNat section (ID 7) exists to:
+* Carry the single MSPA US National common signal for MSPA signatories
+- Carry one opt-out segment per US state (CA, CO, CT…)
 - Replace GPC entirely
-? USNat is the GPP section for US state privacy laws (CA, CO, CT, VA, UT, TX...) — standardized opt-out segments.
+- Encode TCF purposes for the US
+? USNat is one MSPA national signal, not per-state opt-outs. Per-state signals live in GPP sections 8–27 (e.g. 8 usca, 10 usco), and GPC is a browser signal, not a section.
 
 @@quiz
 A TCF policy version bumps (new TC string). What must your CMP do for existing consent records?
@@ -148,6 +177,22 @@ Which duration is the maximum validity of a TCF TC string?
 - A blanket multi-year period — that sets no rule for consent evidence
 - Forever, as long as the policy version is unchanged
 ? The 13-month cap is TCF-specific. The US 12-month rule only governs re-asking after an opt-out, and consent-record evidence retention is purpose-specific per policy/DPA (law2).
+
+@@quiz
+The legacy USP string `1YNN` means:
+* Version 1, opt-out offered, user has opted out of neither sale nor share
+- Version 1, user has opted out of sale
+- Version 1, opt-out not offered and user opted out of share
+- A GPP header with no sections
+? In USP, char 1 is *offered* (Y), char 2 is sale opt-out (N), char 3 is share opt-out (N). `1YNN` is not an opt-out — `1YYN` would be.
+
+@@quiz
+A visitor sends `Sec-GPC: 1` while geolocated to France, where the site has full TCF consent for a marketing vendor. What does GPC do here?
+* Nothing legally — GPC is a US applicable-state opt-out of sale/sharing, not a global override of EU consent
+- It voids the TCF consent for every visitor worldwide
+- It becomes a GPP section that must be emitted in the TC string
+- It grants analytics consent
+? GPC is a browser signal with opt-out force only where a state's law recognizes it. It is not a GPP section, and outside applicable US states it does not override a valid EU consent basis.
 
 @@quiz
 A decoded TC string has `purposeConsents["1"] = 1` but `vendorConsents["347"] = 0`. May vendor 347 store/access information on the device?
@@ -167,8 +212,12 @@ Name the three core TCF concepts a vendor permission is built from (hint: the le
 TCF :: IAB Transparency & Consent Framework — EEA/UK programmatic consent
 TCF v2.4 :: current framework version (May 2026) — purposes, special purposes, features, special features, vendors
 Consent string :: dot-separated base64url segments: Core String.Disclosed Vendors[.Publisher TC] carrying vendor/purpose consent + legitimate-interest bits
-GPP :: Global Privacy Platform — sectioned signal container (USNat, GPC, future)
-USNat :: GPP section for US state-law opt-outs
+GPP :: Global Privacy Platform 1.0 (no 1.1 core) — required header + versioned sections (IDs 1–27), ~-joined
+USNat :: GPP section 7 — single MSPA US National common signal, not per-state opt-outs
+US state sections :: GPP sections 8–27 — one per state (8 usca, 10 usco, 12 usct, 16 ustx…)
+USP :: legacy 4-char US Privacy String (deprecated GPP section 6 uspv1): version, offered, sale opt-out, share opt-out
+1YNN :: USP: version 1, opt-out offered, opted out of neither sale nor share — not an opt-out
+GPC :: browser signal (navigator.globalPrivacyControl / Sec-GPC: 1) — applicable-state sale/share opt-out, not a GPP section, not a global override
 GVL :: Global Vendor List — the live registry of TCF vendors (names checked 2026-12-21, vendorListVersion 190)
 Purposes vs Features :: purposes = the why (legal bases); features = the how (technical capabilities)
 Purpose 1 :: "Store and/or access information on a device" — still gated on vendor consent, no bypass

@@ -24,7 +24,7 @@ console.log("re-ask after 1 month:", canReAsk(t, t + 30 * 24 * 3600 * 1000));
 console.log("re-ask after 13 months:", canReAsk(t, t + 13 * 30 * 24 * 3600 * 1000));
 ```
 
-**3. GPC is a valid opt-out request in California** — and it arrives on two channels:
+**3. GPC is a valid opt-out request in California** (and, where a state's law recognizes universal opt-out mechanisms, in that state — recognition is phased in and differs by state, so gate on applicability, not on the bare signal) — and it arrives on two channels:
 
 ```javascript
 function honorGPC(navGPC, secGPC) { return navGPC === true || secGPC === "1"; }
@@ -59,10 +59,10 @@ The California Consumer Privacy Act (2018, amended by CPRA 2023) is **opt-out** 
 Engineering-relevant definitions — **sale and sharing are distinct**:
 - **Sale ("sell")** = disclosing PI to a third party for *monetary or other valuable* consideration (money, goods, or services — payment is not required to be cash).
 - **Sharing** = disclosing PI to a third party for *cross-context behavioral advertising*, *whether or not* for monetary or other valuable consideration. No payment is needed for a transfer to be sharing.
-- They have **separate opt-outs** (the USP string carries separate sale and share flags). "Do Not Sell or Share" is one link covering both, not a merger of the two definitions: a transfer can be a sale, sharing, both, or neither. CPRA added *sharing* as an explicit opt-out target alongside sale; it did not collapse them into one concept.
+- They have **separate opt-outs** (the legacy 4-character USP string carries separate sale and share flags: char 1 = opt-out offered, char 2 = sale opt-out, char 3 = share opt-out — so `1YNN` means offered, opted out of neither). In GPP the USP is the deprecated section 6 (`uspv1`); current US signals live in the versioned USNat (section 7, MSPA) and per-state (sections 8–27) sections. "Do Not Sell or Share" is one link covering both, not a merger of the two definitions: a transfer can be a sale, sharing, both, or neither. CPRA added *sharing* as an explicit opt-out target alongside sale; it did not collapse them into one concept.
 - **Sensitive PI** (SSN, precise geolocation, contents of communications, genetics, biometrics…) is governed under CPRA by the **Right to Limit Use of Sensitive PI**: a consumer may limit a business's use of sensitive PI to what is reasonably necessary to carry out the consumer's request or a business purpose the consumer would expect. That is **not a general opt-in / consent-to-collect rule** for sensitive PI in California — model Limit as its own control, separate from the sale/share opt-out. Other states use different sensitive-data mechanisms (several require consent for certain sensitive-data processing), so do not export California's Limit rule as a universal US opt-in.
 - **Do Not Sell or Share My Personal Information** link is mandatory for covered businesses that sell/share. It must honor opt-out preferences **for at least 12 months** (no re-asking inside that window — a US opt-out re-ask window only, not consent expiry; it does not set evidence retention, which is purpose-specific, or the TCF 13-month TC-string cap).
-- **GPC**: California law (AB 1222 via CPRA regs, effective 2023) requires businesses to **honor Global Privacy Control signals as valid opt-out requests**. By 2026 this is table stakes; ignoring GPC is an enforcement pattern.
+- **GPC**: California law (AB 1222 via CPRA regs, effective 2023) requires businesses to **honor Global Privacy Control signals as valid opt-out requests of sale/sharing**. By 2026 this is table stakes in California; ignoring GPC is an enforcement pattern. GPC is an **applicable-state opt-out, not a global override** — it does not void consent under EU/UK or Japanese law, and other states recognize universal opt-out mechanisms on phased-in, state-specific schedules (see the patchwork paragraph below).
 
 ## The other states (2026 snapshot)
 
@@ -101,7 +101,7 @@ GPC (Global Privacy Control) sends which signal, and what must a covered busines
 - A geo-location header; used only for analytics
 - A cookie the business sets itself
 - An HTTP 402 response
-? GPC is a browser signal (navigator.globalPrivacyControl / Sec-GPC header); CPRA regs require honoring it as a valid opt-out.
+? GPC is a browser signal (navigator.globalPrivacyControl / Sec-GPC header); CPRA regs require honoring it as a valid opt-out of sale/sharing in California — an applicable-state opt-out, not a global override.
 
 @@quiz
 A business discloses PI to an ad platform for cross-context behavioral advertising, and the platform pays nothing. Under CCPA/CPRA, this is:
@@ -139,7 +139,8 @@ Sale vs Sharing :: distinct: sale = monetary or other valuable consideration; sh
 Sensitive PI :: CPRA Right to Limit Use of Sensitive PI — limit use to what is reasonably necessary; not a general opt-in, and separate from the sale/share opt-out
 Targeted-advertising opt-out :: Colorado-type state right (CO/CT/VA...), not a CCPA/CPRA core right
 12-month rule :: US opt-out re-ask window only — opt-out preferences honored ≥12 months before re-prompting; not consent expiry
-GPC in California :: AB 1222/CPRA regs — must treat GPC as valid opt-out
+GPC in California :: AB 1222/CPRA regs — must treat GPC as valid sale/share opt-out (applicable-state, not a global override)
+USP :: legacy 4-char string (deprecated GPP section 6): version, offered, sale opt-out, share opt-out — 1YNN = offered, opted out of neither
 Minor opt-in :: CA: prior authorization for sale/share under 16 (parental under 13); CT/DE/UT: targeted-advertising opt-in for known minors under 18 (CT also sale/profiling)
 Universal opt-out :: state laws recognizing GPC-style signals as binding
 In-scope decision :: thresholds (revenue, 100k consumers, 50% sale revenue) gate CCPA duties
