@@ -149,12 +149,22 @@ function verifyProject3(draft: string): CheckResult[] {
 /* ------------------------------------------------------------------ */
 
 interface ConsentEvent {
-  region: 'EU' | 'UK' | 'US' | 'CN'
+  region: 'EU' | 'UK' | 'US' | 'CN' | 'JP'
   gpc: boolean
   usap: string
   tcString: string | null
   consent: { analytics?: boolean; marketing?: boolean } | null
   category: 'essential' | 'analytics' | 'marketing'
+  // JP-only flow flags (Lab 14 decideJP shape; optional, so pre-JP cases are unchanged).
+  sensitive?: boolean
+  recipientMatches?: boolean
+  isPersonalData?: boolean
+  toForeign?: boolean
+  adequate?: boolean
+  equivalentSystem?: boolean
+  isExternalSend?: boolean
+  firstPartySelfReturn?: boolean
+  disclosureGiven?: boolean // Art. 28(2) pre-consent disclosure shown before consent
 }
 
 const FINAL_EXAM_CASES: { ev: ConsentEvent; expect: 'FIRE' | 'DROP'; rule: string }[] = [
@@ -172,6 +182,17 @@ const FINAL_EXAM_CASES: { ev: ConsentEvent; expect: 'FIRE' | 'DROP'; rule: strin
   { ev: { region: 'CN', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'marketing' }, expect: 'DROP', rule: 'R5: PIPL requires explicit consent' },
   { ev: { region: 'CN', gpc: false, usap: '1NNN', tcString: null, consent: { analytics: false, marketing: true }, category: 'marketing' }, expect: 'FIRE', rule: 'R5: explicit consent granted' },
   { ev: { region: 'EU', gpc: true, usap: '1YNN', tcString: null, consent: null, category: 'essential' }, expect: 'FIRE', rule: 'R1: exemption beats every signal' },
+  { ev: { region: 'JP', gpc: true, usap: '1NNN', tcString: null, consent: null, category: 'analytics', isExternalSend: true }, expect: 'FIRE', rule: 'R6: JP notice-first — GA-like related info needs an 外部送信規律 notice, not consent; GPC has no effect under APPI' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'marketing', recipientMatches: true, isPersonalData: false, toForeign: false, isExternalSend: true }, expect: 'DROP', rule: 'R6: Art. 31 domestic trap — matching triggers consent even when domestic and not personal data' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: { marketing: true }, category: 'marketing', recipientMatches: true, toForeign: true, isExternalSend: true }, expect: 'FIRE', rule: 'R6: Art. 31 consent on file (recipient obtained it; source confirms + records)' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'marketing', isPersonalData: true, toForeign: true, isExternalSend: true }, expect: 'DROP', rule: 'R6: Art. 28 — personal data to a foreign third party needs consent + pre-disclosure' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: { marketing: true }, category: 'marketing', isPersonalData: true, toForeign: true, isExternalSend: true, disclosureGiven: true }, expect: 'FIRE', rule: 'R6: Art. 28 — specific consent after Art. 28(2) pre-disclosure' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: { marketing: true }, category: 'marketing', isPersonalData: true, toForeign: true, isExternalSend: true, disclosureGiven: false }, expect: 'DROP', rule: 'R6: Art. 28 consent without pre-disclosure is defective' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'analytics', isPersonalData: true, toForeign: true, adequate: true, isExternalSend: true }, expect: 'FIRE', rule: 'R6: Art. 28 lifted for an equivalent-level (adequate) destination; external send still runs on the notice baseline' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'analytics', isPersonalData: true, toForeign: true, equivalentSystem: true, isExternalSend: true }, expect: 'FIRE', rule: 'R6: Art. 28 lifted for a 基準適合体制 recipient' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'marketing', sensitive: true }, expect: 'DROP', rule: 'R6: 要配慮個人情報 requires consent to acquire (Art. 20) — wins over every other gate' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'analytics', firstPartySelfReturn: true, isExternalSend: true }, expect: 'FIRE', rule: 'R6: first-party self-return is exempt from 外部送信規律 — allow' },
+  { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'analytics' }, expect: 'FIRE', rule: 'R6: no consent trigger and no external send — allow' },
 ]
 
 function verifyProject5(draft: string): CheckResult[] {
@@ -264,9 +285,13 @@ function dispatchConsentMode(action) {
 // Implement decide(event) -> { action: 'FIRE' | 'DROP', reason: string }
 //
 // Event shape:
-//   { region: 'EU'|'UK'|'US'|'CN', gpc: boolean, usap: string,
+//   { region: 'EU'|'UK'|'US'|'CN'|'JP', gpc: boolean, usap: string,
 //     tcString: string|null, consent: {analytics?, marketing?}|null,
-//     category: 'essential'|'analytics'|'marketing' }
+//     category: 'essential'|'analytics'|'marketing',
+//     // JP-only flow flags (missing = false):
+//     sensitive?, recipientMatches?, isPersonalData?, toForeign?,
+//     adequate?, equivalentSystem?, isExternalSend?,
+//     firstPartySelfReturn?, disclosureGiven? }
 //
 // Rules you must implement (the verifier tests all of them):
 //   R1  Essential cookies are exempt — always FIRE, no exceptions.
@@ -279,11 +304,24 @@ function dispatchConsentMode(action) {
 //       or the usap string is malformed (fail closed on malformed input).
 //       "1YNN" is NOT an opt-out: char 1 means opt-out is offered.
 //   R5  China (PIPL) requires explicit consent for non-essential categories.
+//   R6  Japan (APPI) is NOTICE-FIRST, not EU blocking. GPC has no legal
+//       effect under APPI. Walk the Lab 14 gate in order:
+//         sensitive (要配慮個人情報, Art. 20) -> consent required
+//         recipientMatches (Art. 31) -> consent required, domestic or
+//           foreign — matching is the trigger, not foreignness
+//         isPersonalData && toForeign && !adequate && !equivalentSystem
+//           (Art. 28) -> consent AND Art. 28(2) pre-disclosure required
+//         isExternalSend && !firstPartySelfReturn && !essential
+//           (外部送信規律) -> NOTICE: FIRE — publish, do not block
+//           (a GA cookie is 個人関連情報, not personal data)
+//         otherwise -> allow (FIRE)
+//       Consent-gated JP flows FIRE only when consent?.<category> === true
+//       (and disclosureGiven === true for Art. 28); otherwise DROP.
 //
 // Every return must be { action: 'FIRE'|'DROP', reason: <non-empty string> }.
 
 function decide(event) {
-  // TODO: implement R1-R5
+  // TODO: implement R1-R6
   return { action: 'DROP', reason: 'not implemented' };
 }`,
 }
@@ -360,6 +398,40 @@ const bannerConfig = {
     return { action: 'FIRE', reason: 'Strictly necessary: exempt from consent.' };
   }
 
+  // R6: Japan (APPI) is notice-first, not EU blocking. GPC has no legal
+  // effect under APPI, so this branch runs before any GPC logic. Walk the
+  // Lab 14 gate in order; only the consent-gated flows can DROP, and only
+  // when consent (and, for Art. 28, pre-disclosure) is missing.
+  if (event.region === 'JP') {
+    const granted = event.consent?.[event.category] === true;
+    if (event.sensitive === true) {
+      return granted
+        ? { action: 'FIRE', reason: '要配慮個人情報: consent to acquire given (Art. 20).' }
+        : { action: 'DROP', reason: '要配慮個人情報 requires consent to acquire (Art. 20).' };
+    }
+    // Art. 31: the gate is MATCHING, not foreignness — a domestic recipient
+    // that will match related info to its personal data needs consent too.
+    if (event.recipientMatches === true) {
+      return granted
+        ? { action: 'FIRE', reason: 'Art. 31 consent on file: recipient obtained it, source confirms + records (Art. 30).' }
+        : { action: 'DROP', reason: 'Art. 31: recipient will match the data — consent required, domestic or foreign.' };
+    }
+    if (event.isPersonalData === true && event.toForeign === true &&
+        event.adequate !== true && event.equivalentSystem !== true) {
+      if (granted && event.disclosureGiven === true) {
+        return { action: 'FIRE', reason: 'Art. 28: specific consent after Art. 28(2) pre-disclosure.' };
+      }
+      return { action: 'DROP', reason: 'Art. 28: personal data to a foreign third party needs consent AND pre-disclosure (consent without disclosure is defective).' };
+    }
+    // 外部送信規律: publish the plain-Japanese notice — do NOT block. A GA
+    // cookie is 個人関連情報 (related info), not personal data, so Art. 28
+    // above was never triggered by it.
+    if (event.isExternalSend === true && event.firstPartySelfReturn !== true) {
+      return { action: 'FIRE', reason: '外部送信規律 notice baseline: publish (data/recipient/purpose) — notice, not consent, not block.' };
+    }
+    return { action: 'FIRE', reason: 'Japan allow: no consent trigger and no external send (essential / first-party / server-side).' };
+  }
+
   // R2: GPC is a US applicable-state opt-out of sale/sharing — it has no
   // legal force as a global override of EU/UK opt-in consent.
   if (event.region === 'US' && event.gpc === true && event.category === 'marketing') {
@@ -407,7 +479,7 @@ const P_HINTS: Record<string, string> = {
   proj2: 'Delete the timer paragraph and the cookie-wall sentence. Uncheck/remove the pre-ticked input. Convert the "no thanks" anchor into a styled <button data-action="reject">. Make ✕ inert (data-action="close" only). Add a link to the cookie policy — transparency is a legal requirement, not decoration.',
   proj3: 'The dispatcher is a two-branch function. "default" fires once with all-denied; every other action maps to an update where state = granted iff action === "accept". Note "revoke" must behave like "reject" — withdrawal of consent is as easy as giving it (GDPR Art. 7(3)).',
   proj4: 'Read each scenario as an auditor: who is the data subject (EU vs US regime)? What storage was written, when, and under what basis? "Blocker" means an active violation that would not survive a DPA complaint; "fail" means a defect to remediate before launch; "pass" means the pattern is correct.',
-  proj5: 'Order of evaluation is everything. Check R1 (essential) first, then R2 (GPC — US only, not a global override), then branch on region. The two traps: EU needs consent AND a TCF string (fail closed on either), and US needs a *well-formed* USP before you trust it — "1YNN" means opt-out offered, opted out of neither (FIRE), while "1YYN"/"1YNY" are real opt-outs (DROP). Write the region branches as early-returns — the verifier checks 14 cases, one per rule combination.',
+  proj5: 'Order of evaluation is everything. Check R1 (essential) first, then the JP branch (R6 — before any GPC logic, because GPC is inert under APPI), then R2 (GPC — US only, not a global override), then branch on region. The traps: EU needs consent AND a TCF string (fail closed on either), and US needs a *well-formed* USP before you trust it — "1YNN" means opt-out offered, opted out of neither (FIRE), while "1YYN"/"1YNY" are real opt-outs (DROP); Japan is notice-first — an external send is FIRE on a published notice, consent is only for Art. 31 matching (domestic counts), Art. 28 personal-data transfers (consent AND pre-disclosure), and sensitive data. Write the region branches as early-returns — the verifier checks 25 cases, one per rule combination.',
 }
 
 export const PROJECTS: ProjectDef[] = [
@@ -458,9 +530,9 @@ export const PROJECTS: ProjectDef[] = [
   {
     id: 'proj5', index: 5, title: 'The Final Exam: Consent Decision Engine', estTime: '60 min',
     brief: (
-      <p>The capstone of capstones — and the exact function you'll write in real CMP work. Implement <code className="rounded bg-slate-800 px-1 font-mono text-cyan-300">decide(event)</code>: one pure function that routes <em>every</em> tracking event through the full rule set you've learned — essential exemption, applicable-state GPC opt-out, EU/UK opt-in with TCF gating, US opt-out with USP validation, and PIPL explicit consent. The verifier runs 14 cases, one per rule combination, including the fail-closed traps. Pass all 14 and you've demonstrated production-grade consent reasoning.</p>
+      <p>The capstone of capstones — and the exact function you'll write in real CMP work. Implement <code className="rounded bg-slate-800 px-1 font-mono text-cyan-300">decide(event)</code>: one pure function that routes <em>every</em> tracking event through the full rule set you've learned — essential exemption, applicable-state GPC opt-out, EU/UK opt-in with TCF gating, US opt-out with USP validation, PIPL explicit consent, and Japan's APPI notice-first branch (Art. 31 matching, Art. 28 cross-border disclosure, 外部送信規律 notice-vs-consent). The verifier runs 25 cases, one per rule combination, including the fail-closed and domestic-matching traps. Pass all 25 and you've demonstrated production-grade consent reasoning.</p>
     ),
-    milestones: ['R1 essential exemption always fires', 'R2 GPC suppresses US sale/share marketing only (not a global override)', 'R3 EU/UK fail closed without consent + TCF', 'R4 US opt-out honored (USP chars 2–3), malformed USP fails closed', 'R5 PIPL explicit consent enforced'],
+    milestones: ['R1 essential exemption always fires', 'R2 GPC suppresses US sale/share marketing only (not a global override)', 'R3 EU/UK fail closed without consent + TCF', 'R4 US opt-out honored (USP chars 2–3), malformed USP fails closed', 'R5 PIPL explicit consent enforced', 'R6 Japan notice-first: Art. 31 matching (incl. domestic), Art. 28 consent + pre-disclosure, 外部送信規律 notice not consent'],
     verify: verifyProject5,
     starter: P_STARTERS.proj5,
     solution: P_SOLUTIONS.proj5,

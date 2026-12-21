@@ -108,7 +108,7 @@ export const STAGES: Stage[] = [
     id: 'capstones',
     num: 7,
     title: 'Capstones — Prove It',
-    outcome: 'You ship a production-shaped CMP SDK and pass the final exam: one decide() function integrating TCF, GPP/USP, GPC and four legal regimes.',
+    outcome: 'You ship a production-shaped CMP SDK and pass the final exam: one decide() function integrating TCF, GPP/USP, GPC, Japan\'s APPI notice-first rules (Art. 31 matching, Art. 28 transfers, 外部送信規律) and five legal regimes.',
     blurb: 'Four portfolio-grade builds. These are the things you show in interviews and audits.',
     items: ['project:1', 'project:2', 'project:3', 'project:5'],
   },

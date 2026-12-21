@@ -15,7 +15,7 @@ export default defineConfig({
     watch: { ignored: ['**/release/**', '**/dist/**'] },
   },
   build: {
-    // The app chunk (~752kB, measured 2026-12-21 Windows/CRLF build)
+    // The app chunk (~759kB, measured 2026-12-21 Windows/CRLF build)
     // intentionally carries ALL curriculum content
     // (31 lessons as ?raw imports, labs, projects, review bank) — eager so
     // progress denominators resolve at load and the app works offline.
