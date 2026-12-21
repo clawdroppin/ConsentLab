@@ -51,7 +51,7 @@ console.log("evidence fields an auditor can check:", Object.keys(receipt).length
 
 The ePrivacy Directive (2002/58/EC, Art. 5(3)) is the reason cookie banners exist at all. Its rule, as implemented nationally: **no non-essential storage or access may occur without prior, informed consent** — with one narrow exemption for storage/access that is *strictly necessary* to (a) transmit a communication, or (b) provide a service explicitly requested by the user.
 
-The CJEU judgment in **Planet49 (C-673/17, 2019)** killed two shortcuts forever: pre-ticked checkboxes are invalid consent, and "continue browsing = consent" is not consent. National DPAs then enforced this: the **CNIL cookie walls ruling (2021)** said rejecting must be as easy as accepting (one click, same layer), and continued fines against Google/Amazon/Facebook/Meta in France (2021–2024) forced "Reject all" buttons into the first layer across the EU.
+The CJEU judgment in **Planet49 (C-673/17, 2019)** killed two shortcuts forever: pre-ticked checkboxes are invalid consent, and "continue browsing = consent" is not consent. National DPAs then enforced this: the **CNIL cookie-wall guidance (reported as 2021)** is commonly described as requiring rejecting to be as easy as accepting (one click, same layer). *Unverified in the 2026-12-21 G1 re-check*: the CNIL and EDPB pages could not be re-fetched (404s), so treat the reject-parity specifics as reported guidance, not as a claim verified here — Planet49 itself is the verified core. Continued fines against Google/Amazon/Facebook/Meta in France (2021–2024) forced "Reject all" buttons into the first layer across the EU.
 
 ## What "valid consent" means under GDPR Art. 4(11) & 7
 
@@ -67,7 +67,9 @@ Art. 7(1) also requires the controller to **demonstrate** consent — hence cons
 
 ## DPA enforcement in practice
 
-Supervisory authorities (CNIL, DPA DE/BE/IE, AEPD, AP-DM) fine on patterns: missing reject parity, dark-pattern banners, no revoke path, transferring data without SCCs. They also decide **one-stop-shop** questions: the lead authority is where the controller's main establishment sits — a fact your geo-logic must respect when deciding which regime applies.
+Supervisory authorities (CNIL, DPA DE/BE/IE, AEPD, AP-DM) fine on patterns: missing reject parity, dark-pattern banners, no revoke path, transferring data without SCCs.
+
+**One-stop-shop is not ePrivacy regime selection.** One-stop-shop (GDPR Art. 56) allocates *supervisory authority* for cross-border GDPR processing: the lead authority is where the controller's main establishment sits, and other DPAs normally cooperate through it. It does **not** decide which cookie law applies to a visitor, or whether consent is needed for storage/access — that is the national transposition of ePrivacy Art. 5(3) (PECR in the UK, the national implementation elsewhere) together with GDPR Art. 3 territorial scope. Geo-logic must therefore answer two different questions: (1) which *national ePrivacy rule* governs this storage act, and (2) which DPA leads GDPR supervision. Conflating them — e.g. "lead authority is in Ireland, so the Irish rule applies to every visitor" — is a category error.
 
 @@quiz
 A site sets an analytics cookie before the user clicks anything, arguing "it's needed for the service the user requested." Under ePrivacy Art. 5(3) this is:
@@ -102,11 +104,11 @@ List the five conditions for valid consent under GDPR Art. 4(11), in the order t
 @@flashcards
 ePrivacy Art 5(3) :: the cookie rule — prior consent for any non-essential storage/access
 Planet49 :: CJEU C-673/17 — pre-ticked boxes invalid; IP + time data can be personal
-Cookie wall :: CNIL 2021 — reject must be one click, same layer as accept
+Cookie wall :: CNIL guidance (reported 2021, UNVERIFIED in 2026-12-21 G1 re-check) — reject must be one click, same layer as accept
 Art 4(11) GDPR :: definition of consent — freely given, specific, informed, unambiguous
 Art 7(3) GDPR :: withdrawal as easy as giving consent — drives persistent revoke UI
 Art 7(1) GDPR :: controller must DEMONSTRATE consent — receipts, logs, versions
-One-stop-shop :: lead DPA = main establishment; geo-logic must respect it
+One-stop-shop :: GDPR Art. 56 — lead DPA = main establishment for GDPR supervision only; it does NOT select the ePrivacy cookie rule
 Strictly necessary :: the only ePrivacy exemption — transmission or requested service
 
 @@exercise Warm-up: Which methods are affirmative?

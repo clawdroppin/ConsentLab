@@ -24,7 +24,7 @@ console.log("flags:", Object.keys(flags).join(", "));
 function isSessionCookie(attrs) {
   return !("max-age" in attrs) && !("expires" in attrs);
 }
-console.log(isSessionCookie({ httponly: true }));         // true — dies with the tab
+console.log(isSessionCookie({ httponly: true }));         // true — discarded when the browser session ends (browser closes, not necessarily when a tab closes)
 console.log(isSessionCookie({ "max-age": "31536000" })); // false — persistent
 ```
 
@@ -68,7 +68,7 @@ When a server sends `Set-Cookie: session=abc; Path=/; Domain=shopdemo.example; M
 - **Name=Value** — the payload. Often an opaque ID (`_ga`, `uid`). The value is what crosses borders between requests.
 - **Domain** — who may *send it back*. `Domain=shopdemo.example` lets sub-strings of that domain read it; omitting Domain makes it a **host-only** cookie (stricter — only the exact host).
 - **Path** — which URLs trigger the cookie. Usually `/`.
-- **Max-Age / Expires** — persistence. `Max-Age` is relative seconds (robust against clock skew); `Expires` is an absolute date. No attribute = **session cookie** (dies with the tab).
+- **Max-Age / Expires** — persistence. `Max-Age` is relative seconds (robust against clock skew); `Expires` is an absolute date. No attribute = **session cookie**: the browser discards it when the browser session ends (typically when the browser closes) — not necessarily when a single tab closes.
 - **Secure** — only sent over HTTPS. A consent banner that blocks "cookies" but lets a `Secure` tracker cookie be *set* over HTTPS is doing nothing.
 - **HttpOnly** — invisible to `document.cookie` and JS. Analytics JS can't read it; a server-side audit can still see it in responses.
 - **SameSite** — the cross-site gate: `Strict` (never cross-site), `Lax` (top-level navigations only — the modern default in Chrome), `None` (always, **requires `Secure`**).
@@ -91,7 +91,7 @@ Browsers cap a cookie at roughly **4096 bytes** and cap the number of cookies pe
 
 @@quiz
 A tracker sets `Set-Cookie: uid=123` with NO Max-Age, NO Expires, NO SameSite, NO Secure. What happens?
-* A session cookie with browser-default SameSite (Lax in modern Chrome) — it dies when the tab session ends
+* A session cookie with browser-default SameSite (Lax in modern Chrome) — discarded when the browser session ends (browser closes), not necessarily when a tab closes
 - A persistent cookie that lasts 2 years by default
 - The browser rejects it because SameSite is required
 - It is stored but never sent back to the server
@@ -123,7 +123,7 @@ Write the Set-Cookie value (header value only, no "Set-Cookie:" prefix) that set
 @@flashcards
 Set-Cookie :: the response header that creates a cookie; the atom of tracking
 host-only cookie :: cookie set without Domain attribute — only the exact host sees it
-session cookie :: no Max-Age/Expires — dies with the tab
+session cookie :: no Max-Age/Expires — discarded when the browser session ends (browser closes), not necessarily when a tab closes
 HttpOnly :: cookie invisible to document.cookie and JS, visible in DevTools and on the wire
 SameSite=Strict :: never sent on cross-site requests
 SameSite=None :: always sent cross-site; requires Secure

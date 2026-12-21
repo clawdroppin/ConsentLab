@@ -69,7 +69,7 @@ GPC is a browser-set signal (Firefox, Safari, Brave, Chrome via extension; toggl
 - **JavaScript**: `navigator.globalPrivacyControl === true` (readable by same-origin scripts; cross-origin scripts see it only if the page opts in via Permissions-Policy... in practice, read it on your origin).
 - **HTTP header**: `Sec-GPC: 1` on every navigation request — server-side readable, survives JS blocking.
 
-Legal weight: California (CPRA regs) **requires** treating GPC as a valid opt-out request. Other states (CO, CT, VA, UT, TX) recognize universal opt-out mechanisms in various forms; the EU has no GPC mandate but CMPs often honor it as a courtesy signal. Engineering rule from Lab : **GPC true → marketing/sale trackers blocked before any banner renders, with a visible "GPC Signal Honored" confirmation** (California's visible-confirmation expectation).
+Legal weight: California (CPRA regs) **requires** treating GPC as a valid opt-out request. Other states (CO, CT, VA, UT, TX) recognize universal opt-out mechanisms in various forms; the EU has no GPC mandate but CMPs often honor it as a courtesy signal. Engineering rule from Lab : **GPC true → marketing/sale trackers blocked before any banner renders.** A visible "GPC Signal Honored" badge is a **house convention / best practice, not a verified California requirement**: the 2026-12-21 G1 re-check found no visible-confirmation duty in the OAG/CPPA pages fetched, so do not assert one until the current Title 11 CCR text is checked.
 
 GPC is a *signal*, not a consent: it says "opt out of sale/sharing," not "I consent to analytics." Treat it as a floor, not a ceiling — it can only tighten, never loosen, your consent state.
 
@@ -138,7 +138,7 @@ Name the two headers (besides Permissions-Policy) mentioned in this lesson that 
 GPC :: Global Privacy Control — navigator.globalPrivacyControl + Sec-GPC header
 Sec-GPC :: the HTTP header form of GPC — server-readable, survives JS blocking
 GPC as floor :: GPC can only tighten consent state, never loosen it
-Visible confirmation :: California expects visible proof the opt-out signal was honored
+Visible confirmation :: house convention (NOT a verified California requirement) — a visible "GPC Signal Honored" badge; G1 re-check 2026-12-21 found no such duty in OAG/CPPA pages fetched
 Permissions-Policy :: server header denying browser features site-wide
 interest-cohort=() :: the defunct Permissions-Policy value that disabled the historical FLoC/Topics APIs
 Privacy Sandbox :: DEPRECATED/REMOVED former Google cookie-replacement API suite — privacysandbox.com is a historical archive (updated 2026-12-17); teach as history, not a live adapter

@@ -39,11 +39,13 @@ console.log(transferRoute({ hasAdequacy: true, hasSCCs: false, hasTIA: false, ha
 const adequate = new Set([
   "Andorra", "Argentina", "Canada (commercial)", "Faroe Islands", "Guernsey", "Israel",
   "Isle of Man", "Japan", "Jersey", "New Zealand", "South Korea", "Switzerland",
-  "United Kingdom", "Uruguay", "US — Data Privacy Framework (certified companies only)",
+  "Ukraine", "United Kingdom", "Uruguay", "US — Data Privacy Framework (certified companies only)",
 ]);
 console.log("Tokyo vendor:", adequate.has("Japan") ? "adequate" : "needs SCCs");
 console.log("Un-certified US vendor:", adequate.has("US") ? "adequate" : "NOT covered — DPF covers certified companies only");
 ```
+
+*Snapshot (checked 2026-12-21): the list above is a snapshot, not a constant — adequacy decisions are renewed, amended and revoked. Ukraine is included on that snapshot basis; re-check the current Commission adequacy register before asserting any entry. Do not quote a duration or expiry for EU–UK adequacy: its duration was **UNVERIFIED** in the 2026-12-21 G1 re-check (EUR-Lex fetch returned empty).*
 
 ## Why a CMP engineer specifically cares
 
@@ -86,7 +88,7 @@ Name the 2023 EU adequacy decision that covers US companies which self-certify c
 = EU-US Data Privacy Framework
 = DPF
 = EU-US DPF
-? The EU-US Data Privacy Framework (DPF), adopted by the Commission in July 2023 after the CJEU's Lata v EP / GDPR Modernization concerns about Privacy Shield.
+? The EU-US Data Privacy Framework (DPF), adopted by the Commission in July 2023 after the CJEU's Schrems II ruling (2020) invalidated Privacy Shield — following the US Executive Order 14086 and Data Protection Review Court safeguards. (The later Lata v European Parliament challenge, dismissed in 2024, was a challenge *to* the DPF, not the rationale for adopting it; there is no "GDPR Modernization" event.)
 
 @@flashcards
 restricted transfer :: any disclosure or remote access of EEA personal data from a third country — follows the data, not the paperwork
@@ -95,7 +97,7 @@ SCCs :: Standard Contractual Clauses — the EU Commission's template contract f
 TIA :: Transfer Impact Assessment — documented case-by-case analysis of destination-country law, required alongside SCCs
 BCRs :: Binding Corporate Rules — NCA-approved intra-group transfer rules for multinational companies
 Schrems II :: 2020 CJEU ruling killing Privacy Shield and conditioning SCCs on TIAs + supplementary measures
-DPF :: EU-US Data Privacy Framework — 2023 adequacy decision for US companies that self-certify
+DPF :: EU-US Data Privacy Framework — July 2023 adequacy decision for US companies that self-certify; adopted after Schrems II invalidated Privacy Shield (US EO 14086 safeguards)
 supplementary measures :: extra safeguards (encryption, pseudonymization) added when a TIA finds the destination law weak
 
 @@exercise Warm-up: Is this a transfer?
