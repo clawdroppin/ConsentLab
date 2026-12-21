@@ -14,8 +14,8 @@ For each tracker/data flow on a Japanese user's session, ask, in order:
 | 1 | Is it **要配慮個人情報** (sensitive)? | **Consent** to acquire (Art. 20). Never opt-out. |
 | 2 | Will the recipient **match it** to their personal data (个人関連情報 → 個人データ)? | **Consent** — recipient obtains, you **confirm + record** (Art. 31/30). |
 | 3 | Is it **個人データ** going **foreign**, without adequacy/基準適合体制? | **Consent + pre-disclosure** (country, system, recipient measures) (Art. 28). |
-| 4 | Is it **非必須** data sent **externally** (and not a first-party-self-return)? | **外部送信規律** → publish notice (content/recipient/purpose) — or consent/opt-out. **Do not block by default.** |
-| 5 | Otherwise (**essential**, first-party, server-side)? | **Allow.** |
+| 4 | Is it **非必須** data sent **externally** (and not a first-party-self-return)? | **外部送信規律** → publish notice (content/recipient/purpose) — or consent/opt-out. **Do not block by default.** Purpose limits (Arts. 17–18) and records still apply. |
+| 5 | Otherwise (**essential**, first-party, server-side)? | **Allow** — subject to purpose discipline, records, and the 外部送信 check where an external send occurs. "Allow" never waives Arts. 17–18, 25, or 29. |
 
 Notice the shape: **consent is the exception, notice is the rule, blocking is almost never the answer.** That inverts the EU engine. Your `decide()` for JP should return a *mode* (`allow` / `notice` / `consent`), not a boolean block.
 
@@ -35,7 +35,7 @@ Consent is half of APPI compliance; **records and purpose discipline** are the o
 
 - **利用目的 (Art. 17):** specified *and* publicized *before* collection. Every downstream use must map to a declared purpose.
 - **利用規制 (Art. 18):** no use beyond the necessary scope; no unfair acquisition; no measures contrary to the purpose.
-- **第三者提供記録 (Art. 29):** date, recipient name/address, items, method — kept (generally 3 years).
+- **第三者提供記録 (Art. 29):** date, recipient name/address, items, method. The commonly cited retention figure (generally 3 years) was **unverified at paragraph level** in the 2026-12-21 re-check — confirm against the PPC consolidated text.
 - **个人関連情報確認記録 (Art. 30 / guideline J.8.8.4):** when you provide related info that the recipient will match, record that you confirmed their consent (and the Article 28 disclosures, if foreign).
 - **委托先监督 (Art. 25):** processors are supervised and contractually barred from repurposing/matching.
 
@@ -155,9 +155,14 @@ function jpAudit(flow) {
 - **判断の順序**：①要配慮個人情報 → 同意（第20条）②提供先が突合するか（**第31条**）→ 同意＋確認＋記録 ③個人データが同等水準/基準適合体制なしで外国へ（**第28条**）→ 同意＋事前情報提供 ④非必須の外部送信（**外部送信規律**）→ 公表（日本語・平易・内容/送信先/目的）⑤それ以外（必須/第一パーティ/サーバーサイド）→ 実行。
 - **最大の誤りは2つ**：(a) JP を EU の事前ブロックに繋ぐこと（過剰ブロック＋根拠の誤り）、(b) **第31条の突合確認**を忘れること（ 日本の AdTech 違反の筆頭）。
 - **同意UX**：日本語・平易で、ダークパターンは禁止。利用目的は**特定**して公表（「サービス向上」は不可）。データ提供はオプトアウト届出も可だが、要配慮個人情報・突合には使えない。
-- **記録が半面**：第三者提供記録（第29条）、個人関連情報確認記録（第30条/J.8.8.4）、利用目的の特定・公表（第17条）、委託先の監督（第25条）。receipt には**日本の法的根拠**を記録する。
+- **記録が半面**：第三者提供記録（第29条；保存期間の通説「原則3年」は2026-12-21時点で未検証）、個人関連情報確認記録（第30条/J.8.8.4）、利用目的の特定・公表（第17条）、委託先の監督（第25条）。receipt には**日本の法的根拠**を記録する。
 - **監督**：個情委の勧告→命令→罰則（2020年改正で強化）。中小企業はP-MARK（任意認証）で信頼を示す。
 
 **Congratulations — you now hold the full Japan map.** 第28条・第31条・外部送信規律・匿名/仮名加工情報・利用目的・記録。Lab 14 turns this map into working code.
 
 > **Try it live:** switch the sandbox (right pane) to **🇯🇵 JP · Notice**. Watch GA/Hotjar/Meta *fire by default* — and the Audit Log flag 外部送信規律 violations until you publish the notice. Then flip **Art. 31 matching** on and watch only the marketing tag get consent-gated. Same map, running as behavior.
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. PPC homepage (ppc.go.jp/en): triennial-review reform policy decided 9 January 2026; latest consolidated APPI text listed was 2 March 2023 (as of 1 April 2023) — no 2026 amendment promulgation or entry into force was shown, so this lesson teaches the 2020-rewrite core. 外部送信規律: Telecommunications Business Act Art. 27-12, in force June 2023, enforced by the MIC (総務省). Paragraph-level citations (Arts. 27(5), 29, 30, 31) were **unverified** in that re-check and should be confirmed against the PPC English consolidated text and the e-Gov law library. The sandbox "JP · Notice" behaviour is a teaching model of the table above, not a legal determination for a specific service.

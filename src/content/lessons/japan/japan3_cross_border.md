@@ -4,7 +4,7 @@
 @@text
 This is the one place Japan's regime is *genuinely strict* — and the reason a "we just use AWS us-east-1 / a US SaaS / Google Analytics" architecture needs a real consent flow. **Article 28** (外国にある第三者への提供 — provision to a third party located in a foreign country) sits right after the domestic third-party-provision rule (Article 27) and adds a layer on top: if the recipient is **outside Japan**, consent alone is not enough — you must also **disclose, before asking**, information about the destination country and the recipient's safeguards.
 
-The 令和8年 (2026) amendment left the **core of Article 28 unchanged** — only cross-reference wording was tidied up — so what follows is current law. (Japan reviews the APPI on a roughly three-year cycle; the transfer mechanism has been stable since the 2020 rewrite.)
+No 2026 amendment had been shown enacted or in force at the time this lesson was last checked: the PPC decided a reform policy under the triennial review on **9 January 2026**, and a policy decision is not an enacted amendment. What follows therefore describes the **Article 28 core as stable since the 2020 rewrite** (in force April 2022), pending verification of an enacted text at the PPC — not a 2026 amendment. (Japan reviews the APPI on a roughly three-year cycle.)
 
 @@text
 ## The rule (Article 28(1))
@@ -13,8 +13,8 @@ When a 個人情報取扱事業者 provides **個人データ** (personal data) 
 
 Two things are *outside* the consent requirement:
 
-1. **同等水準国 (equivalent-level countries)** — foreign countries designated by PPC rule as having a protection level **equivalent to Japan's**. Currently this is **only the EU/EEA and the UK**, via the Japan–EU mutual adequacy arrangement (January 2019) and the UK's subsequent inclusion. Data flowing to the EU/UK needs **no Article 28 consent**.
-2. **基準適合体制 (system meeting standards / 相当措置)** — a foreign third party that has **established a system meeting PPC-rule standards equivalent to Japan's security-management measures** (the substance of Articles 20–22: security control, supervision, etc.). If the recipient has this 基準適合体制, the consent requirement is lifted. This is Japan's functional analogue of GDPR's SCCs — the mechanism by which a foreign processor (or partner) can lawfully receive data **without per-user consent**.
+1. **同等水準国 (equivalent-level countries)** — foreign countries designated by PPC rule as having a protection level **equivalent to Japan's**. As checked on 2026-12-21 this was **the EU/EEA and the UK**, via the Japan–EU mutual adequacy arrangement (January 2019) and the UK's subsequent inclusion — re-check the current PPC designation list before relying on it. Data flowing to a designated country needs **no Article 28 consent**; purpose limits, records, and processor supervision still apply.
+2. **基準適合体制 (system meeting standards / 相当措置)** — a foreign third party that has **established a system meeting PPC-rule standards equivalent to Japan's security-management measures** (the substance of Articles 20–22: security control, supervision, etc.). The consent requirement is lifted **only where the recipient's system actually meets those standards** and that basis is documented — it is not a label a recipient can claim. This is Japan's functional analogue of GDPR's SCCs — the mechanism by which a foreign processor (or partner) can lawfully receive data **without per-user consent**, subject to that confirmation.
 
 @@text
 ## The disclosure duty (Article 28(2)) — the part everyone forgets
@@ -30,7 +30,7 @@ This is a **pre-consent transparency step**, not a post-hoc notice. A consent ob
 @@text
 ## 委託 (entrustment) to a foreign cloud — the nuance
 
-When the foreign recipient is a **pure processor** — a 委託先 (e.g. a hyperscale cloud) that stores/processes **only on your instructions** and never uses the data for its own purposes — the analysis shifts: it is not a "third party" receiving data for its own ends, so the full Article 28 consent-and-disclosure regime is not the operative frame. Instead you rely on **委託 supervision (Article 25)** and must ensure **equivalent-level protection** of the data abroad, documented. The 基準適合体制 route exists precisely so foreign recipients can *demonstrate* that equivalent protection.
+When the foreign recipient is a **pure processor** — a 委託先 (e.g. a hyperscale cloud) that stores/processes **only on your instructions** and never uses the data for its own purposes — the analysis shifts: it is not a "third party" receiving data for its own ends, so the full Article 28 consent-and-disclosure regime is not the operative frame. Instead you rely on **委託 supervision (Article 25)** and must ensure and **document equivalent-level protection** of the data abroad; the 基準適合体制 route exists precisely so foreign recipients can *demonstrate* that equivalent protection. This is a qualified branch, not an "allow": purpose limits (Articles 17–18), supervision, records, and equivalent-protection confirmation **survive** first-party/server-side handling, and if the recipient exceeds your instructions or uses the data for its own purposes, the Article 28 consent-and-disclosure frame returns.
 
 The strict frame bites when the foreign party **uses the data for its own purposes** — a US analytics vendor building its own audience graphs, a global SaaS that mines your customers' data, an ad platform receiving your personal data. There, Article 28(1) consent + Article 28(2) disclosure apply in full (unless adequacy or 基準適合体制).
 
@@ -41,7 +41,7 @@ For a global service with Japanese users, the cross-border decision tree per dat
 
 1. **Is it 個人データ (personal data)?** If it is only 個人関連情報 (a standalone cookie ID), Article 28 does **not** apply — only 外部送信規律 notice (and Article 31 if matched). *This is why GA is usually a notice problem, not an Article 28 problem.*
 2. **Is the recipient foreign?** If domestic, Article 28 is irrelevant (but Articles 27/18 still apply).
-3. **Adequate country (EU/UK) or 基準適合体制?** → no Article 28 consent needed. Document the basis.
+3. **Adequate country (EU/UK, as checked 2026-12-21) or a confirmed 基準適合体制?** → no Article 28 consent needed. Document the basis — and purpose limits, supervision, and records still apply.
 4. **Otherwise** → run a **consent flow that first shows the Article 28(2) disclosure** (country, system, recipient measures), then captures specific consent to foreign provision. Record it (Article 29/30).
 
 @@quiz
@@ -70,11 +70,11 @@ What is 基準適合体制 (system meeting standards)?
 
 @@quiz
 A pure foreign cloud processor (委託先) that stores data only on your instructions, never for its own purposes, is primarily governed by…
-* Entrustment supervision (Art. 25) + ensuring equivalent-level protection abroad — not the full Article 28 consent-and-disclosure frame
+* Entrustment supervision (Art. 25) + documented equivalent-level protection abroad — not the full Article 28 consent-and-disclosure frame, but purpose, supervision, and record duties survive
 - Article 28 consent + disclosure, exactly like any third party
 - No rules at all
 - Only 外部送信規律
-? When the foreign party is a pure processor that does not use data for its own ends, the frame shifts to 委託 supervision and equivalent-protection assurance (often evidenced via 基準適合体制). The strict consent+disclosure frame targets foreign parties using data for their own purposes.
+? When the foreign party is a pure processor that does not use data for its own ends, the frame shifts to 委託 supervision and documented equivalent-protection assurance (often evidenced via 基準適合体制). Purpose, supervision, and record duties survive; the strict consent+disclosure frame returns if the recipient exceeds instructions or uses data for its own purposes.
 
 @@drill
 Name the three items that must be disclosed BEFORE obtaining Article 28 consent.
@@ -91,19 +91,20 @@ Give two routes that avoid the Article 28 per-user consent requirement for a for
 
 @@flashcards
 第28条 (Article 28) :: provision of personal data to a third party in a FOREIGN country requires prior consent SPECIFIC to foreign provision — plus pre-consent disclosure (Art. 28(2)) — unless an exception applies.
-同等水準国 (equivalent-level country) :: foreign countries with Japan-equivalent protection, designated by PPC rule. Currently ONLY the EU/EEA and UK (Japan–EU mutual adequacy 2019 + UK). No Article 28 consent needed.
-基準適合体制 (system meeting standards) :: a foreign recipient's system meeting PPC-rule standards equivalent to Japan's security measures (substance of Arts. 20–22). Lifts the consent requirement — Japan's SCC-like route for foreign processors/partners.
+同等水準国 (equivalent-level country) :: foreign countries with Japan-equivalent protection, designated by PPC rule. As checked 2026-12-21: the EU/EEA and UK (Japan–EU mutual adequacy 2019 + UK) — re-check the PPC list. No Article 28 consent needed; purpose/record/supervision duties still apply.
+基準適合体制 (system meeting standards) :: a foreign recipient's system meeting PPC-rule standards equivalent to Japan's security measures (substance of Arts. 20–22). Lifts the consent requirement only where the system actually meets the standards and the basis is documented — Japan's SCC-like route for foreign processors/partners.
 第28条第2項 (pre-consent disclosure) :: BEFORE consent, disclose (1) destination country name, (2) that country's protection system, (3) the recipient's safeguards. A consent obtained without this is defective.
-委託と越境 (entrustment & cross-border) :: a PURE foreign processor (uses data only on your instructions) is governed by 委託 supervision (Art. 25) + equivalent-protection assurance, not the full Art. 28 consent frame. The strict frame targets foreign parties using data for their OWN purposes.
+委託と越境 (entrustment & cross-border) :: a PURE foreign processor (uses data only on your instructions) is governed by 委託 supervision (Art. 25) + documented equivalent-protection assurance, not the full Art. 28 consent frame. Purpose, supervision, and records survive; the strict frame targets foreign parties using data for their OWN purposes or exceeding instructions.
 個人関連情報の越境 :: a standalone cookie ID (個人関連情報, not 個人データ) does NOT trigger Article 28 — only 外部送信規律 notice (and Art. 31 if matched). This is why GA is a notice problem, not an Art. 28 problem.
 特定同意 (specific consent) :: Article 28 consent must be specifically "consent to provision to a foreign third party" — generic consent is insufficient.
-令和8年改正 (2026) :: the 2026 amendment left the CORE of Article 28 unchanged (only cross-reference wording tidied) — the consent + adequacy + 基準適合体制 + disclosure structure is current law.
+三周期レビュー (triennial review) :: PPC decided a reform policy on 9 Jan 2026; no 2026 amendment had been shown enacted or in force at the 2026-12-21 check. The Article 28 consent + adequacy + 基準適合体制 + disclosure structure taught here is the 2020-rewrite core, pending verification of an enacted text.
 
 @@exercise The Article 28 transfer gate
 Write `canTransfer(t)` — the cross-border decision for one data flow. `t` has flags `{ isPersonalData, toForeign, adequate, equivalentSystem, consentGiven, disclosureGiven }` (booleans, missing → false). Return `{ allowed, needsConsent, needsDisclosure }`:
 - If it is **not personal data** OR **not foreign** → Article 28 doesn't apply: `{ allowed: true, needsConsent: false, needsDisclosure: false }`.
 - If it **is personal data to a foreign country** AND (`adequate` OR `equivalentSystem`) → no consent needed: `{ allowed: true, needsConsent: false, needsDisclosure: false }`.
 - Otherwise → consent AND disclosure are both required; `allowed` is `true` only when **both** `consentGiven` and `disclosureGiven` are true. (`needsConsent`/`needsDisclosure` are `true`.)
+This exercise models only the Article 28 gate. It does not model 委託 supervision, purpose limits (Arts. 17–18), record-keeping, or the equivalent-protection confirmation that survive the "no consent" branches above.
 @@starter
 function canTransfer(t) {
   throw new Error("TODO: implement canTransfer");
@@ -140,3 +141,8 @@ function canTransfer(t) {
 - **CMP設計**：越境フローごとに「個人データか？→外国か？→同等水準/基準適合体制か？→でなければ情報提供＋特定同意」の分岐を実装し、記録（第29条/第30条）を残す。
 
 Next: 匿名加工情報 & 仮名加工情報 — the two "processed information" categories that decide what data you can freely move versus what must stay internal.
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. PPC homepage (ppc.go.jp/en): triennial-review reform policy decided 9 January 2026; latest consolidated APPI text listed was 2 March 2023 (as of 1 April 2023) — no 2026 amendment promulgation or entry into force was shown, so Article 28 is taught as the 2020-rewrite core, not as a 2026 amendment. Adequacy (EU/EEA, UK) and 基準適合体制 standards should be re-checked against current PPC rules/designations before use. Paragraph-level citations in this lesson should be confirmed against the PPC English consolidated text and the e-Gov law library.

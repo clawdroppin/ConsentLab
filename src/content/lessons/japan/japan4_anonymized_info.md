@@ -7,7 +7,7 @@ Japan's 2020 rewrite added two special "processed information" categories that s
 @@text
 ## 匿名加工情報 (anonymously processed information) — Articles 2(6), 43–46
 
-**Definition:** personal information processed so that **a specific individual cannot be identified** AND **the original information cannot be restored** (Article 2(6)). Because it is no longer 個人情報, it **can be provided to third parties — even sold — without consent.** That is the whole point: a lawful, consent-free data-movement channel.
+**Definition:** personal information processed so that **a specific individual cannot be identified** AND **the original information cannot be restored** (Article 2(6)). Because it is no longer 個人情報, it **can be provided to third parties — even sold — without consent, subject to the Article 43 conditions below** (appropriate processing, security control, item publication, disclosure on provision, and no re-identification). That is the whole point: a lawful, consent-free data-movement channel — not an unconditional one.
 
 But it is heavily conditioned (Article 43):
 
@@ -26,12 +26,12 @@ But it is heavily conditioned (Article 43):
 
 **What it unlocks (the deal):** because re-identification remains possible *within your own walls*, the law relaxes the **purpose** rules for **internal** use:
 
-- **利用目的の変更制限が外れる (Art. 17(2) lifted, Art. 41(4)/(9)):** you may **change the purpose of use** for internal analysis/AI training — you only need to **公表 (publicize)** the new purpose, **no individual notice** required. This is the killer feature: it lets you repurpose years of accumulated data for analytics without re-consenting everyone.
-- **Exempt from 漏えい報告 (Art. 26) and 開示・利用停止請求対応 (Arts. 32–39)** (Art. 41(9)) — lighter operational burden.
+- **利用目的の変更制限が外れる (Art. 17(2) lifted, Art. 41 — paragraph split between Art. 41(4) and Art. 41(9) UNVERIFIED at paragraph level in the 2026-12-21 re-check; confirm against the PPC consolidated text):** you may **change the purpose of use** for internal analysis/AI training — you only need to **公表 (publicize)** the new purpose, **no individual notice** required. This is the killer feature: it lets you repurpose years of accumulated data for analytics without re-consenting everyone.
+- **Exempt from 漏えい報告 (Art. 26) and 開示・利用停止請求対応 (Arts. 32–39)** (Art. 41 — same paragraph-level caveat) — lighter operational burden.
 
 **What it forbids (the price):**
 
-- **第三者提供禁止 (no third-party provision, Art. 41(6)/42(1))** — except 委託 (entrustment), 事業承継 (succession), 共同利用 (joint use). **You cannot hand 仮名加工情報 to a third party for their own use.** Even prior consent does not change this.
+- **第三者提供禁止 (no third-party provision, Art. 41(6)/42(1))** — except 委託 (entrustment), 事業承継 (succession), and 共同利用 (joint use) within their own conditions. **You cannot hand 仮名加工情報 to a third party for their own use, and prior consent does not cure a provision outside those exceptions.**
 - **再識別禁止 (no re-identification, Art. 41(7)).**
 - **本人への連絡禁止 (no contacting the individual** by phone/DM/visit for that person, Art. 41(8)).
 
@@ -44,7 +44,7 @@ But it is heavily conditioned (Article 43):
 | Goal | 個人情報 (raw) | 仮名加工情報 | 匿名加工情報 |
 |---|---|---|---|
 | Internal analysis, purpose change | ✗ (Art. 17(2) blocks change) | ✓ (publicize new purpose) | ✓ |
-| Provide/sell to a third party | only with consent (Art. 27) | ✗ (Art. 41(6) forbids) | ✓ (publicize + disclose, Art. 43(4)) |
+| Provide/sell to a third party | consent or another Art. 27 exception (Art. 27) | ✗ (Art. 41(6) forbids, except 委託/共同利用/事業承継) | ✓ (publicize + disclose, Art. 43(4)) |
 | Contact the individual | ✓ | ✗ (Art. 41(8)) | n/a (no individual) |
 
 Two more practical notes:
@@ -58,7 +58,7 @@ A company wants to SELL a customer-behavior dataset to a third party. Which form
 - 仮名加工情報 (pseudonymously processed information)
 - Raw 個人情報 with a privacy-policy update
 - Any form, as long as names are removed
-? Article 41(6)/42(1) forbid providing 仮名加工情報 to third parties. Only 匿名加工情報 (Art. 43) can move externally — and only with item publication + explicit disclosure to the recipient.
+? Article 41(6)/42(1) forbid providing 仮名加工情報 to third parties for their own use (委託/共同利用/事業承継 excepted). For processed-form data, only 匿名加工情報 (Art. 43) can move externally — and only with item publication + explicit disclosure to the recipient. Raw 個人情報 can also move externally, but only with consent or another Art. 27 exception.
 
 @@quiz
 What does 仮名加工情報 uniquely unlock that raw 個人情報 does not?
@@ -66,7 +66,7 @@ What does 仮名加工情報 uniquely unlock that raw 個人情報 does not?
 - Free third-party provision
 - Contacting users by phone for marketing
 - Avoiding all security obligations
-? Art. 41(4)/(9) lift the purpose-change restriction for internal use — publicize the new purpose, no re-consent. That is the trade: internal flexibility in exchange for no external provision + no re-identification + no contacting the individual.
+? Art. 41 lifts the purpose-change restriction for internal use — publicize the new purpose, no re-consent. The 41(4)/(9) paragraph split was unverified in the 2026-12-21 re-check, so cite Art. 41 generally until confirmed against the PPC consolidated text. That is the trade: internal flexibility in exchange for no external provision + no re-identification + no contacting the individual.
 
 @@quiz
 A team "anonymized" a dataset by masking the name column as a security measure. Is it 匿名加工情報?
@@ -105,7 +105,7 @@ State the trade-off of 仮名加工情報 (one freedom, three prohibitions).
 匿名加工情報 (anonymously processed info) :: info processed so individuals CANNOT be identified AND the original CANNOT be restored (Art. 2(6)). Not 個人情報 → can be provided/sold WITHOUT consent, with conditions (Arts. 43–46).
 仮名加工情報 (pseudonymously processed info) :: info not identifiable UNLESS matched with other info (Art. 2(5)). Usually still 個人情報 to its creator. Unlocks internal purpose changes; FORBIDS third-party provision.
 「外に出すなら匿名、社内なら仮名」 :: the one-line rule — external movement requires 匿名加工情報; internal analysis/AI can use 仮名加工情報.
-利用目的の変更 (purpose change) :: raw 個人情報 is locked to its original purpose (Art. 17(2)); 仮名加工情報 can be repurposed for internal analysis by merely PUBLICIZING the new purpose (Art. 41(4)/(9)) — no re-consent.
+利用目的の変更 (purpose change) :: raw 個人情報 is locked to its original purpose (Art. 17(2)); 仮名加工情報 can be repurposed for internal analysis by merely PUBLICIZING the new purpose (Art. 41; the 41(4)/(9) split was unverified at the 2026-12-21 check) — no re-consent.
 削除情報等 (deletion key) :: the deleted descriptions, 個人識別符号, and processing method behind a processed dataset. Must be security-controlled (Art. 41(2)) — if it leaks, re-identification = breach.
 識別行為の禁止 (no re-identification) :: 匿名加工情報 handlers must not match it against other info to identify anyone, nor acquire the deleted data (Art. 43(5)/45). Same spirit for 仮名加工情報 (Art. 41(7)).
 マスキング≠匿名加工 :: masking a field for security does NOT create 匿名加工情報 — you must process deliberately per rule-34 standards with that intent.
@@ -114,7 +114,7 @@ State the trade-off of 仮名加工情報 (one freedom, three prohibitions).
 @@exercise Route the data correctly
 Write `routeData(intent)` — decide whether a data flow is allowed under the 仮名/匿名 rules. `intent` = `{ goal, data, purposeChange, hasConsent }` where `goal` is `"internal"` or `"external"`, `data` is `"raw"`, `"pseudonymized"`, or `"anonymized"`. Return `{ allowed, basis }`. Rules:
 - **external:** `"anonymized"` → allowed (publicize + disclose). `"pseudonymized"` → **NOT allowed** (Art. 41(6)). `"raw"` → allowed only if `hasConsent` (Art. 27), else not allowed.
-- **internal:** `"raw"` → allowed only if NOT `purposeChange` (Art. 17(2) blocks repurposing raw data). `"pseudonymized"` → allowed (purpose change OK, Art. 41(9)). `"anonymized"` → allowed.
+- **internal:** `"raw"` → allowed only if NOT `purposeChange` (Art. 17(2) blocks repurposing raw data). `"pseudonymized"` → allowed (purpose change OK, Art. 41 — paragraph split unverified; see Sources below). `"anonymized"` → allowed.
 The verifier checks `routeData(...).allowed`.
 @@starter
 function routeData(intent) {
@@ -154,9 +154,14 @@ function routeData(intent) {
 
 - **匿名加工情報（第2条第6項・第43〜46条）**：特定個人を識別できず**復元もできない**よう加工した情報。**個人情報ではない** → **同意なしで第三者提供・販売可能**。ただし条件：適切な加工（規則34：記述等・個人識別符号・連結符号・特異な記述の削除）／削除情報等の安全管理／**項目の公表**／提供時の**匿名加工情報である旨の明示**／**識別行為の禁止**。
 - **仮名加工情報（第2条第5項・第41〜42条）**：**他の情報と照合しない限り**識別できないよう加工。作成者にとっては原則**まだ個人情報**。
-  - **得られる自由**：**利用目的の変更**が社内分析向けに可能（**公表のみ**でよく、個別通知不要・第17条第2項の制限が外れる）。漏えい報告・開示等への対応も除外。
+  - **得られる自由**：**利用目的の変更**が社内分析向けに可能（**公表のみ**でよく、個別通知不要・第17条第2項の制限が外れる。第41条の段落区分は2026-12-21時点で未検証）。漏えい報告・開示等への対応も除外。
   - **課される禁止**：**第三者提供禁止**（委託・共同利用・事業承継を除く）／**再識別禁止**／**本人への連絡禁止**。
 - **覚える一言**：**「外に出すなら匿名加工、社内だけなら仮名加工」**。
 - **注意**：単純なマスキングは匿名加工情報にならない（意図的に基準대로加工すること）。削除情報等（復元キー）の漏えいは再識別＝漏えい事故。仮名加工の**元データ**は同意があれば別途第三者提供可能。
 
 Next: pull it all together — building a **Japan-aware CMP** that slots 第28条/第31条/外部送信規律 into the same `decide()` engine you built for the EU/US, without copying EU blocking defaults.
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. PPC English consolidated APPI (latest listed 2 March 2023, as of 1 April 2023) and PPC guidelines/Q&A are the authoritative sources for Arts. 2(5)–(6), 41–46 and PPC rule 34. The Art. 41(4) vs Art. 41(9) paragraph split and the leak-report / disclosure-stop exemptions were **unverified at paragraph level** in that re-check — confirm against the consolidated text before citing a paragraph in production. No 2026 amendment had been shown enacted or in force at the check date (triennial-review reform policy decided 9 January 2026 only).

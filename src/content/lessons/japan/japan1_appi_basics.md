@@ -2,7 +2,7 @@
 @@concepts appi, ppc, kokujin-joho, third-party-provision, purpose-of-use, sensitive-data
 
 @@text
-If you work on consent for a service that touches Japanese users, Japan's rules will feel *familiar but inverted* from the EU set you learned earlier. The foundation is the **個人情報保護法** (Act on the Protection of Personal Information — **APPI**, 平成15年法律第57号), enforced by the **個人情報保護委員会** (Personal Information Protection Commission — **PPC**). The law was overhauled in 2020 (令和2年改正, in force April 2022) and amended again in 2026 (令和8年). It protects information about *living individuals* handled by a **個人情報取扱事業者** (a business operator handling personal information).
+If you work on consent for a service that touches Japanese users, Japan's rules will feel *familiar but inverted* from the EU set you learned earlier. The foundation is the **個人情報保護法** (Act on the Protection of Personal Information — **APPI**, 平成15年法律第57号), enforced by the **個人情報保護委員会** (Personal Information Protection Commission — **PPC**). The law was overhauled in 2020 (令和2年改正, in force April 2022). No 2026 amendment had been shown enacted or in force at the time this lesson was last checked: the Personal Information Protection Commission (PPC) decided a reform policy under the triennial review on 9 January 2026, and a policy decision is not an enacted amendment. Treat the text as the 2020 rewrite (in force April 2022) until an enacted 2026 text is verified at the PPC. It protects information about *living individuals* handled by a **個人情報取扱事業者** (a business operator handling personal information).
 
 The single most important idea — the one that surprises engineers coming from GDPR — is this: **APPI is built around *use* and *provision*, not around *storage*.** The EU's ePrivacy asks "may this cookie be *set/accessed*?" (prior consent). Japan asks "is this *use* within the declared purpose, and was this *provision* to a third party consented to?" Cookies themselves are barely regulated as such. Keep that sentence in mind; the rest of this track hangs on it.
 
@@ -45,13 +45,13 @@ Japan's "sensitive data" category is **要配慮個人情報** (Article 20): rac
 
 The core restriction: you may **not** provide **個人データ** (personal data — personal information organized for use, e.g. in a database) to a **第三者** (third party) **without prior consent** (Article 27(1)). The exceptions that matter to a consent engineer:
 
-- **委託 (outsourcing/entrustment)** — providing data to a processor *within the scope necessary* for your purpose is **not** "third-party provision" (Article 27(5)(i)). You must **supervise** the processor (Article 25), and the processor may **not** use or match the data for its own purposes.
+- **委託 (outsourcing/entrustment)** — providing data to a processor *within the scope necessary* for your purpose is **not** "third-party provision" (Article 27(5)(i) — paragraph number unverified at paragraph level in the 2026-12-21 re-check; confirm against the PPC consolidated text). Purpose limits (Articles 17–18), supervision (Article 25), and the bar on the processor using or matching the data for its own purposes **survive** the entrustment — "not third-party provision" does not mean unregulated.
 - **共同利用 (joint use)** — sharing within a defined group for a shared purpose, if you publicize the items/participants/purpose/responsible person in advance.
 - **事業承継 (business succession)** — M&A transfer.
 - **オプトアウト (opt-out) route** — Article 27(2): you *may* provide without consent if you (a) notify/make available the prescribed items and (b) **届出 (file)** with the PPC, and honor stop requests. This is *not* available for 要配慮個人情報 or data obtained by fraud or previously received via opt-out.
 - Statutory obligations, protection of life/body/property, public health, cooperation with government — all consent-free.
 
-Every provision to a third party must be **recorded** (Article 29: date, recipient name/address, items, method) and kept — generally **3 years** (or 1 year after the last provision, if a contract changed the retention period).
+Every provision to a third party must be **recorded** (Article 29: date, recipient name/address, items, method). The commonly cited retention figure — generally **3 years** (or 1 year after the last provision, if a contract changed the retention period) — was **unverified at paragraph level** in the 2026-12-21 re-check; confirm the Article 29 paragraph and retention rule against the PPC consolidated text before relying on the figure.
 
 @@quiz
 Under the APPI, a cookie ID stored on a user's device is by default…
@@ -145,3 +145,8 @@ function canProvide(p) {
 - 監督は**個人情報保護委員会（PPC）**。勧告→命令→命令違反に罰則（2020年改正で強化）。中小企業向けの任意認証が**P-MARK**。
 
 Next: how cookies, tracking and the 外部送信規律 actually work under Japanese law — and why "no cookie banner required" is usually the correct answer.
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. PPC homepage (ppc.go.jp/en): triennial-review reform policy decided 9 January 2026; latest consolidated APPI text listed was 2 March 2023 (as of 1 April 2023) — no 2026 amendment promulgation or entry into force was shown, so this lesson presents the 2020 rewrite as current law and the 2026 item as a policy decision only. Paragraph-level citations (e.g. Art. 27(5)(i), Art. 29 and its retention figure) were **unverified** in that re-check and should be confirmed against the PPC English consolidated text and the e-Gov law library before use in production. Statute: APPI (Act No. 57 of 2003), as overhauled in 2020.

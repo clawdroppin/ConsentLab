@@ -29,7 +29,7 @@ The structural twist that confuses everyone: **under Article 31, the *recipient*
 Two practical consequences:
 
 - **"委託" does not launder matching.** Q&A 7-41: a processor you entrusted with data may **not** match the data you gave it against data it separately obtained. So you cannot wrap a matching scheme in a "we just process for them" contract.
-- **No matching anticipated → no Article 31.** If the recipient genuinely will not treat the data as personal data (no linkage possible), Article 31 does not apply (Q&A 8-3/8-6) — judged *at the time of provision*, from the source's perspective.
+- **No matching anticipated → no Article 31.** If the recipient genuinely will not treat the data as personal data (no linkage possible), Article 31 does not apply (Q&A 8-3/8-6) — judged *at the time of provision*, from the source's perspective. That judgment does not excuse purpose limits (Arts. 17–18), the 外部送信 notice duty, or records; if matching is later anticipated or occurs, the Article 31 consent/confirmation route applies.
 
 @@text
 ## Lens 2 — 外部送信規律 (the external-transmission rule)
@@ -44,7 +44,7 @@ This is the rule that *feels* like a cookie law but isn't. The **外部送信規
 2. **同意取得** (obtain consent).
 3. **オプトアウト措置の提供** (offer an opt-out, publicized in advance).
 
-**The headline:** Japan chose **notice/publication as the baseline** — consent and opt-out are *alternatives*, not mandates. This is the exact opposite of ePrivacy/GDPR, where prior consent is the default and "we just published a policy" is not enough. A consent banner is *lawful and common* in Japan, but it is **not legally required** for the storage act itself.
+**The headline:** Japan chose **notice/publication as the baseline** — consent and opt-out are *alternatives*, not mandates. This is the exact opposite of ePrivacy/GDPR, where prior consent is the default and "we just published a policy" is not enough. A consent banner is *lawful and common* in Japan, but it is **not legally required for the 外部送信 storage/transmission act itself** (Article 31 matching and Article 28 personal-data transfers are separate consent triggers — see above and the next lesson).
 
 **Exemptions** (no notice needed): (a) information **necessary to provide the service** the user requested; (b) a **first-party identifier** the operator sends to its *own* server and gets sent back (the classic first-party cookie). Note the limits: third-party cookies are **not** exempt, and a first-party ID is **not** exempt if it travels with other user data or is forwarded to a third party. **Google Analytics cookies are NOT exempt** — they live on a first-party *domain* but are sent to Google's servers, so 外部送信規律 applies.
 
@@ -110,7 +110,7 @@ Give two situations where cookie data becomes 個人情報 rather than 個人関
 外部送信規律 :: 電気通信事業法 27-12 (in force June 2023, enforced by 総務省/MIC). Before sending a program that transmits user data externally: notify/publish (baseline), OR consent, OR offer opt-out. Notice-first, NOT consent-first.
 外部送信規律 — 対象外 :: a company selling its own goods, or a corporate homepage/blog, is not a 電気通信役務 → out of scope. SNS/search/news/video/map services (第三号事業) ARE in scope.
 外部送信規律 — 例外 :: (a) data necessary to provide the requested service; (b) a first-party ID sent back to your own server. Third-party cookies and GA are NOT exempt.
-GA in Japan :: Google Analytics cookies go to Google's servers → not first-party-exempt → 外部送信規律 notice required. But NOT blocked by default (unlike the EU).
+GA in Japan :: Google Analytics cookies go to Google's servers → not first-party-exempt → 外部送信規律 notice required for in-scope services (第三号事業). But NOT blocked by default (unlike the EU).
 委託と突合 (entrustment & matching) :: Q&A 7-41 — a processor (委託先) may NOT match entrusted data against data it separately obtained. You cannot launder a matching scheme through a 委託 contract.
 
 @@exercise The Japan cookie gate
@@ -151,3 +151,8 @@ function jpCookieGate(c) {
 - **結論**：日本では「Cookieバナー必須」ではない。GA等は**公表で足りる**。同意が本当に必要なのは**第31条の突合**・**第28条の越境（個人データ）**・**要配慮個人情報**の場合。
 
 Next: the cross-border rule (第28条) — the one place Japan's regime is genuinely strict, and the reason your US cloud stack needs a consent flow.
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. PPC Q&A / guidelines (Q8-1, Q7-41, Q8-3/8-6, guideline J.8.8.4) for cookie classification and Article 31; PPC homepage (ppc.go.jp/en) for the triennial-review reform policy decided 9 January 2026 (no 2026 amendment had been shown enacted or in force at the check date — APPI text taught here is the 2020-rewrite core). 外部送信規律: Telecommunications Business Act Art. 27-12 (2021 amendment, in force June 2023), MIC (総務省) — scope and exemptions should be re-checked against current MIC guidance. Paragraph-level APPI citations (Arts. 2(7), 30, 31) were **unverified** in that re-check and should be confirmed against the PPC English consolidated text and the e-Gov law library.
