@@ -42,12 +42,12 @@ const r2 = { consentId: "b", policyVersion: 3, prevHash: hash(JSON.stringify(r1)
 console.log("chain:", r1.consentId, "<-", r2.consentId, "| link:", r2.prevHash);
 ```
 
-**4. Expiry and retention.** Old consent is no consent — treat expired state as no state:
+**4. Expiry and retention.** `retentionMs` is a purpose-specific value from your policy/DPA schedule — there is no universal evidence-retention period. The US 12-month opt-out re-ask window and the 13-month TCF TC-string cap are different clocks and do not set `retentionMs`:
 
 ```javascript
 function expired(savedAt, now, retentionMs) { return now - savedAt > retentionMs; }
 const YEAR = 365 * 24 * 3600 * 1000;
-console.log("2-year-old receipt, 24-month retention:", expired(Date.now() - 2 * YEAR - 1000, Date.now(), 2 * YEAR));
+console.log("receipt older than its policy retention:", expired(Date.now() - 2 * YEAR - 1000, Date.now(), 2 * YEAR)); // illustrative policy value only
 ```
 
 **5. Fail closed when storage is blocked.** Safari ITP, private mode, enterprise policy — the banner must still work for the session:
@@ -84,8 +84,8 @@ The core function (Lab 's task) compares saved state against current policy:
 - No saved state → show banner (in opt-in regimes).
 - `saved.policyVersion < currentVersion` → re-prompt (purposes changed).
 - `saved.region` regime changed (user moved) → re-evaluate.
-- Opt-out regime: honor the preference for ≥12 months, then optionally re-ask.
-- Expired retention → treat as no state.
+- Opt-out regime: honor the preference for ≥12 months, then optionally re-ask — a US opt-out re-ask window only, not consent expiry (the 13-month TCF TC-string cap is a separate, TCF-only clock).
+- Expired retention → treat as no state, where "expired" means past the purpose-specific retention set by your policy/DPA — no universal period.
 
 ## Tamper-evidence, honestly
 
@@ -137,6 +137,7 @@ Storage event :: syncs consent across tabs via localStorage changes
 ITP :: Safari's Intelligent Tracking Prevention — assume client storage can vanish
 Server-side truth :: the audit record of record lives on the server, not in the browser
 Graceful degradation :: storage blocked → session-only consent, no persistence claims
+Three duration clocks :: 12 months = US opt-out re-ask only; 13 months = TCF TC-string cap; evidence retention = purpose-specific (policy/DPA)
 
 @@exercise Warm-up: Detect a version bump
 Consent is consent *to a policy version*. Write `needsReprompt(savedVersion, currentVersion)` that returns `true` when the saved version is strictly less than the current one (user consented to an older policy), `false` otherwise.
@@ -156,7 +157,7 @@ function needsReprompt(savedVersion, currentVersion) {
   return savedVersion < currentVersion;
 }
 @@exercise Warm-up: Has the opt-out window expired?
-The 12-month rule says an opt-out preference is honored until its expiry, then the user may be re-asked. Write `expiryPassed(now, optOutExpiry)` that returns `true` when `now >= optOutExpiry` (the window is over), `false` while still inside it.
+The US 12-month opt-out re-ask window (opt-out re-ask only, not consent expiry) says an opt-out preference is honored until its expiry, then the user may be re-asked. Write `expiryPassed(now, optOutExpiry)` that returns `true` when `now >= optOutExpiry` (the window is over), `false` while still inside it.
 @@starter
 function expiryPassed(now, optOutExpiry) {
   throw new Error("TODO: implement expiryPassed");

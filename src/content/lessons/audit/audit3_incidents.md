@@ -88,7 +88,7 @@ A **cookie wall** blocks content until consent. The EDPB and several DPAs (CNIL 
 - **Access/erasure**: map device/browser identifiers to consent records; support deletion requests with proof.
 - **Objection (Art. 21)**: legitimate-interests processing must honor objection — for cookies, objection ≈ opt-out; wire it to the same state machine.
 - **Portability (Art. 20)**: consent receipts are machine-readable by design (JSON) — that's portability-friendly.
-- **Do Not Sell/Share (CPRA)**: the 12-month rule (eng2/law3) — honor without login when tied to the device.
+- **Do Not Sell/Share (CPRA)**: the 12-month US opt-out re-ask window only (eng2/law3) — honor the opt-out for ≥12 months before re-asking, without login when tied to the device. Not consent expiry.
 
 ## The incident drill
 

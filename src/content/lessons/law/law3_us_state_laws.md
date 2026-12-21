@@ -15,7 +15,7 @@ console.log("default (no action):", mayProcess(null));
 console.log("after clicking 'Do Not Sell':", mayProcess("optout"));
 ```
 
-**2. The 12-month no-re-ask rule** — opt-out preferences must be honored before you may re-prompt:
+**2. The 12-month no-re-ask rule (US opt-out re-ask only)** — opt-out preferences must be honored before you may re-prompt. This is an opt-out re-ask window, not consent expiry:
 
 ```javascript
 function canReAsk(optOutAt, now) { return now - optOutAt >= 12 * 30 * 24 * 3600 * 1000; }
@@ -61,7 +61,7 @@ Engineering-relevant definitions — **sale and sharing are distinct**:
 - **Sharing** = disclosing PI to a third party for *cross-context behavioral advertising*, *whether or not* for monetary or other valuable consideration. No payment is needed for a transfer to be sharing.
 - They have **separate opt-outs** (the USP string carries separate sale and share flags). "Do Not Sell or Share" is one link covering both, not a merger of the two definitions: a transfer can be a sale, sharing, both, or neither. CPRA added *sharing* as an explicit opt-out target alongside sale; it did not collapse them into one concept.
 - **Sensitive PI** (SSN, precise geolocation, contents of communications, genetics, biometrics…) is governed under CPRA by the **Right to Limit Use of Sensitive PI**: a consumer may limit a business's use of sensitive PI to what is reasonably necessary to carry out the consumer's request or a business purpose the consumer would expect. That is **not a general opt-in / consent-to-collect rule** for sensitive PI in California — model Limit as its own control, separate from the sale/share opt-out. Other states use different sensitive-data mechanisms (several require consent for certain sensitive-data processing), so do not export California's Limit rule as a universal US opt-in.
-- **Do Not Sell or Share My Personal Information** link is mandatory for covered businesses that sell/share. It must honor opt-out preferences **for at least 12 months** (no re-asking inside that window — the origin of the 12-month rule you'll implement in Lab ).
+- **Do Not Sell or Share My Personal Information** link is mandatory for covered businesses that sell/share. It must honor opt-out preferences **for at least 12 months** (no re-asking inside that window — a US opt-out re-ask window only, not consent expiry; it does not set evidence retention, which is purpose-specific, or the TCF 13-month TC-string cap).
 - **GPC**: California law (AB 1222 via CPRA regs, effective 2023) requires businesses to **honor Global Privacy Control signals as valid opt-out requests**. By 2026 this is table stakes; ignoring GPC is an enforcement pattern.
 
 ## The other states (2026 snapshot)
@@ -75,7 +75,7 @@ Two structural differences from GDPR that shape the CMP:
 ## Opt-out mechanics that auditors check
 
 - Opt-out preference must apply to **all** sharing/sale destinations, not just the one clicked.
-- The preference must persist ≥12 months and be **respected without login** when tied to a device/browser (GPC-style).
+- The opt-out preference must persist ≥12 months before re-asking (opt-out re-ask window only, not consent expiry) and be **respected without login** when tied to a device/browser (GPC-style).
 - **Dark patterns are expressly banned** (Regulations §7060 etc.): you may not use misleading UI to manipulate an opt-out. Symmetry rules from Lab  apply with legal force.
 - Sensitive PI Limit must be a *separate* control from the general opt-out.
 
@@ -138,7 +138,7 @@ CCPA/CPRA :: California's opt-out privacy law — Know, Delete, Correct, Opt-out
 Sale vs Sharing :: distinct: sale = monetary or other valuable consideration; sharing = cross-context behavioral advertising, with or without consideration
 Sensitive PI :: CPRA Right to Limit Use of Sensitive PI — limit use to what is reasonably necessary; not a general opt-in, and separate from the sale/share opt-out
 Targeted-advertising opt-out :: Colorado-type state right (CO/CT/VA...), not a CCPA/CPRA core right
-12-month rule :: opt-out preferences honored ≥12 months before re-prompting
+12-month rule :: US opt-out re-ask window only — opt-out preferences honored ≥12 months before re-prompting; not consent expiry
 GPC in California :: AB 1222/CPRA regs — must treat GPC as valid opt-out
 Minor opt-in :: CA: prior authorization for sale/share under 16 (parental under 13); CT/DE/UT: targeted-advertising opt-in for known minors under 18 (CT also sale/profiling)
 Universal opt-out :: state laws recognizing GPC-style signals as binding
