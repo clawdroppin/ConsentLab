@@ -37,18 +37,22 @@ console.log("laptop B:", fakeCanvasHash("Apple M2", "15.3")); // OS bump -> diff
 console.log("Same GPU, same user — yet a new identifier. Fragile AND privacy-hostile.");
 ```
 
-**3. The ITP rules that changed everything.** Safari's Intelligent Tracking Prevention doesn't just block third-party cookies — it caps *all* script-writable storage for third-party content at 7 days unless the user interacted with it:
+**3. The ITP rules that changed everything.** Safari's Intelligent Tracking Prevention is versioned — the "7-day cap" belongs to one version, and it does not do what the old summaries claimed. Per WebKit's own ITP announcements:
+
+- **ITP 1.0 (2017):** no general 7-day cap. Domains classified as tracking domains were purged after 30 days without interaction, and HTML5 storage was partitioned.
+- **ITP 2.1 (2019):** a 7-day cap on *all* persistent `document.cookie` — first-party **and** third-party. First-party status and user interaction do not lift it.
+- **ITP 2.2:** 1-day cap for persistent cookies set after a cross-site-tracker navigation carrying a query string or fragment.
 
 ```javascript
-function itpDecision({ thirdParty, userInteraction, storageKind }) {
-  if (!thirdParty) return "allowed";                       // first-party: no ITP cap
-  if (userInteraction) return "allowed";                    // user clicked something: 24h+ grace
-  if (storageKind === "cookie") return "blocked";           // third-party cookies: dead
-  return "capped-7-days";                                   // localStorage/IndexedDB: capped
+function itpCookieCap({ version, firstParty, crossSiteTrackerNav }) {
+  if (version === "2.2" && crossSiteTrackerNav) return "1-day";
+  if (version === "2.1" || version === "2.2") return "7-days"; // first AND third party
+  return "no-general-7-day-cap"; // ITP 1.0
 }
-console.log(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "cookie" }));
-console.log(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "localStorage" }));
-console.log(itpDecision({ thirdParty: false, userInteraction: false, storageKind: "localStorage" }));
+console.log(itpCookieCap({ version: "2.1", firstParty: true, crossSiteTrackerNav: false })); // 7-days
+console.log(itpCookieCap({ version: "2.1", firstParty: false, crossSiteTrackerNav: false })); // 7-days
+console.log(itpCookieCap({ version: "2.2", firstParty: true, crossSiteTrackerNav: true }));  // 1-day
+console.log(itpCookieCap({ version: "1.0", firstParty: true, crossSiteTrackerNav: false }));  // no-general-7-day-cap
 ```
 
 **4. CHIPS: partitioning is the cookie's survival mechanism.** The `Partitioned` attribute keys a third-party cookie *per top-level site*, so an ad network can't build one cross-site profile from it:
@@ -62,7 +66,7 @@ console.log("note: SameSite=None REQUIRES Secure — browsers reject Partitioned
 
 ## First-party vs third-party: the only question that matters now
 
-Every modern browser treats these as different species. **First-party** storage (set by the site you're visiting) survives — with limits Safari is tightening. **Third-party** storage (set by an embedded ad/analytics domain) is blocked, capped or partitioned by default in Safari and Firefox, gated behind user choice in Chrome. The practical consequence for CMP engineering:
+Every modern browser treats these as different species. **First-party** storage (set by the site you're visiting) is not exempt from ITP: ITP 2.1 caps persistent first-party `document.cookie` at 7 days just like third-party cookies. **Third-party** storage (set by an embedded ad/analytics domain) is blocked, capped or partitioned by default in Safari and Firefox, gated behind user choice in Chrome. Party still matters — for partitioning and cross-site correlation — but it does not buy a persistent cookie a longer life in Safari. The practical consequence for CMP engineering:
 
 - Consent you collect *for a third party* must now also survive partitioning — a `Partitioned` cookie set on `ads.example` is invisible to `ads.example` when the user is on a *different* site.
 - "We block third-party cookies" is no longer a privacy achievement; it's table stakes. The real questions are: are you fingerprinting, are you partitioning, and does your consent receipt survive all three?
@@ -80,12 +84,12 @@ A script never writes a cookie, localStorage entry or any other storage — it j
 ? The article says "storage OR access to information" — reading the device is enough. This is why fingerprinting scripts must sit behind the CMP like any other tracker.
 
 @@quiz
-Safari ITP caps script-writable storage (localStorage, IndexedDB) used by third-party content without prior user interaction at:
-* 7 days — the data is wiped if not used within a week
-- 24 hours
-- 30 days
-- It is not capped, only third-party cookies are blocked
-? ITP's 7-day cap applies to ALL script-writable storage for non-interacted third-party content, not just cookies. User interaction extends the grace window.
+Under ITP 2.1, the 7-day cap on persistent `document.cookie` applies to:
+* All persistent cookies — first-party and third-party alike
+- Only third-party cookies; first-party cookies are exempt
+- Only third-party cookies set before any user interaction; interaction lifts the cap
+- Only cookies set by domains classified as trackers
+? ITP 2.1 (2019) capped ALL persistent document.cookie at 7 days, regardless of party. The 30-day purge applied to classified domains under ITP 1.0, and ITP 2.2 tightens the cap to 1 day after a cross-site-tracker navigation with a query string or fragment.
 
 @@quiz
 What does the `Partitioned` attribute on a cookie do?
@@ -105,8 +109,10 @@ Write the complete `Set-Cookie` attribute string (name=value included, no "Set-C
 @@flashcards
 fingerprinting :: identifying a device by combining browser/hardware signals (GPU, fonts, screen) instead of storing a cookie
 ePrivacy Art. 5(3) :: consent required for ANY access to information on the device — fingerprinting included, not just storage
-ITP :: Safari's Intelligent Tracking Prevention — blocks third-party cookies, caps script-writable third-party storage at 7 days
-7-day cap :: ITP limit on localStorage/IndexedDB for third-party content without user interaction
+ITP :: Safari's Intelligent Tracking Prevention — versioned cookie/storage rules (see ITP 1.0 / 2.1 / 2.2)
+ITP 1.0 :: 2017 — no general 7-day cap; classified tracking domains purged after 30 days without interaction, HTML5 storage partitioned
+ITP 2.1 :: 2019 — 7-day cap on ALL persistent document.cookie, first-party and third-party
+ITP 2.2 :: 1-day cap for persistent cookies set after a cross-site-tracker navigation with a query string or fragment
 CHIPS :: Cookies Having Independent Partitioned State — the Partitioned cookie attribute, Chromium's partitioning mechanism
 Partitioned :: cookie attribute keying storage per top-level site; requires Secure and SameSite=None
 Storage Access API :: Safari's mechanism for embedded third-party content to request access to its own blocked storage — after prior user interaction
@@ -132,24 +138,25 @@ function fingerprintScore(signals) {
   if (total < 25) return "moderate";
   return "high";
 }
-@@exercise The ITP decision engine
-Safari ITP decides storage fate from three facts. Write `itpDecision({ thirdParty, userInteraction, storageKind })` returning `"allowed"`, `"blocked"` or `"capped-7-days"`: first-party is always allowed; third-party cookies without user interaction are blocked; third-party non-cookie storage without user interaction is capped; anything with user interaction is allowed.
+@@exercise The ITP cookie-cap engine
+Safari ITP caps persistent `document.cookie` by version — not by party or interaction. Write `itpCookieCap({ version, firstParty, crossSiteTrackerNav })` returning `"1-day"`, `"7-days"` or `"no-general-cap"`: ITP 1.0 has no general 7-day cap; ITP 2.1 and 2.2 cap persistent cookies at 7 days whether first- or third-party; under ITP 2.2, a cookie set after a cross-site-tracker navigation with a query string or fragment is capped at 1 day (`crossSiteTrackerNav: true` marks that case).
 @@starter
-function itpDecision(ctx) {
-  throw new Error("TODO: implement itpDecision");
+function itpCookieCap(ctx) {
+  throw new Error("TODO: implement itpCookieCap");
 }
 @@tests
-check(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "cookie" }), "blocked", "3P cookie, no interaction = blocked");
-check(itpDecision({ thirdParty: true, userInteraction: false, storageKind: "localStorage" }), "capped-7-days", "3P localStorage = capped");
-check(itpDecision({ thirdParty: true, userInteraction: true, storageKind: "cookie" }), "allowed", "user interaction unblocks");
-check(itpDecision({ thirdParty: false, userInteraction: false, storageKind: "cookie" }), "allowed", "first-party untouched");
+check(itpCookieCap({ version: "1.0", firstParty: true, crossSiteTrackerNav: false }), "no-general-cap", "ITP 1.0 has no general 7-day cap");
+check(itpCookieCap({ version: "2.1", firstParty: true, crossSiteTrackerNav: false }), "7-days", "2.1 caps first-party cookies too");
+check(itpCookieCap({ version: "2.1", firstParty: false, crossSiteTrackerNav: false }), "7-days", "2.1 caps third-party cookies");
+check(itpCookieCap({ version: "2.2", firstParty: true, crossSiteTrackerNav: false }), "7-days", "2.2 ordinary persistent cookie = 7 days");
+check(itpCookieCap({ version: "2.2", firstParty: true, crossSiteTrackerNav: true }), "1-day", "2.2 after cross-site-tracker navigation = 1 day");
 @@hint
-Check `thirdParty` first. If it's false, return "allowed" immediately. If `userInteraction` is true, also "allowed". Otherwise branch on `storageKind === "cookie"`.
+Check the 2.2 tracker-navigation case first (it overrides the 7-day cap), then any 2.1/2.2 version returns "7-days" — `firstParty` never lifts the cap. Anything else is ITP 1.0.
 @@solution
-function itpDecision(ctx) {
-  if (!ctx.thirdParty) return "allowed";
-  if (ctx.userInteraction) return "allowed";
-  return ctx.storageKind === "cookie" ? "blocked" : "capped-7-days";
+function itpCookieCap(ctx) {
+  if (ctx.version === "2.2" && ctx.crossSiteTrackerNav) return "1-day";
+  if (ctx.version === "2.1" || ctx.version === "2.2") return "7-days";
+  return "no-general-cap";
 }
 @@exercise Build a CHIPS-partitioned Set-Cookie
 Write `buildPartitionedCookie(name, value)` that returns the exact cookie string `"<name>=<value>; Max-Age=31536000; Secure; SameSite=None; Partitioned"` — one year, cross-site, partitioned. This is the header a partitioned third-party tracker must send.

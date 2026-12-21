@@ -88,9 +88,9 @@ A few related browser features — **CHIPS, the Storage Access API, FedCM, and P
 
 The lesson: **browser-vendor tracking policy is volatile; law is the durable constraint.** Build consent logic on legal requirements (opt-in/opt-out regimes), treat vendor APIs as pluggable adapters, and re-check their status before building on any of them.
 
-## Safari ITP & Firefox ETP (the constants)
+## Safari ITP & Firefox ETP
 
-- **Safari ITP**: caps website data at 7 days for script-writable storage, blocks cross-site tracking by default, partitions storage per site. Your consent persistence must not assume localStorage survives weeks in Safari.
+- **Safari ITP** (per WebKit's ITP announcements): **ITP 1.0** (2017) had no general 7-day cap — classified tracking domains were purged after 30 days without interaction and HTML5 storage was partitioned. **ITP 2.1** (2019) caps *all* persistent `document.cookie` at 7 days, first-party **and** third-party. **ITP 2.2** tightens that to a 1-day cap for persistent cookies set after a cross-site-tracker navigation carrying a query string or fragment. Do not assume a persistent first-party consent cookie survives longer than 7 days in Safari.
 - **Firefox ETP**: Enhanced Tracking Protection blocks known trackers by default (strict mode: all social trackers). "Blocked by browser" ≠ "blocked by your CMP" — audit logs must distinguish who blocked what (your sandbox's BLOCKED vs COOKIELESS PING states model this).
 
 ## The signal matrix a CMP reads
@@ -142,7 +142,7 @@ Visible confirmation :: California expects visible proof the opt-out signal was 
 Permissions-Policy :: server header denying browser features site-wide
 interest-cohort=() :: the defunct Permissions-Policy value that disabled the historical FLoC/Topics APIs
 Privacy Sandbox :: DEPRECATED/REMOVED former Google cookie-replacement API suite — privacysandbox.com is a historical archive (updated 2026-12-17); teach as history, not a live adapter
-ITP :: Safari's 7-day storage cap + cross-site blocking — persistence risk
+ITP :: Safari's Intelligent Tracking Prevention — ITP 2.1 caps ALL persistent document.cookie (first and third party) at 7 days; ITP 2.2 tightens to 1 day after cross-site-tracker navigation with a query/fragment — persistence risk
 
 @@exercise Warm-up: Is GPC active?
 GPC arrives on two channels: the JS property and the HTTP header. Write `isGpcActive(navGPC, secGPCHeader)` that returns `true` when `navGPC === true` OR `secGPCHeader === '1'`, `false` otherwise (note: `navGPC` may be `undefined`, and the header may be `undefined` or any other string).
