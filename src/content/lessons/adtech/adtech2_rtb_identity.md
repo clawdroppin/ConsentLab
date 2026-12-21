@@ -28,7 +28,11 @@ function bidRequest(userIds, consentGranted) {
 }
 console.log("EU, no consent:", bidRequest({ cookieId: "abc" }, false));
 console.log("EU, consented:", bidRequest({ cookieId: "abc" }, true));
-// no consent = contextual bidding: no user identifiers leave the page
+// Teaching simplification: one boolean stands in for several distinct gates
+// (see "One flag is not consent" below). And "no identifiers" is not "no
+// data": the bid request still discloses the page URL, IP, referrer, and
+// consent string itself — contextual bidding is identifier-free, not
+// disclosure-free.
 ```
 
 **3. Cookie syncs map IDs across vendors.** Each hop is a storage/access event — model the chain:
@@ -74,6 +78,17 @@ console.log(traceJourney().length, "processing activities to register in ROPA");
 
 What this means for consent: the bid request *is* a transfer of user-associated data to third parties. In EU, without consent, the bid request must carry no user identifiers (contextual only); with consent, it carries the identity graph. Your CMP's consent string/GPP section is literally a field in the bid request.
 
+## One flag is not consent
+
+A single `consentGranted` boolean — the shape of the code above — is a teaching simplification, and it misleads in four ways. Real gating is per-flow, per-purpose, and per-regime:
+
+- **Storage/access gate (ePrivacy):** each cookie set/read and each cookie sync needs consent *before it runs*, independently of what the auction later decides. A sync firing because "the user consented to marketing" while the sync's purpose was never granted is still a violation.
+- **Purpose/vendor gate (GDPR + TCF/GPP):** a bid request discloses identifiers to specific vendors for specific purposes. Consent to one purpose (say, measurement) does not authorize identifiers for targeting, and the consent string itself must accurately reflect the granular choices — not a global on/off.
+- **User-data transmission gate (Consent Mode `ad_user_data`):** sending hashed, user-provided data (email, phone) to a platform is a *distinct* switch from `ad_personalization` / `ad_storage`. Identity resolution on hashed PII needs both the identity-resolution purpose and this transmission switch; either one off means the hash stays home. A hash is pseudonymous personal data, not anonymized data, so this gate is a legal decision, not a technical nicety.
+- **Regime gate (US / Japan):** in the US this is usually an opt-out regime (sale/share, GPC) rather than EU-style prior consent, and in Japan it is notice-first for external sends with consent only for the Art. 31 matching use — the same bid request is governed three different ways depending on where the user is. There is no universal "consent gate" to flip.
+
+The filter exercise at the end encodes three of these gates (`personalization`, `identityResolution`, `userDataTransmission`) so the distinction is executable, not just prose. The audit view below follows the same rule: check each hop against *its own* gate.
+
 ## Cookie sync & the identity graph
 
 A **cookie sync** is a redirect chain that maps one vendor's ID to another's (your exchange ID ↔ DSP ID ↔ data-provider ID). The result is the **identity graph**: a many-to-one mapping of device/browser identifiers used for frequency capping, audience targeting, and cross-site retargeting.
@@ -87,7 +102,7 @@ Consent engineering implications:
 
 With Chrome's third-party cookie phasebacks (reversed in 2024-25, but state laws + Safari ITP + Firefox ETP keep pressure on):
 - **First-party context** wins: server-side tagging (adtech3) moves syncs behind your domain.
-- **Hashed PII** (email → SHA-256) becomes the stable key — which is why CAPI/enhanced conversions exist, and why *consent for user-data transmission* (ad_user_data in Consent Mode) is a distinct legal switch.
+- **Hashed PII** (email → SHA-256) becomes the stable key — which is why CAPI/enhanced conversions exist, and why *consent for user-data transmission* (ad_user_data in Consent Mode) is a distinct legal switch. Hashing does not anonymize: a SHA-256 of an email is still personal (pseudonymous) data, linkable by anyone who can guess the input, so it needs the same basis/consent discipline as the raw value — plus retention and access limits.
 - **Platform-cooked identity** (Google's signed IDs, Meta's) shifts power to platforms — a strategic reason CMPs must track which identity source a vendor uses.
 
 ## The audit view
@@ -100,7 +115,7 @@ In an RTB auction, what is the bid request from a consent perspective?
 - Purely anonymous network noise
 - A server-to-server call with no user data
 - A cookie set by the exchange
-? Bid requests carry identifiers and consent signals; in EU without consent they must be identifier-free (contextual only).
+? Bid requests carry identifiers and consent signals; in EU without consent they must be identifier-free (contextual only) — but still disclose page, IP, referrer, and the consent string, so contextual is not zero-disclosure. Which identifiers may go to which vendor for which purpose is a granular TCF/GPP decision, not one global flag.
 
 @@quiz
 Why are cookie syncs a consent problem in the EU?
@@ -116,7 +131,7 @@ After third-party cookie restrictions, what becomes the stable identity key for 
 - Third-party cookies, unchanged
 - The IP address alone
 - Nothing — measurement is impossible
-? Hashed PII + first-party/server-side identity replaced third-party cookies as the measurement backbone (CAPI, enhanced conversions).
+? Hashed PII + first-party/server-side identity replaced third-party cookies as the measurement backbone (CAPI, enhanced conversions). A hash of an email is still pseudonymous personal data — it needs its own basis/consent (the ad_user_data switch), not a free pass because it looks encoded.
 
 @@drill
 Name the three parties in a basic RTB chain (the side with the user's attention, the side buying, and the marketplace).
@@ -132,7 +147,8 @@ SSP :: supply-side platform — sells publisher inventory
 Cookie sync :: redirect chain mapping vendor IDs — storage/access, needs consent
 Identity graph :: many-to-one mapping of identifiers used for targeting/frequency
 Identity resolution :: vendor rebuilding identity post-3rd-party-cookie (hashed email, first-party)
-Contextual bidding :: bid requests without user identifiers — the no-consent fallback
+Contextual bidding :: bid requests without user identifiers — the no-consent fallback; still sends page/IP/referrer/consent string
+ad_user_data :: distinct Consent Mode switch for transmitting hashed user-provided data — identity resolution needs it AND the identity purpose
 
 @@exercise Warm-up: Strip one identifier
 The bid-request filter removes fields without mutating the input. First, practice the strip: write `stripEmail(identifiers)` that takes `{ cookieId, emailHash, gpp }` and returns a NEW object identical to the input but WITHOUT the `emailHash` key. The input object must be unchanged.
@@ -174,26 +190,29 @@ function countIdentifiers(request) {
   return request.identifiers ? Object.keys(request.identifiers).length : 0;
 }
 @@exercise Write a bid-request consent filter
-Write `filterBidRequest(request, consent)` returning a *new* request object with user-identifying fields stripped when consent is missing. `request` = `{ site: 'shopdemo.example', identifiers: { cookieId: 'abc', emailHash: 'x', gpp: 'DBAENA' }, consentStrings: { tcf: 'CPxxx' } }`. `consent` = `{ personalization: boolean, identityResolution: boolean }`. Rules: if `!consent.personalization` → remove `identifiers` entirely (set to null) and remove `consentStrings.tcf`. If `consent.personalization && !consent.identityResolution` → keep `cookieId` and `gpp` but remove `emailHash`. Otherwise keep everything. Never mutate the input.
+Write `filterBidRequest(request, consent)` returning a *new* request object with user-identifying fields stripped when consent is missing. `request` = `{ site: 'shopdemo.example', identifiers: { cookieId: 'abc', emailHash: 'x', gpp: 'DBAENA' }, consentStrings: { tcf: 'CPxxx' } }`. `consent` = `{ personalization: boolean, identityResolution: boolean, userDataTransmission: boolean }` — three distinct gates, not one: `personalization` is the purpose gate, `identityResolution` permits identity matching on the hash, and `userDataTransmission` (Consent Mode `ad_user_data`) permits sending hashed user-provided data at all. Rules: if `!consent.personalization` → remove `identifiers` entirely (set to null) and remove `consentStrings.tcf`. Otherwise keep `cookieId` and `gpp`, but remove `emailHash` when `!consent.identityResolution` OR `!consent.userDataTransmission` — a hash needs both gates. Keep everything only when all three are true. Never mutate the input.
 @@starter
 function filterBidRequest(request, consent) {
   throw new Error("TODO: filterBidRequest");
 }
 @@tests
 const req = { site: 'shopdemo.example', identifiers: { cookieId: 'abc', emailHash: 'x', gpp: 'DBAENA' }, consentStrings: { tcf: 'CPxxx' } };
-const none = filterBidRequest(req, { personalization: false, identityResolution: false });
+const none = filterBidRequest(req, { personalization: false, identityResolution: false, userDataTransmission: false });
 check(none.identifiers, null, "no personalization strips identifiers");
 check(none.consentStrings.tcf, undefined, "tcf removed");
 check(req.identifiers.cookieId, 'abc', "input not mutated");
-const partial = filterBidRequest(req, { personalization: true, identityResolution: false });
+const partial = filterBidRequest(req, { personalization: true, identityResolution: false, userDataTransmission: true });
 check(partial.identifiers.cookieId, 'abc', "cookieId kept");
 check(partial.identifiers.gpp, 'DBAENA', "gpp kept");
-check(partial.identifiers.emailHash, undefined, "emailHash stripped");
-const full = filterBidRequest(req, { personalization: true, identityResolution: true });
-check(full.identifiers.emailHash, 'x', "emailHash kept");
+check(partial.identifiers.emailHash, undefined, "emailHash stripped without identityResolution");
+const noTransmission = filterBidRequest(req, { personalization: true, identityResolution: true, userDataTransmission: false });
+check(noTransmission.identifiers.cookieId, 'abc', "cookieId kept without userDataTransmission");
+check(noTransmission.identifiers.emailHash, undefined, "emailHash stripped without ad_user_data");
+const full = filterBidRequest(req, { personalization: true, identityResolution: true, userDataTransmission: true });
+check(full.identifiers.emailHash, 'x', "emailHash kept only when all three gates pass");
 check(full.consentStrings.tcf, 'CPxxx', "tcf kept");
 @@hint
-Deep-copy with spread; branch on the two consent flags; delete keys rather than mutating the original.
+Deep-copy with spread; branch on `personalization` first, then delete `emailHash` unless BOTH `identityResolution` and `userDataTransmission` are true. Never mutate the original.
 @@solution
 function filterBidRequest(request, consent) {
   const out = { ...request };
@@ -204,6 +223,6 @@ function filterBidRequest(request, consent) {
     return out;
   }
   out.identifiers = { ...request.identifiers };
-  if (!consent.identityResolution) delete out.identifiers.emailHash;
+  if (!consent.identityResolution || !consent.userDataTransmission) delete out.identifiers.emailHash;
   return out;
 }

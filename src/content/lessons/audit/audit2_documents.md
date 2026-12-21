@@ -3,6 +3,8 @@
 @@text
 Auditors don't just test behavior — they read documents. The three artifacts every organization must be able to produce (and a CMP engineer must understand deeply) are the **DPA** (Data Processing Agreement), the **ROPA** (Record of Processing Activities), and the **DPIA** (Data Protection Impact Assessment).
 
+> **Legal-review guardrail — read before you tick any box.** The code in this lesson reduces documents to booleans (`dpa: true`, a clause heading present, a row exists) because booleans are teachable. Real documents are not boolean-reducible: a clause heading with no operative content, a blank sub-processor list, a breach clause with no hours, a ROPA row that says "retention: per policy", or a DPIA that was never signed or reviewed can all look complete in a registry and fail in an audit or a dispute. A green checklist is *triage*, not a legal determination. Every example here needs review by the DPO or qualified counsel for the actual facts — controller/processor roles, the data involved, and the destination countries — before it is relied on. Where this lesson says "unlawful", read it as "unlawful *where the vendor is acting as a processor on your behalf*": a vendor acting as an independent controller for its own purposes needs a different instrument, and a vendor handling no personal data needs no DPA at all.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -60,6 +62,9 @@ console.log(firstBreak(["ROPA", "vendor list"]), "|", firstBreak(order));
 const requiredClauses = ["documented instructions", "sub-processor controls", "breach notification", "deletion/return", "transfer mechanism"];
 function dpaOk(contract) { return requiredClauses.every((c) => contract.clauses.includes(c)); }
 console.log(dpaOk({ clauses: ["documented instructions", "breach notification"] })); // false — incomplete
+// Screening only: a contract listing all five headings can still fail legal
+// review if the breach clause names no hours, the sub-processor list is blank,
+// or the deletion period is undefined. Presence is not sufficiency.
 ```
 
 ## DPA — Data Processing Agreement (Art. 28)
@@ -74,15 +79,19 @@ When a processor (your CMP vendor, analytics provider, cloud host) processes per
 - Deletion/return of data at end of service
 - International transfer mechanisms (SCCs/DPF — law2)
 
-**Trap**: a vendor without a DPA is an unlawful processor. Your vendor registry (Lab ) must track DPA status per vendor — it's a compliance field, not a nice-to-have.
+**Trap**: a vendor without a DPA is an unlawful processor *when it processes personal data on your behalf*. Your vendor registry must track DPA status per vendor — it's a compliance field, not a nice-to-have. But a `dpa: true` flag is only the first question: who signed it (the actual processing entity, or a parent?), is the sub-processor list named and current, does the breach clause give you a usable number of hours, and does the transfer mechanism match where data actually goes? Those are legal-review questions, not boolean ones. A vendor you have decided is an independent controller, or that handles no personal data, should be recorded as such with the reasoning — not forced into a DPA box.
 
 ## ROPA — Record of Processing Activities (Art. 30)
 
 The register of *all* processing activities: purposes, legal bases, categories of data, recipients, transfers, retention. For a cookie/consent stack, each cookie category is a row (or group of rows). The ROPA is the document that makes your category taxonomy *legally real* — and it's what a DPA asks for first ("show me your ROPA").
 
+Guardrail: a row is not a record. Retention must be a concrete period per purpose (not "per policy" with no date), recipients must name the actual vendors and sub-processors, and the ROPA must be current — a stale register that omits a vendor the CMP is loading is worse than an admitted gap. Art. 30(5) excuses some smaller, occasional, low-risk controllers from a full ROPA, but that exemption is a fact-specific judgment (and it does not remove accountability or the duty to be able to explain processing), so record *why* you claim it rather than assuming it.
+
 ## DPIA — Data Protection Impact Assessment (Art. 35)
 
 Required for high-risk processing (law2). A DPIA for a tracking stack answers: description of processing, necessity/proportionality assessment, risks to data subjects, mitigations (the CMP itself!), and DPO/authority consultation if residual risk is high. The DPIA is where you justify *why* you collect what you collect — and where over-collection gets caught and removed (minimization, law2).
+
+Guardrail: "we did a DPIA" is not the deliverable; the signed, dated assessment — with a documented threshold decision even when the answer is *no DPIA required*, a real necessity argument per purpose, and mitigations that are actually enforced — is. A DPIA that rubber-stamps every vendor, or that is never revisited when the stack changes, fails the same way a missing one does. The threshold judgment (Art. 35(3) and the EDPB criteria / national lists) needs legal or DPO review; the code above is a risk triage, not that judgment.
 
 ## The document triangle
 
@@ -121,6 +130,14 @@ A DPIA is mandatory when:
 - The company has employees
 ? Art. 35(3): high-risk processing triggers a DPIA. Cookie count is not the trigger; risk is.
 
+@@quiz
+A DPA lists all eight Art. 28 clause headings, but the breach clause names no notification hours, the sub-processor list is blank, and deletion is "when convenient". The registry shows `dpa: true`. What should happen?
+* Send it for legal/DPO review — headings present, substance missing; presence is not sufficiency
+- Approve it: all required headings are present
+- Delete the vendor: a DPA with any gap is automatically void
+- Treat the registry flag as proof for auditors
+? A checklist can only prove headings exist. Usable breach hours, a named sub-processor list, and a concrete deletion period are what make the clauses enforceable — and whether the document works for these facts is a legal-review question, not a boolean one.
+
 @@drill
 Name the three documents in the "document triangle" and one thing each proves (map/contracts/risk).
 = ROPA proves what is processed, DPA proves vendor obligations, DPIA proves risk assessment
@@ -136,6 +153,7 @@ Sub-processor :: a processor's processor — needs approval + flow-down obligati
 Breach notification :: controller must notify authority within 72h — contracts must enable it
 Document triangle :: ROPA (map) + DPA (contracts) + DPIA (risk)
 DPA as product feature :: for CMP vendors, the DPA template is a sales asset
+Presence is not sufficiency :: a clause heading or registry flag proves presence only; substance needs legal/DPO review
 
 @@exercise Warm-up: Does this vendor need a DPA?
 Art. 28 requires a written contract whenever a vendor processes personal data on your behalf. Write `needsDpa(vendor)` that returns `true` only when `vendor.processesPersonalData` is truthy AND `vendor.dpa` is falsy — otherwise `false`.
@@ -199,4 +217,34 @@ function checkVendor(vendor) {
     if (vendor.transferMechanism === 'none' || vendor.transferMechanism == null) issues.push('no transfer mechanism');
   }
   return { ok: issues.length === 0, issues };
+}
+@@exercise Presence is not sufficiency: route a DPA for legal review
+`checkVendor` above can only see booleans. Write `dpaNeedsReview(dpa)` that looks past them. `dpa` = `{ allClausesPresent: boolean, breachSlaHours: number|null, subProcessorList: 'named'|'blank'|'general-uncapped', retentionPeriod: string|null, legalReviewed: boolean }`. Return `{ needsReview: boolean, reasons: string[] }` with reasons in this exact order: `'missing clause'` when `!allClausesPresent`; `'no breach SLA hours'` when `breachSlaHours` is `null` or not a positive number; `'sub-processor list not named'` when `subProcessorList !== 'named'`; `'no concrete retention period'` when `retentionPeriod` is `null` or blank/whitespace; `'not legally reviewed'` when `legalReviewed` is not exactly `true`. `needsReview` is `true` whenever `reasons` is non-empty — a complete-looking DPA still needs review until a human has checked the substance.
+@@starter
+function dpaNeedsReview(dpa) {
+  throw new Error("TODO: dpaNeedsReview");
+}
+@@tests
+const solid = { allClausesPresent: true, breachSlaHours: 24, subProcessorList: 'named', retentionPeriod: '30 days after termination', legalReviewed: true };
+check(dpaNeedsReview(solid).needsReview, false, "substantive, reviewed DPA passes");
+check(JSON.stringify(dpaNeedsReview(solid).reasons), JSON.stringify([]), "no reasons for solid DPA");
+const headingsOnly = { allClausesPresent: true, breachSlaHours: null, subProcessorList: 'blank', retentionPeriod: 'when convenient', legalReviewed: false };
+check(dpaNeedsReview(headingsOnly).reasons.includes('no breach SLA hours'), true, "headings without hours flagged");
+check(dpaNeedsReview(headingsOnly).reasons.includes('sub-processor list not named'), true, "blank list flagged");
+check(dpaNeedsReview(headingsOnly).reasons.includes('not legally reviewed'), true, "unreviewed flagged");
+check(dpaNeedsReview(headingsOnly).needsReview, true, "headings-only DPA needs review");
+check(dpaNeedsReview({ ...solid, breachSlaHours: 0 }).reasons.includes('no breach SLA hours'), true, "zero hours is not an SLA");
+check(dpaNeedsReview({ ...solid, retentionPeriod: '  ' }).reasons.includes('no concrete retention period'), true, "blank retention flagged");
+check(dpaNeedsReview({ ...solid, allClausesPresent: false }).reasons[0], 'missing clause', "missing clause first");
+@@hint
+Collect reasons in the stated order, then set `needsReview` from whether any reason was collected. A positive-number check (`typeof === 'number' && > 0`) catches both `null` and `0`.
+@@solution
+function dpaNeedsReview(dpa) {
+  const reasons = [];
+  if (!dpa.allClausesPresent) reasons.push('missing clause');
+  if (typeof dpa.breachSlaHours !== 'number' || dpa.breachSlaHours <= 0) reasons.push('no breach SLA hours');
+  if (dpa.subProcessorList !== 'named') reasons.push('sub-processor list not named');
+  if (typeof dpa.retentionPeriod !== 'string' || !dpa.retentionPeriod.trim()) reasons.push('no concrete retention period');
+  if (dpa.legalReviewed !== true) reasons.push('not legally reviewed');
+  return { needsReview: reasons.length > 0, reasons };
 }
