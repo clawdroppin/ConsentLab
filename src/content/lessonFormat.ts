@@ -4,6 +4,7 @@
  * A lesson file is plain markdown interleaved with block markers:
  *   @@lesson <id> <Title>       — lesson header (id + display title)
  *   @@concepts a, b             — concept tags used for weak-topic routing
+ *   @@objectives                — learning objectives ("- " bullets) until the next marker; rendered under the title
  *   @@text                     — markdown prose until the next marker
  *   @@quiz                     — question line, then "* " correct / "- " wrong options, "? " explanation
  *   @@drill                    — prompt lines, "= " acceptable answers (any number), "? " explanation
@@ -29,6 +30,7 @@ export interface Lesson {
   id: string
   title: string
   concepts: string[]
+  objectives: string[]
   track: string // track folder id
   blocks: Block[]
 }
@@ -47,7 +49,8 @@ export function parseLesson(raw: string, track: string): Lesson {
   const concepts: string[] = []
   const blocks: Block[] = []
 
-  let mode: 'header' | 'text' | 'quiz' | 'drill' | 'flash' | 'exercise' | 'sub' = 'header'
+  let mode: 'header' | 'text' | 'quiz' | 'drill' | 'flash' | 'exercise' | 'sub' | 'objectives' = 'header'
+  const objectives: string[] = []
   let textBuf: string[] = []
   let quiz: QuizBlock | null = null
   let quizQ: string[] = []
@@ -138,6 +141,8 @@ export function parseLesson(raw: string, track: string): Lesson {
       } else if (marker === 'concepts') {
         concepts.push(...rest.split(',').map((c) => c.trim()).filter(Boolean))
         mode = 'header'
+      } else if (marker === 'objectives') {
+        mode = 'objectives'
       } else if (marker === 'text') {
         mode = 'text'
       } else if (marker === 'quiz') {
@@ -164,6 +169,12 @@ export function parseLesson(raw: string, track: string): Lesson {
         mode = 'sub'; subKey = 'solution'
       }
       // Unknown markers are ignored (forward-compatible).
+      continue
+    }
+
+    if (mode === 'objectives') {
+      if (line.startsWith('- ')) objectives.push(line.slice(2).trim())
+      else if (line.trim()) objectives.push(line.trim())
       continue
     }
 
@@ -205,5 +216,5 @@ export function parseLesson(raw: string, track: string): Lesson {
   if (mode === 'flash') flushFlash()
   flushEx()
 
-  return { id: id || track, title: title || 'Lesson', concepts, track, blocks }
+  return { id: id || track, title: title || 'Lesson', concepts, objectives, track, blocks }
 }

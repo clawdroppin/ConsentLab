@@ -1,5 +1,11 @@
 @@lesson law2_gdpr_principles Data Principles, DPIA, ROPA & Transfers
 @@concepts gdpr, minimization, dpia, ropa, transfers
+
+@@objectives
+- Apply the GDPR Article 5 principles and the distinct retention figures (TCF 13-month cap, US 12-month re-ask, purpose-specific retention) without conflating them.
+- Decide when a DPIA is mandatory, what a ROPA must contain, and run the legitimate-interests three-part test — including why it does not save most cookies.
+- Apply the Chapter V transfer rules and the Article 9 special-categories regime to a CMP design.
+
 @@text
 Consent is the visible tip; the rest of GDPR is the architecture underneath it. A CMP engineer who only understands banners fails audits — the auditor's checklist starts long before the cookie dialog.
 

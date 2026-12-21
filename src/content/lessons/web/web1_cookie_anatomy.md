@@ -1,5 +1,12 @@
 @@lesson web1 Cookie Anatomy & The Cookie Jar
 @@concepts cookies, http, same-site
+
+@@objectives
+- Explain what each Set-Cookie attribute (Max-Age, Expires, Secure, HttpOnly, SameSite, Partitioned) does and how it changes whether a cookie is stored, sent, or readable.
+- Distinguish session cookies from persistent cookies by browser-session end versus explicit expiry, and parse a Set-Cookie header into its attributes.
+- Explain why document.cookie can show fewer cookies than DevTools (HttpOnly, Secure, partitioning) and why consent receipts must respect cookie size limits.
+
+
 @@text
 Every consent decision you will ever engineer is, at the bottom, a fight over one HTTP header: `Set-Cookie`. Before you can design a CMP you need to know exactly what a cookie is made of and what each attribute does — because a banner that "blocks cookies" without understanding attributes blocks nothing.
 

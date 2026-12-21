@@ -1,5 +1,11 @@
 @@lesson eng6 Third-Party Embeds & Consent Facades
 @@concepts embeds, facades, youtube, fonts, recaptcha
+
+@@objectives
+- Decide first-party versus third-party from the embed URL's host (exact siteHost match, relative paths first-party, missing or malformed URLs fail closed) — never from a provider name.
+- State and implement facade obligations: purpose disclosed before the click, embed-scoped decision, recorded receipt, and revocation teardown — a click is not consent by itself.
+- Handle the special cases correctly: self-host Google Fonts, facade maps, and consent-gate or replace reCAPTCHA.
+
 @@text
 You built a perfect blocking engine. Then the content team drops in a YouTube video, a Google Map, a "Sign in with Google" button, and a reCAPTCHA — and every one of them is a third-party tracker you never classified, gated, or audited. **Embedded content is the tracking you didn't choose**, and it is one of the most common findings in real CMP audits: the network tab shows the embed's domain firing *before* any consent, setting cookies on render, with nobody on the team able to explain why.
 
@@ -244,3 +250,8 @@ function facadePlan(embed, siteHost) {
   if (isFirstParty(url)) return { loadsThirdParty: false, clickToLoad: false, src: url };
   return { loadsThirdParty: true, clickToLoad: true, src: null };
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. YouTube embed and Google Fonts documentation, ePrivacy Art. 5(3), and the GDPR personal-data analysis of render-time IP/User-Agent transfer. Provider embed behaviour (nocookie mode, fonts hosts, reCAPTCHA scoring) changes without notice — re-check current provider documentation and host behaviour.

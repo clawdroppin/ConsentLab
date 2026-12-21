@@ -1,5 +1,11 @@
 @@lesson eng3_consent_mode_v2 Google Consent Mode v2 & Revocation
 @@concepts consent-mode, gtag, google, revocation
+
+@@objectives
+- Dispatch the default-denied Consent Mode v2 payload before any Google tag loads, and map booleans to the four signals at the boundary.
+- Treat the category-to-signal mapping as a per-site teaching convention, with ad_user_data as a distinct decision not implied by marketing.
+- Handle revocation as a first-class update through one code path, and test Consent Mode behaviour without hitting real Google endpoints.
+
 @@text
 Consent Mode v2 is Google's protocol for making Google tags (gtag.js, Google Ads, GA4, Floodlight) respect consent *without* blocking the script download. It is a signal layer, not a legal requirement in itself: whether a given Google property must use it is a Google-policy question (check the current Google documentation for your property), and this course teaches the default-denied baseline for EEA/UK traffic as its house convention. With the signals set, denied tags fall back to cookieless pings and modeled conversions rather than firing with storage.
 
@@ -252,3 +258,8 @@ function consentModeUpdate(action) {
   }
   return ['consent', 'update', payload];
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. Google Consent Mode v2 documentation (gtag.js consent signals). Whether a given Google property must use Consent Mode is a Google-policy question — **check the current Google documentation** for your property; the default-denied EEA/UK baseline and the category-to-signal mapping taught here are course conventions, not protocol rules.

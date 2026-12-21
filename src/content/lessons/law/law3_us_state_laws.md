@@ -1,5 +1,11 @@
 @@lesson law3_us_state_laws CCPA/CPRA, GPC & the Opt-Out Patchwork
 @@concepts ccpa, gpc, optout, us-law
+
+@@objectives
+- Distinguish sale from sharing, and sensitive personal information (Right to Limit under CPRA) from a general opt-out, in US state law.
+- Resolve a US visitor's regime: state coverage, GPC as an applicable-state opt-out, minor opt-in ages (CA under 16 / under 13 parental, DE/CT/UT under 18), and re-ask windows.
+- Distinguish the CCPA/CPRA sale/share opt-out from Colorado-type targeted-advertising opt-outs.
+
 @@text
 The US has no single privacy law — it has a growing patchwork of state statutes, and the differences change your banner's *behavior*, not just its copy. This is the lesson where "opt-in vs opt-out" stops being a slogan and becomes a state machine.
 
@@ -236,3 +242,8 @@ function resolveUsObligation(visitor) {
   }
   return result;
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21** (2026 snapshot). CCPA/CPRA and state comprehensive laws as enacted; GPC treatment per California CPRA regulations (Title 11 CCR). State coverage, minor ages, and re-ask windows change by amendment — re-check the current state statutes and CPPA guidance before asserting a figure.

@@ -1,5 +1,11 @@
 @@lesson audit5 Vendor Due Diligence & DPAs
 @@concepts vendors, dpa, due-diligence
+
+@@objectives
+- Assess a vendor against Article 28 substance: SCCs with a TIA, correct signatory, named sub-processor list, breach SLA — headings are not sufficiency.
+- Rank vendors by risk (blocker, high, medium, low) from questionnaire evidence and route gaps to legal review.
+- State who notifies whom, and when, when a processor suffers a breach.
+
 @@text
 Every audit finding eventually points at a vendor list. Your consent receipt is stored by a CMP provider; your analytics run through a processor; your ad pixels fire from a dozen sub-processors. Under GDPR you are the **controller** — the vendor is the **processor** — and Art. 82 makes you liable for the *whole chain*. Vendor due diligence is not procurement paperwork; it is the part of your compliance program that decides whether the rest of it holds.
 

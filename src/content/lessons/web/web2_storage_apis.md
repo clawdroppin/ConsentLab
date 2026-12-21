@@ -1,5 +1,11 @@
 @@lesson web2 Storage APIs Beyond Cookies
 @@concepts storage, origins, partitioning
+
+@@objectives
+- Map the storage APIs (cookies, localStorage, sessionStorage, IndexedDB, Cache API, service workers) by origin scope and what survives a rejection.
+- Explain first-party partitioning and CHIPS, and why partitioned storage changes what a consent decision can promise.
+- Write a defensive consent writer that validates a receipt, falls back across storage sinks, and fails closed when storage is unavailable.
+
 @@text
 Cookies are not the only place state lives — and a 2026-compliant consent engine must reason about **all** of them, because "the user rejected marketing" means nothing if a tracker still wrote to IndexedDB or used a service worker cache.
 

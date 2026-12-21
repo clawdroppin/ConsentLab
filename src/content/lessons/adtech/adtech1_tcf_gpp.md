@@ -1,5 +1,11 @@
 @@lesson adtech1_tcf_gpp TCF v2.4, GPP & the Consent String Economy
 @@concepts tcf, gpp, iab, strings
+
+@@objectives
+- Keep the four layers apart: TCF consent string (Europe), GPP container, legacy 4-character USP, and the GPC browser signal.
+- Decode a TC string, enforce Purpose 1's vendor-consent gate, and apply the 13-month TC-string validity cap.
+- Interpret a legacy USP string such as 1YNN and explain why GPC in France does not override valid TCF consent.
+
 @@text
 The open web's consent economy runs on layered standardized signals: the **TCF consent string** (Europe), the **GPP string** (the container for US signals), the legacy 4-character **USP string**, and the **GPC** browser signal. These are separate layers with different formats and different legal force — conflating them is the most common US-signal bug. If you can tell them apart and read, emit, and debug each, you can operate any major CMP. This lesson is the decode ring.
 

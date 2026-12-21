@@ -1,5 +1,11 @@
 @@lesson adtech4_browser_signals GPC, Permissions-Policy & Privacy Sandbox
 @@concepts gpc, signals, privacy-sandbox, headers
+
+@@objectives
+- Resolve the GPC signal from both channels (Sec-GPC header and navigator globalPrivacyControl) and honour it as an opt-out in applicable states only.
+- Read Permissions-Policy and the ITP/ETP browser rules, and distinguish 'browser blocked it' from 'CMP blocked it' in an audit.
+- Treat Privacy Sandbox APIs as deprecated history, not a live adapter to plan around.
+
 @@text
 Beyond cookies, the browser itself is becoming a consent instrument. This lesson covers the signals a 2026 CMP must read and honor — and the ones coming that will reshape tracking again.
 
@@ -218,3 +224,8 @@ function resolveGpcSignals(navGPC, secGPCHeader, consentState) {
     badge: '',
   };
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. GPC per California CPRA regulations and the Sec-GPC / navigator signal; Permissions-Policy per the W3C specification; Privacy Sandbox status per privacysandbox.com (historical archive, updated 2026-12-17). A visible 'GPC honored' badge is a house convention — no visible-confirmation duty was verified in the 2026-12-21 re-check.

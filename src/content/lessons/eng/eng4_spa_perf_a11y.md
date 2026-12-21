@@ -1,5 +1,11 @@
 @@lesson eng4_spa_perf_a11y SPAs, Performance & Accessibility
 @@concepts spa, performance, a11y
+
+@@objectives
+- Keep consent state authoritative across SPA route changes so a later route never re-fires a denied tracker.
+- Budget the banner for performance and fail closed when the CMP script itself fails to load.
+- Audit a banner for accessibility: real buttons, labelled toggles, focus trap and restore, and AA contrast — failures that break consent validity.
+
 @@text
 The banner you built works on a static page. Now make it survive the three production realities that break naive implementations: client-side routing, page-weight budgets, and users who cannot see or click your beautiful banner.
 

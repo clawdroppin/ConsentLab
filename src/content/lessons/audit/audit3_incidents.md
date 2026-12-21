@@ -1,5 +1,11 @@
 @@lesson audit3_incidents Incidents, DSARs & Cookie Walls
 @@concepts incidents, dsar, cookie-walls, rights
+
+@@objectives
+- Run breach response under Articles 33–34: 72-hour notification from awareness, phased reporting, and when affected users must be told.
+- Route DSARs on the one-month clock (plus a notified two-month extension) to the right handling path.
+- Analyse cookie walls under the freely-given test, flagging the EDPB/CNIL parity formulation as unverified where this lesson says so.
+
 @@text
 Compliance isn't a launch checklist — it's an operating discipline. This lesson covers the three situations where a CMP engineer gets pulled into legal fire drills: data breaches, data subject requests, and cookie walls.
 
@@ -214,3 +220,8 @@ function routeDsar(request) {
   const route = routesByType[request.type] || [];
   return { route, slaHours };
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. GDPR Arts. 33–34 (breach notification), Art. 15–22 and the one-month DSAR clock, and the EDPB/CNIL cookie-wall line. The EDPB/CNIL one-click reject-parity sources could not be re-fetched in that check (**UNVERIFIED**) — defend the freely-given analysis (Art. 4(11), Recital 43) and re-check current guidance before citing a parity rule.

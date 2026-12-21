@@ -1,5 +1,11 @@
 @@lesson web5 Fingerprinting, ITP & The Post-Cookie Landscape
 @@concepts fingerprinting, itp, partitioning
+
+@@objectives
+- Distinguish first-party from third-party storage and apply the versioned ITP rules (ITP 1.0/2.1/2.2) without over-claiming a general 7-day cap.
+- Build a CHIPS Partitioned Set-Cookie and explain what partitioning does and does not guarantee.
+- Assess the Storage Access API as a consent-gated 'door key' and judge a fingerprint's uniqueness honestly.
+
 @@text
 Cookies are the polite, documented way browsers store state. The rude way is **fingerprinting**: collecting whatever a device *reveals for free* — screen size, fonts, GPU model, timezone, audio stack — and hashing it into a stable identifier that no banner, no Clear-Browsing-Data button and no incognito window can erase.
 

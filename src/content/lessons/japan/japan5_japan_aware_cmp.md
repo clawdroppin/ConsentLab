@@ -1,6 +1,12 @@
 @@lesson japan5_japan_aware_cmp Building a Japan-Aware CMP
 @@concepts japan-cmp, notice-first, article-31, article-28, records, p-mark
 
+@@objectives
+- Build a Japan-aware decide(): notice-first for GA-style external sends, consent only for Article 31 matching, Article 28 cross-border, and 要配慮個人情報.
+- Publish the notice, keep purpose discipline, and record the Japanese legal basis in every receipt.
+- Run the pitfall checklist in PR review and verify behaviour in the sandbox's JP mode without copying EU blocking defaults.
+
+
 @@text
 Everything so far converges here. You have a `decide()` engine (from the Engineering track) that routes a visitor to a regime and returns whether each tracker may run. For EU traffic it blocks non-essential tags pending opt-in; for US traffic it runs them and honors GPC/opt-out. **Japan is a third branch — and it is NOT the EU branch.** The single most expensive mistake a global team makes is wiring `regime === 'JP'` to the same prior-blocking logic as `regime === 'EU'`. Japan over-blocks storage (unnecessary UX + wrong legal framing) and *under*-handles the two things that actually require consent (Article 31 matching, Article 28 cross-border) and the thing that actually requires publication (外部送信規律). This lesson gives you the correct Japan branch.
 

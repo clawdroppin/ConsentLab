@@ -1,5 +1,11 @@
 @@lesson web3 Tracking Techniques & Fingerprinting
 @@concepts fingerprinting, trackers, detection
+
+@@objectives
+- Classify tracking techniques by mechanism (cookies, fingerprinting, CNAME cloaking, ETag/cache, server-side identifiers) and name the technique before blocking it.
+- Explain why fingerprinting defeats 'block all cookies' and why CNAME cloaking defeats domain blocklists.
+- Audit a page like an auditor: use network and storage evidence to spot analytics, marketing, and fingerprint-risk trackers.
+
 @@text
 A consent banner that only knows about "cookies" fails against half the tracking ecosystem. To audit or block anything, you must be able to **name the technique**. This lesson is the taxonomy of how visitors are actually identified.
 

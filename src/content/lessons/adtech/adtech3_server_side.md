@@ -1,5 +1,11 @@
 @@lesson adtech3_server_side Server-Side Tagging, CAPI & sGTM
 @@concepts server-side, capi, sgtm, architecture
+
+@@objectives
+- Explain sGTM and Conversions API (CAPI) and enforce consent at the edge, with ad_user_data governing hashed-PII transmission.
+- State what server-side tagging does not do: it is not a lawful basis, not a browser-tracking exemption, and does not make a non-cryptographic hash anonymous.
+- Dedupe events by id and fail closed on an invalid receipt.
+
 @@text
 The biggest architectural shift in adtech of the last decade: moving tracking from the browser to **your server**. Understanding server-side tagging is what separates a banner configurator from a platform engineer.
 
@@ -218,3 +224,8 @@ function edgeGate(request, receipt, validReceipt) {
   const granted = Object.values(receipt.categories || {}).some((v) => v === true);
   return granted ? 'forward' : 'contextual';
 }
+
+@@text
+## Sources & check date
+
+Checked **2026-12-21**. sGTM and Conversions API behaviour per current Google/Meta/TikTok documentation as cited in the lesson. Server-side endpoints, hashing guidance, and ad_user_data policy change with platform releases — re-check current platform documentation before relying on a detail.

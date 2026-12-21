@@ -47,6 +47,7 @@ Markers (one per line, at column 0):
 |---|---|
 | `@@lesson <id> <Title>` | id is immutable (progress keys!). Folder = track/stage. |
 | `@@concepts a, b, c` | chips shown under the title |
+| `@@objectives` | then: `- ` bullet lines, rendered as "Learning objectives" under the title (header block, before the first `@@text`) |
 | `@@text` | free markdown until the next marker |
 | `@@quiz` | then: question lines, options as `* correct` / `- wrong`, explanation as `? …` |
 | `@@drill` | then: prompt lines, answers as `= …`, explanation `? …` |
@@ -55,6 +56,13 @@ Markers (one per line, at column 0):
 
 Hard rules (enforced by `scripts/verify-all-lessons.mjs`):
 
+- **Every lesson needs an `@@objectives` block** (at least two `- ` objectives, placed after
+  `@@concepts` and before the first `@@text`), derived from what the lesson teaches and assesses.
+  `scripts/verify-all-lessons.mjs` fails on a missing or too-thin block.
+- Fast-moving lessons (standards, vendor APIs, enforcement guidance — the `FAST_MOVING` list in
+  `scripts/verify-all-lessons.mjs`, e.g. all `japan*`, `adtech*`, `eng3`/`eng5`/`eng6`) must end
+  with a `@@text` **"## Sources & check date"** footer naming the sources and the check date
+  (`2026-12-21`); verify fails without it.
 - **Exactly one `* ` option per quiz.** The UI shuffles options; an all-correct quiz is a bug
   that has shipped before. Wrong options use `- `.
 - Every quiz needs a `? ` explanation; every drill needs `= ` answers + `? `.
