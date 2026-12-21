@@ -75,6 +75,8 @@ Every modern browser treats these as different species. **First-party** storage 
 
 Safari's Storage Access API lets embedded third-party content *request* access to its own (blocked) storage — but the browser only shows the prompt if the user has previously interacted with that domain. That's consent-by-interaction baked into the platform: the API is a mechanism, your CMP still has to be the thing that decides *whether to call it*.
 
+*Sources / checked: WebKit ITP announcements (ITP 1.0, 2017; ITP 2.1, 2019; ITP 2.2, 2019), re-verified 2026-12-21 (G1 verdict, task #7 F2). The ITP rules above are versioned `document.cookie` / partitioning rules; no general 7-day cap is asserted for localStorage/IndexedDB, which WebKit's announcements do not evidence as a 7-day cap.*
+
 @@quiz
 A script never writes a cookie, localStorage entry or any other storage — it just reads the user's GPU model and screen resolution and sends them to a server. Under ePrivacy Art. 5(3), does it need consent?
 * Yes — Art. 5(3) covers ANY access to information on the user's device, not just storage writes
