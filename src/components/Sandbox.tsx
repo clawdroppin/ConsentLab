@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { useOverlay } from '../hooks/useOverlay'
 import { Globe, ShieldOff, Cookie, ShoppingCart, Star, RotateCcw, FileText } from 'lucide-react'
 import { useStore } from '../store'
 import { LABS } from '../content/labs'
@@ -12,6 +13,7 @@ const PRODUCTS = [
 export default function Sandbox() {
   const s = useStore()
   const [prefsOpen, setPrefsOpen] = useState(false)
+  const prefsRef = useOverlay<HTMLDivElement>(prefsOpen, () => setPrefsOpen(false))
 
   const lab2 = LABS[1]
   const bannerHtml = useMemo(() => {
@@ -226,6 +228,7 @@ export default function Sandbox() {
         {s.consent && (
           <button
             onClick={() => setPrefsOpen(true)}
+            aria-label="Cookie preferences — revoke or change consent anytime"
             title="Cookie preferences — revoke or change consent anytime (GDPR Art. 7(3))"
             className="fixed bottom-3 left-3 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg ring-2 ring-cyan-400/60 transition-transform hover:scale-105 lg:absolute lg:bottom-3 lg:left-3"
           >
@@ -254,8 +257,16 @@ export default function Sandbox() {
         {/* Preferences / revocation modal */}
         {prefsOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setPrefsOpen(false)}>
-            <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-              <h3 className="text-[15px] font-bold text-slate-900">Your cookie preferences</h3>
+            <div
+              ref={prefsRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="prefs-title"
+              tabIndex={-1}
+              className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 id="prefs-title" className="text-[15px] font-bold text-slate-900">Your cookie preferences</h3>
               <p className="mt-1 text-[12.5px] text-slate-500">
                 Changing your mind is as easy as giving consent — GDPR Art. 7(3). Current record:{' '}
                 {s.consent
@@ -263,7 +274,7 @@ export default function Sandbox() {
                   : 'none'}
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button onClick={() => { s.decide('accept'); setPrefsOpen(false) }}
+                <button data-autofocus onClick={() => { s.decide('accept'); setPrefsOpen(false) }}
                   className="rounded-full bg-green-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-green-700">
                   Accept All
                 </button>

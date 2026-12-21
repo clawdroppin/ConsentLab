@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useOverlay } from '../hooks/useOverlay'
 import {
   GraduationCap, FlaskConical, Hammer, Brain, CheckCircle2, Circle,
   ShieldCheck, RotateCcw, ChevronLeft, BookOpen, ChevronDown, Map,
@@ -23,6 +24,22 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
   const s = useStore()
   const [confirmReset, setConfirmReset] = useState(false)
 
+  // Below lg the sidebar is a modal drawer over the page; at lg+ it is a
+  // static in-flow region, so dialog behaviour must switch off there.
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches,
+  )
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)')
+    const onChange = () => setIsNarrow(mq.matches)
+    onChange()
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const overlayActive = open && isNarrow
+  const dialogRef = useOverlay<HTMLElement>(overlayActive, onClose)
+
   const [openStages, setOpenStages] = useState<Record<string, boolean>>(() => {
     // Open the stage the learner is currently in (or the first stage).
     const cur = s.lastItem ? itemByKey(s.lastItem)?.stageId : undefined
@@ -41,8 +58,13 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
       {open && <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={onClose} />}
 
       <aside
+        ref={dialogRef}
+        role={overlayActive ? 'dialog' : undefined}
+        aria-modal={overlayActive || undefined}
+        aria-label={overlayActive ? 'Curriculum navigation' : undefined}
+        tabIndex={overlayActive ? -1 : undefined}
         className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-800 bg-slate-950 transition-transform lg:static lg:z-auto lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
+          open ? 'translate-x-0' : '-translate-x-full invisible lg:visible'
         }`}
       >
         {/* Brand */}
