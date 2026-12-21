@@ -83,16 +83,16 @@ export default function Certificate() {
   return (
     <div className={`rounded-xl border p-4 ${allDone ? 'border-cyan-500/50 bg-gradient-to-br from-slate-900 to-cyan-950/30' : 'border-slate-800 bg-slate-900/40'}`}>
       <div className="flex items-center gap-3">
-        <Award className={`h-6 w-6 shrink-0 ${allDone ? 'text-cyan-300' : 'text-slate-600'}`} />
+        <Award className={`h-6 w-6 shrink-0 ${allDone ? 'text-cyan-300' : 'text-slate-400'}`} />
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-bold text-slate-100">Completion Certificate</p>
-          <p className="mt-0.5 text-[12.5px] text-slate-500">
+          <p className="mt-0.5 text-[12.5px] text-slate-400">
             {allDone
               ? `All ${LABS.length} labs and ${PROJECTS.length} capstones verified. Claim your certificate — it renders as a real PNG you can keep, post, or put on a résumé.`
               : `Locked — complete all ${LABS.length} labs and ${PROJECTS.length} capstones to unlock (${s.labsDone.filter(Boolean).length + s.projectsDone.filter(Boolean).length}/${LABS.length + PROJECTS.length} done).`}
           </p>
         </div>
-        {allDone ? <Download className="h-5 w-5 text-slate-500" /> : <Lock className="h-5 w-5 text-slate-600" />}
+        {allDone ? <Download className="h-5 w-5 text-slate-400" /> : <Lock className="h-5 w-5 text-slate-400" />}
       </div>
       {allDone && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -100,11 +100,11 @@ export default function Certificate() {
             value={name}
             onChange={(e) => { setName(e.target.value); setDownloaded(false) }}
             placeholder="Your name (as it should appear)"
-            className="min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-[13px] text-slate-100 outline-none focus:border-cyan-500"
+            className="min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-base text-slate-100 focus:border-cyan-500"
           />
           <button
             onClick={download}
-            className="flex items-center gap-1.5 rounded-md bg-cyan-500 px-4 py-2 text-[13px] font-bold text-slate-950 transition-colors hover:bg-cyan-400"
+            className="flex items-center gap-1.5 rounded-md bg-cyan-500 px-4 py-2 text-[13px] font-bold text-slate-950 min-h-11 transition-colors hover:bg-cyan-400"
           >
             <Download className="h-4 w-4" /> {downloaded ? 'Downloaded — again?' : 'Download certificate'}
           </button>

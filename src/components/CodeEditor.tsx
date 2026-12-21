@@ -38,7 +38,7 @@ export default function CodeEditor({ value, onChange, height = 300, readOnly = f
       javascript({ typescript: true }),
       oneDark,
       EditorView.theme({
-        '&': { fontSize: '13px', height: '100%' },
+        '&': { fontSize: '16px', height: '100%' },
         '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: '1.55' },
         '.cm-content': { paddingBottom: '24px' },
         '.cm-gutters': { backgroundColor: '#0f172a', color: '#475569', border: 'none' },
@@ -65,8 +65,8 @@ export default function CodeEditor({ value, onChange, height = 300, readOnly = f
   return (
     <div className="overflow-hidden rounded-lg border border-slate-700/70 bg-[#0d1220]">
       <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-3 py-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">editor · typescript</span>
-        <span className="text-[11px] text-slate-600">Ctrl+Enter to verify</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">editor · typescript</span>
+        <span className="text-[11px] text-slate-400">Ctrl+Enter to verify</span>
       </div>
       <div ref={hostRef} style={{ height }} className="cm-host" />
     </div>

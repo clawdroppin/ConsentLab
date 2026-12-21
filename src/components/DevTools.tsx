@@ -89,12 +89,12 @@ export default function DevTools() {
             className={`flex items-center gap-1.5 rounded-t-md border-x border-t px-3 py-1.5 text-[11.5px] font-semibold transition-colors ${
               tab === t.id
                 ? 'border-slate-700 bg-slate-900 text-cyan-300'
-                : 'border-transparent text-slate-500 hover:text-slate-300'
+                : 'border-transparent text-slate-400 hover:text-slate-300'
             }`}
           >
             {t.icon} {t.label}
             {t.badge !== undefined && (
-              <span className={`ml-1 rounded-full px-1.5 py-px text-[10px] font-bold ${
+              <span className={`ml-1 rounded-full px-1.5 py-px text-[11px] font-bold ${
                 t.id === 'audit' ? 'bg-red-500/20 text-red-300' : 'bg-slate-700 text-slate-300'
               }`}>
                 {t.badge}
@@ -103,7 +103,7 @@ export default function DevTools() {
           </button>
         ))}
         {tab === 'audit' && (
-          <button onClick={s.clearAudit} className="ml-auto mb-1 flex items-center gap-1 text-[11px] text-slate-600 hover:text-red-400">
+          <button onClick={s.clearAudit} className="ml-auto mb-1 flex items-center gap-1 text-[11px] text-slate-400 hover:text-red-400">
             <Trash2 className="h-3 w-3" /> clear
           </button>
         )}
@@ -114,7 +114,7 @@ export default function DevTools() {
         {tab === 'network' && (
           <table className="w-full text-left text-[12px]">
             <thead className="sticky top-0 bg-slate-900">
-              <tr className="border-b border-slate-800 text-[10.5px] uppercase tracking-wider text-slate-500">
+              <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                 <th className="px-3 py-1.5">Status</th>
                 <th className="px-2 py-1.5">Host</th>
                 <th className="px-2 py-1.5">Category</th>
@@ -125,13 +125,13 @@ export default function DevTools() {
               {network.map((n) => (
                 <tr key={n.id + n.host} className="border-b border-slate-800/60">
                   <td className="px-3 py-1.5">
-                    <span className={`inline-block rounded-full border px-2 py-px text-[10px] font-bold ${STATUS_STYLE[n.status]}`}>
+                    <span className={`inline-block rounded-full border px-2 py-px text-[11px] font-bold ${STATUS_STYLE[n.status]}`}>
                       {n.status}
                     </span>
                   </td>
                   <td className="px-2 py-1.5 font-mono text-[11px] text-slate-300">{n.host}</td>
                   <td className="px-2 py-1.5 text-slate-400">{n.category}</td>
-                  <td className="px-2 py-1.5 text-[11px] text-slate-500">{n.note}</td>
+                  <td className="px-2 py-1.5 text-[11px] text-slate-400">{n.note}</td>
                 </tr>
               ))}
             </tbody>
@@ -141,8 +141,8 @@ export default function DevTools() {
         {tab === 'storage' && (
           <div className="space-y-3 p-3">
             <div>
-              <div className="mb-1 text-[10.5px] font-bold uppercase tracking-widest text-slate-500">
-                document.cookie <span className="ml-1 font-normal normal-case text-slate-600">({cookies ? cookies.split('; ').length : 0} cookies)</span>
+              <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                document.cookie <span className="ml-1 font-normal normal-case text-slate-400">({cookies ? cookies.split('; ').length : 0} cookies)</span>
               </div>
               <div className="rounded-md border border-slate-800 bg-[#0d1220] p-2 font-mono text-[11.5px] leading-relaxed">
                 {cookies ? (
@@ -151,13 +151,13 @@ export default function DevTools() {
                     return <div key={name} className="text-slate-300"><span className="text-amber-300">{name}</span>=<span className="text-emerald-300">{c.slice(name.length + 1)}</span></div>
                   })
                 ) : (
-                  <div className="text-slate-600">(no cookies — every tracker that fired is blocked, or none has run yet)</div>
+                  <div className="text-slate-400">(no cookies — every tracker that fired is blocked, or none has run yet)</div>
                 )}
               </div>
             </div>
 
             <div>
-              <div className="mb-1 text-[10.5px] font-bold uppercase tracking-widest text-slate-500">Consent receipt — simulated, stored as sandboxState.consent in localStorage["consentlab.progress.v1"]</div>
+              <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">Consent receipt — simulated, stored as sandboxState.consent in localStorage["consentlab.progress.v1"]</div>
               <pre className="overflow-x-auto rounded-md border border-slate-800 bg-[#0d1220] p-2 font-mono text-[11.5px] leading-relaxed text-slate-300">
 {JSON.stringify(s.consent ?? null, null, 2)}
               </pre>
@@ -165,11 +165,11 @@ export default function DevTools() {
 
             <div className="grid grid-cols-2 gap-2 text-[11.5px]">
               <div className="rounded-md border border-slate-800 bg-[#0d1220] p-2">
-                <div className="text-slate-500">Policy version</div>
+                <div className="text-slate-400">Policy version</div>
                 <div className="font-mono text-cyan-300">v{s.policyVersion}</div>
               </div>
               <div className="rounded-md border border-slate-800 bg-[#0d1220] p-2">
-                <div className="text-slate-500">Consent timestamp</div>
+                <div className="text-slate-400">Consent timestamp</div>
                 <div className="font-mono text-cyan-300">
                   {s.consent ? new Date(s.consent.timestamp).toLocaleString() : '—'}
                 </div>
@@ -182,7 +182,7 @@ export default function DevTools() {
           <div className="space-y-1 p-3">
             {/* Automated compliance scan */}
             <div className="mb-2 rounded-md border border-slate-800 bg-slate-950 p-2">
-              <div className="mb-1 text-[10.5px] font-bold uppercase tracking-widest text-slate-500">Automated compliance scan</div>
+              <div className="mb-1 text-[11px] font-bold uppercase tracking-widest text-slate-400">Automated compliance scan</div>
               {scan.map((c, i) => (
                 <div key={i} className={`flex items-start gap-1.5 py-0.5 text-[12px] ${c.ok ? 'text-emerald-300/90' : 'text-red-300'}`}>
                   <span className="mt-px shrink-0">{c.ok ? '✓' : '✗'}</span>
@@ -193,11 +193,11 @@ export default function DevTools() {
               ))}
             </div>
             {s.audit.length === 0 && (
-              <div className="text-[12px] text-slate-600">No events yet — interact with the sandbox or your code.</div>
+              <div className="text-[12px] text-slate-400">No events yet — interact with the sandbox or your code.</div>
             )}
             {s.audit.map((a) => (
               <div key={a.id} className="audit-fail-new flex items-start gap-2 rounded px-1 py-0.5 text-[12px]">
-                <span className="shrink-0 font-mono text-[10.5px] text-slate-600">{a.time}</span>
+                <span className="shrink-0 font-mono text-[11px] text-slate-400">{a.time}</span>
                 <span className={`shrink-0 font-bold ${
                   a.level === 'PASS' ? 'text-emerald-400' : a.level === 'FAIL' ? 'text-red-400' : 'text-amber-400'
                 }`}>

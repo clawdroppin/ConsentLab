@@ -74,9 +74,9 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           </div>
           <div className="min-w-0">
             <div className="text-[15px] font-bold tracking-tight text-slate-100">ConsentLab</div>
-            <div className="text-[11px] text-slate-500">Cookie consent engineering, end to end</div>
+            <div className="text-[11px] text-slate-400">Cookie consent engineering, end to end</div>
           </div>
-          <button className="ml-auto text-slate-500 hover:text-slate-300 lg:hidden" onClick={onClose} aria-label="Close menu">
+          <button className="ml-auto text-slate-400 hover:text-slate-300 lg:hidden" onClick={onClose} aria-label="Close menu">
             <ChevronLeft className="h-5 w-5" />
           </button>
         </div>
@@ -93,7 +93,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
               style={{ width: `${s.mastery}%` }}
             />
           </div>
-          <div className="mt-1.5 text-[11px] text-slate-500">
+          <div className="mt-1.5 text-[11px] text-slate-400">
             {doneCount}/{TOTAL_ITEMS} items · {labsDoneCount} labs · {projDoneCount} projects · {TOTAL_LESSONS} lessons
           </div>
         </div>
@@ -109,7 +109,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
             <Map className="h-4 w-4 shrink-0" /> Roadmap
           </button>
 
-          <div className="mt-3 px-3 text-[10.5px] font-bold uppercase tracking-widest text-slate-600">
+          <div className="mt-3 px-3 text-[11px] font-bold uppercase tracking-widest text-slate-400">
             The Path · learn → apply → build
           </div>
 
@@ -130,7 +130,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
                   onClick={() => setOpenStages((o) => ({ ...o, [stage.id]: !isOpen }))}
                   className={`mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left transition-colors hover:bg-slate-900 ${active ? 'bg-slate-900/70' : ''}`}
                 >
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
                     doneIn === items.length ? 'bg-emerald-500/20 text-emerald-300' : active ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800 text-slate-400'
                   }`}>
                     {stage.num}
@@ -139,9 +139,9 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
                     <span className={`block truncate text-[12px] font-semibold ${active ? 'text-cyan-300' : 'text-slate-300'}`}>
                       {stage.title.replace(/ — .*$/, '')}
                     </span>
-                    <span className="block text-[10px] text-slate-600">{doneIn}/{items.length} done</span>
+                    <span className="block text-[11px] text-slate-400">{doneIn}/{items.length} done</span>
                   </span>
-                  <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-600 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                 </button>
 
                 {isOpen && (
@@ -163,13 +163,13 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
                         >
                           {done
                             ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                            : <Circle className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-700'}`} />}
-                          <Icon className={`h-3 w-3 shrink-0 ${it.kind === 'lab' ? 'text-cyan-500/70' : it.kind === 'project' ? 'text-purple-400/70' : 'text-slate-600'}`} />
+                            : <Circle className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />}
+                          <Icon className={`h-3 w-3 shrink-0 ${it.kind === 'lab' ? 'text-cyan-500/70' : it.kind === 'project' ? 'text-purple-400/70' : 'text-slate-400'}`} />
                           <span className={`min-w-0 flex-1 truncate text-[12px] ${isActive ? 'font-semibold text-cyan-300' : 'text-slate-400'}`}>
                             {it.title}
                           </span>
                           {it.kind !== 'lesson' && (
-                            <span className="shrink-0 text-[9.5px] uppercase tracking-wide text-slate-600">{it.kindLabel}</span>
+                            <span className="shrink-0 text-[11px] uppercase tracking-wide text-slate-400">{it.kindLabel}</span>
                           )}
                         </button>
                       )
@@ -180,7 +180,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
             )
           })}
 
-          <div className="mt-4 px-3 text-[10.5px] font-bold uppercase tracking-widest text-slate-600">Retention</div>
+          <div className="mt-4 px-3 text-[11px] font-bold uppercase tracking-widest text-slate-400">Retention</div>
           <button
             onClick={() => { s.setView('review'); onClose() }}
             className={`mt-1 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left transition-colors ${
@@ -189,11 +189,11 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           >
             <Brain className="h-4 w-4 shrink-0" />
             <span className="flex-1 text-[13px]">Flashcards &amp; Quizzes</span>
-            <span className="text-[10.5px] text-slate-600">Leitner</span>
+            <span className="text-[11px] text-slate-400">Leitner</span>
           </button>
           <button
             onClick={() => { s.setView('home'); onClose() }}
-            className="mt-1 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] text-slate-500 transition-colors hover:bg-slate-900 hover:text-slate-300"
+            className="mt-1 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-[13px] text-slate-400 transition-colors hover:bg-slate-900 hover:text-slate-300"
           >
             <GraduationCap className="h-4 w-4 shrink-0" />
             <span className="flex-1">Certificate &amp; Field Guide</span>
@@ -217,7 +217,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           ) : (
             <button
               onClick={() => setConfirmReset(true)}
-              className="flex items-center gap-1.5 text-[11.5px] text-slate-600 hover:text-red-400"
+              className="flex items-center gap-1.5 text-[11.5px] text-slate-400 hover:text-red-400"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Reset progress
             </button>

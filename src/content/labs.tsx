@@ -63,10 +63,10 @@ function LabDemo({ title, code }: { title: string; code: string }) {
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-cyan-900/60">
       <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-3 py-1">
-        <span className="font-mono text-[10.5px] uppercase tracking-widest text-cyan-500">▶ try it — {title} (edit, then run)</span>
+        <span className="font-mono text-[11px] uppercase tracking-widest text-cyan-500">▶ try it — {title} (edit, then run)</span>
         <button
           onClick={run}
-          className="rounded-md bg-emerald-600/90 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+          className="rounded-md bg-emerald-700 min-h-11 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
         >
           Run
         </button>
@@ -76,7 +76,7 @@ function LabDemo({ title, code }: { title: string; code: string }) {
         onChange={(e) => setDraft(e.target.value)}
         spellCheck={false}
         rows={Math.max(draft.split('\n').length, 3)}
-        className="block w-full resize-y bg-[#0d1220] p-3 font-mono text-[12.5px] leading-relaxed text-slate-300 outline-none focus:ring-1 focus:ring-cyan-700/60"
+        className="block w-full resize-y bg-[#0d1220] p-3 font-mono text-base leading-relaxed text-slate-300 focus:ring-1 focus:ring-cyan-700/60"
       />
       {output && (
         <div className="border-t border-slate-800 bg-black/40 px-3 py-2">
@@ -134,11 +134,11 @@ function Lab1Task({ draft, setDraft }: TaskProps) {
               <tr key={t.id} className="border-b border-slate-800/70 align-top">
                 <td className="py-2.5 pr-2">
                   <div className="font-mono text-[12px] text-emerald-300">{t.name}</div>
-                  <div className="text-[11px] text-slate-500">{t.host}</div>
+                  <div className="text-[11px] text-slate-400">{t.host}</div>
                 </td>
                 <td className="py-2.5 pr-2">
                   <select
-                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[12px] text-slate-200"
+                    className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-base text-slate-200"
                     value={a.category}
                     onChange={(e) => update(t.id, { category: e.target.value })}
                   >
@@ -159,7 +159,7 @@ function Lab1Task({ draft, setDraft }: TaskProps) {
           })}
         </tbody>
       </table>
-      <p className="mt-2 text-[11.5px] text-slate-500">
+      <p className="mt-2 text-[11.5px] text-slate-400">
         Tip: “US” here means the CCPA/CPRA opt-out regime. A tracker can still be restricted in the US (e.g. GPC, sensitive data) — think about what “consent required” means in each regime.
       </p>
     </div>
@@ -556,7 +556,7 @@ function Lab11Task({ draft, setDraft }: TaskProps) {
               <td className="py-2.5 pr-3 text-[12.5px] text-slate-400">{s.situation}</td>
               <td className="py-2.5">
                 <select
-                  className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[12px] text-slate-200"
+                  className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-base text-slate-200"
                   value={answers[s.id] ?? ''}
                   onChange={(e) => set(s.id, e.target.value)}
                 >
@@ -568,7 +568,7 @@ function Lab11Task({ draft, setDraft }: TaskProps) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[11.5px] text-slate-500">
+      <p className="mt-2 text-[11.5px] text-slate-400">
         “Separate explicit consent” = PIPL-style: a distinct, documented, affirmative act — not a banner click bundled with everything else.
       </p>
     </div>
