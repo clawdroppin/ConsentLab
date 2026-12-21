@@ -76,13 +76,17 @@ GPC is a *signal*, not a consent: it says "opt out of sale/sharing," not "I cons
 ## Permissions-Policy (formerly Feature-Policy)
 
 The HTTP header `Permissions-Policy: geolocation=(), camera=(), interest-cohort=()` lets the *server* deny browser features site-wide. Relevance to CMPs:
-- `interest-cohort=()` disables FLoC/Topics (the failed first Privacy Sandbox API).
+- `interest-cohort=()` disables FLoC/Topics — a defunct, historical Privacy Sandbox API (FLoC was abandoned; Topics is deprecated/removed — see below).
 - A CMP can't set this for third parties, but it teaches the pattern: **the server can constrain the browser more than JS can** — the same logic as CSP (web4).
 - Paired with `Referrer-Policy: strict-origin` and `Cross-Origin-Opener-Policy`, headers form a defense-in-depth layer around tracking.
 
-## Privacy Sandbox & the deprecation whiplash
+## Privacy Sandbox: deprecated history, not a live adapter
 
-Google's Privacy Sandbox (Topics, FLEDGE/Protected Audience, Attribution Reporting, Protected Audience, Private State Tokens, Protected App Signals...) proposed replacing third-party cookies with browser-mediated APIs. Timeline reality check for 2026: Google **rolled back** the third-party cookie phase-out (2024-25) after regulatory pressure, but the APIs still ship and state laws + Safari/Firefox keep pressure on. The lesson: **browser-vendor tracking policy is volatile; law is the durable constraint.** Build consent logic on legal requirements (opt-in/opt-out regimes), treat vendor APIs as pluggable adapters.
+Google's Privacy Sandbox (Topics, FLEDGE/Protected Audience, Attribution Reporting, Private State Tokens, Protected App Signals...) proposed replacing third-party cookies with browser-mediated APIs. Timeline reality check for 2026: Google **rolled back** the third-party cookie phase-out (2024-25) after regulatory pressure, and the ad-measurement APIs themselves are now **deprecated/removed**. Checked 2026-12-21: [privacysandbox.com](https://privacysandbox.com/) is a historical archive (updated 2026-12-17) — deprecated Chrome Privacy Sandbox APIs have been removed, and Android Privacy Sandbox APIs are deprecated and scheduled for removal. Do not plan around Topics, Protected Audience, or Attribution Reporting as shipping APIs; Protected App Signals' status was not individually re-checked.
+
+A few related browser features — **CHIPS, the Storage Access API, FedCM, and Private State Tokens** — survive outside that archive at developer.chrome.com / web.dev. They are named here only for orientation: their current status was **not individually re-verified** in the G1 check, so treat them as "re-check before use," not as verified shipping APIs.
+
+The lesson: **browser-vendor tracking policy is volatile; law is the durable constraint.** Build consent logic on legal requirements (opt-in/opt-out regimes), treat vendor APIs as pluggable adapters, and re-check their status before building on any of them.
 
 ## Safari ITP & Firefox ETP (the constants)
 
@@ -136,8 +140,8 @@ Sec-GPC :: the HTTP header form of GPC — server-readable, survives JS blocking
 GPC as floor :: GPC can only tighten consent state, never loosen it
 Visible confirmation :: California expects visible proof the opt-out signal was honored
 Permissions-Policy :: server header denying browser features site-wide
-interest-cohort=() :: the Permissions-Policy value that killed FLoC/Topics
-Privacy Sandbox :: Google's cookie-replacement API suite — volatile, treat as adapter
+interest-cohort=() :: the defunct Permissions-Policy value that disabled the historical FLoC/Topics APIs
+Privacy Sandbox :: DEPRECATED/REMOVED former Google cookie-replacement API suite — privacysandbox.com is a historical archive (updated 2026-12-17); teach as history, not a live adapter
 ITP :: Safari's 7-day storage cap + cross-site blocking — persistence risk
 
 @@exercise Warm-up: Is GPC active?

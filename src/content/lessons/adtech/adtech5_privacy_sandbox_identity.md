@@ -3,30 +3,38 @@
 @@text
 For five years the ad industry planned around a deadline: Chrome would kill third-party cookies. The deadline came, went, and was abandoned — Google dropped deprecation in 2024 and confirmed in 2025 that third-party cookies stay in Chrome, with user-choice controls. Meanwhile Safari and Firefox killed them by default years ago. The result is the messiest possible status quo: **cookies are dead in two major browsers, alive-but-gated in Chrome, and regulated to death everywhere else.**
 
-The industry's answer to all of this is two-fold: *Privacy Sandbox* (privacy-preserving measurement APIs) and *consent-based identity* (UID2.0, ID5, hashed email). A CMP engineer needs to know both — because both still process personal data, and neither is a consent exemption.
+The industry's attempted answer was two-fold: *Privacy Sandbox* (privacy-preserving measurement APIs) and *consent-based identity* (UID2.0, ID5, hashed email). A CMP engineer needs to know both — the Sandbox APIs are now **deprecated/removed history** (see status note below), and consent-based identity still processes personal data, so neither was ever a consent exemption.
 
-## Privacy Sandbox: three APIs, one philosophy
+## Privacy Sandbox (deprecated history): three APIs, one philosophy
 
-The philosophy: do the computation **on the user's device** or **in aggregate**, and never hand out cross-site identifiers.
+The philosophy, while the APIs existed: do the computation **on the user's device** or **in aggregate**, and never hand out cross-site identifiers.
 
 ```javascript
-// What each API actually does — and what leaves the device
+// What each (now deprecated/removed) API did — and what left the device
 const apis = {
-  "topics":               "on-device-only",            // interests inferred locally; a site sees <=5 topics/week
-  "protected-audience":   "on-device-execution",       // auction runs IN the browser; bids never leave
+  "topics":               "on-device-only",            // interests inferred locally; a site saw <=5 topics/week
+  "protected-audience":   "on-device-execution",       // auction ran IN the browser; bids never left
   "attribution-reporting": "aggregated-reports",       // conversions reported in aggregate + noise, not per-user
 };
 for (const [api, level] of Object.entries(apis)) console.log(api.padEnd(22), "->", level);
-// None of these expose a cross-site user ID. All of them still process browsing-derived data.
+// None of these exposed a cross-site user ID. All of them still processed browsing-derived data.
 ```
 
-- **Protected Audience** (ex-FLEDGE): retargeting auctions execute *inside the browser*. The seller's and buyer's worklets run on-device; interest groups never leave the machine.
-- **Attribution Reporting**: the browser records impressions/clicks locally and reports conversions **aggregated with noise** — no report identifies a single user.
-- **Topics**: the browser infers up to ~350 interest topics from recent browsing history on-device, and a visiting site may receive at most 5 per week, rotating weekly. No identifiers, no cross-site signal.
+- **Protected Audience** (ex-FLEDGE, deprecated/removed): retargeting auctions executed *inside the browser*. The seller's and buyer's worklets ran on-device; interest groups never left the machine.
+- **Attribution Reporting** (deprecated/removed): the browser recorded impressions/clicks locally and reported conversions **aggregated with noise** — no report identified a single user.
+- **Topics** (deprecated/removed): the browser inferred up to ~350 interest topics from recent browsing history on-device, and a visiting site could receive at most 5 per week, rotating weekly. No identifiers, no cross-site signal.
+
+## Status: deprecated/removed — checked 2026-12-21
+
+Do not plan around these APIs as shipping features. [privacysandbox.com](https://privacysandbox.com/) is now a **historical archive** (page updated 2026-12-17): deprecated Chrome Privacy Sandbox APIs have been removed, and Android Privacy Sandbox APIs are deprecated and scheduled for removal. Topics, Protected Audience, and Attribution Reporting belong in history lessons and post-mortems, not in new integrations.
+
+A few related browser features — **CHIPS, the Storage Access API, FedCM, and Private State Tokens** — are named here only for orientation: they are documented at developer.chrome.com / web.dev rather than on privacysandbox.com. Their current status was **not individually re-verified** in the G1 check, so do not treat this lesson as evidence they ship in any particular form. Re-check vendor docs before building on any of them.
+
+Sources / checked: privacysandbox.com (historical archive, updated 2026-12-17), checked 2026-12-21 (G1 verdict, task #7 F1).
 
 ## Sandbox ≠ consent-free
 
-This is the trap. "Privacy-preserving by design" is an *architecture* claim, not a *lawful basis* claim. Under ePrivacy Art. 5(3) and the EDPB's position, an API that infers interests from a user's browsing history processes personal data tied to that user's device — consent rules apply just the same. The correct compliance posture is **default-deny**: every new API (Sandbox or otherwise) sits behind the CMP until a real legal analysis says otherwise.
+This is the trap — and it outlives the APIs. "Privacy-preserving by design" is an *architecture* claim, not a *lawful basis* claim. While these APIs ran, an API that inferred interests from a user's browsing history processed personal data tied to that user's device — consent rules applied just the same. The correct compliance posture is **default-deny**: every new API (Sandbox or otherwise) sits behind the CMP until a real legal analysis says otherwise.
 
 ```javascript
 function sandboxPosture(api, hasConsent) {
@@ -54,23 +62,23 @@ console.log(bestIdentity({ firstPartyCookie: false, uid20: true, id5: true, fing
 console.log(bestIdentity({ firstPartyCookie: false, uid20: false, id5: false, fingerprint: true, consent: true }));
 ```
 
-On mobile, Apple's ATT (AppTrackingTransparency) made the IDFA opt-in since iOS 14.5 — its collapse is why aggregated measurement (SKAdNetwork-style) and server-side identity graphs became mainstream. Google's Android Privacy Sandbox was scaled back in 2024; the durable lesson is architectural, not political: **the future is on-device computation and consented identity, not silent cross-site tracking.**
+On mobile, Apple's ATT (AppTrackingTransparency) made the IDFA opt-in since iOS 14.5 — its collapse is why aggregated measurement (SKAdNetwork-style) and server-side identity graphs became mainstream. Google's Android Privacy Sandbox is likewise deprecated and scheduled for removal (see status note above); the durable lesson is architectural, not political: **on-device computation and consented identity, not silent cross-site tracking.**
 
 @@quiz
-Where does a Protected Audience ad auction execute?
-* Inside the user's browser, on-device — bidding logic and interest groups never leave the machine
+While the deprecated Protected Audience API existed, where did its ad auction execute?
+* Inside the user's browser, on-device — bidding logic and interest groups never left the machine
 - On Google's ad servers, with anonymized user segments
 - On the publisher's ad server, before the page loads
 - In a trusted execution environment owned by the buyer
-? That's the entire design goal of Protected Audience (ex-FLEDGE): cross-site data stays on the device. It changes who *computes*, not what data is *processed* — consent still applies.
+? That's the entire design goal of Protected Audience (ex-FLEDGE): cross-site data stayed on the device. It changed who *computed*, not what data was *processed* — consent still applied. The API is now deprecated/removed (privacysandbox.com is a historical archive, updated 2026-12-17).
 
 @@quiz
-What does the Attribution Reporting API guarantee about its reports?
-* Conversions are reported in aggregate with added noise — no report can identify an individual user's cross-site journey
-- Reports identify users but are end-to-end encrypted
-- Only first-party conversions are ever reported
-- Reports require third-party cookies to attribute correctly
-? Aggregation + noise is the privacy mechanism (a differential-privacy flavor). If a report could single out a user, the API would fail its own design goal — and still wouldn't exempt you from consent.
+What did the (now deprecated/removed) Attribution Reporting API guarantee about its reports?
+* Conversions were reported in aggregate with added noise — no report could identify an individual user's cross-site journey
+- Reports identified users but were end-to-end encrypted
+- Only first-party conversions were ever reported
+- Reports required third-party cookies to attribute correctly
+? Aggregation + noise was the privacy mechanism (a differential-privacy flavor). If a report could single out a user, the API would have failed its own design goal — and it still wouldn't have exempted you from consent.
 
 @@quiz
 As of 2025–2026, what is the status of third-party cookies in Chrome?
@@ -81,25 +89,25 @@ As of 2025–2026, what is the status of third-party cookies in Chrome?
 ? The deprecation saga ended without deprecation. The practical CMP reality: partitioned/first-party storage in Chrome, blocked-by-default in Safari/Firefox — consent engineering must work in all three worlds.
 
 @@drill
-Name the Chrome-led family of open-web APIs (Protected Audience, Attribution Reporting, Topics) designed to enable ad measurement without cross-site identifiers.
+Name the (now deprecated/removed) Chrome-led family of open-web APIs (Protected Audience, Attribution Reporting, Topics) designed to enable ad measurement without cross-site identifiers.
 = privacy sandbox
 = the privacy sandbox
 = chrome privacy sandbox
 = privacy sandbox apis
-? The Privacy Sandbox. Note the compliance trap: privacy-preserving architecture ≠ lawful basis — these APIs still need consent under ePrivacy when they process user-derived data.
+? The Privacy Sandbox — now deprecated/removed history: privacysandbox.com is a historical archive (updated 2026-12-17). Note the compliance trap: privacy-preserving architecture ≠ lawful basis — while they ran, these APIs still needed consent under ePrivacy when they processed user-derived data.
 
 @@flashcards
-Privacy Sandbox :: Chrome-led suite of open-web APIs (Protected Audience, Attribution Reporting, Topics) for ad measurement without cross-site identifiers
-Protected Audience :: on-device retargeting auction API — bidding worklets and interest groups run in the browser; cross-site data never leaves
-Attribution Reporting :: conversion measurement API that reports only in aggregate, with noise — no user-level cross-site reports
-Topics API :: on-device interest inference — a site receives at most 5 topics per week from recent browsing, rotating weekly, no identifiers
+Privacy Sandbox :: DEPRECATED/REMOVED — former Chrome-led suite of open-web APIs (Protected Audience, Attribution Reporting, Topics) for ad measurement without cross-site identifiers; privacysandbox.com is now a historical archive (updated 2026-12-17)
+Protected Audience :: DEPRECATED/REMOVED — historically an on-device retargeting auction API: bidding worklets and interest groups ran in the browser; cross-site data never left
+Attribution Reporting :: DEPRECATED/REMOVED — historically a conversion measurement API that reported only in aggregate, with noise — no user-level cross-site reports
+Topics API :: DEPRECATED/REMOVED — historically on-device interest inference: a site received at most 5 topics per week from recent browsing, rotating weekly, no identifiers
 Default-deny :: the compliance posture of keeping every new tracking API behind consent until a legal analysis proves otherwise — Sandbox included
 UID2.0 :: prebid.org's consent-based identity standard built on hashed email — one of the main post-cookie identity attempts
 ID5 :: vendor identity graph providing consent-based cross-device identifiers as a third-party-cookie alternative
 ATT :: Apple's AppTrackingTransparency — iOS opt-in permission for the IDFA; its absence drove aggregated, SKAdNetwork-style measurement
 
 @@exercise Warm-up: Classify the APIs
-Write `classifyApi(api)` returning the architecture class of a Privacy Sandbox API: `"topics"` -> `"on-device-only"`, `"protected-audience"` -> `"on-device-execution"`, `"attribution-reporting"` -> `"aggregated-reports"`, and any unknown API -> `"unknown"`.
+Write `classifyApi(api)` returning the historical architecture class of a (now deprecated/removed) Privacy Sandbox API: `"topics"` -> `"on-device-only"`, `"protected-audience"` -> `"on-device-execution"`, `"attribution-reporting"` -> `"aggregated-reports"`, and any unknown API -> `"unknown"`.
 @@starter
 function classifyApi(api) {
   throw new Error("TODO: implement classifyApi");
