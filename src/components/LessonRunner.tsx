@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   CheckCircle2, XCircle, Eye, EyeOff, Play, RotateCcw, Lightbulb,
   ChevronLeft, ChevronRight, BookOpen, Zap, Layers, Sparkles,
@@ -46,6 +46,7 @@ function safeStr(a: unknown): string {
 
 /** IT-Quest style "Try it": lesson-text code blocks that actually run, with captured console output. */
 function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
+  const codeId = useId()
   const [draft, setDraft] = useState(code)
   const [output, setOutput] = useState<{ text: string; isError: boolean }[] | null>(null)
   const run = useCallback(() => {
@@ -79,7 +80,9 @@ function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
           <Play className="h-3 w-3" /> Run
         </button>
       </div>
+      <label htmlFor={codeId} className="sr-only">Editable runnable code example</label>
       <textarea
+        id={codeId}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         spellCheck={false}
@@ -126,11 +129,16 @@ function MiniMarkdown({ md }: { md: string }) {
     }
     if (/^#{1,4}\s/.test(line)) {
       const level = (line.match(/^#+/) || ['#'])[0].length
-      const sizes = ['', 'text-[17px]', 'text-[15.5px]', 'text-[14px]', 'text-[13px]']
+      // Real headings, never h1: the lesson title already owns the h1, so
+      // markdown levels clamp to h2–h5 (## → h2, ### → h3, …).
+      const rendered = Math.min(5, Math.max(2, level))
+      const Tag = `h${rendered}` as 'h2' | 'h3' | 'h4' | 'h5'
+      const sizes = ['text-[17px]', 'text-[15.5px]', 'text-[14px]', 'text-[13px]']
+      const headingKey = `h${key++}`
       out.push(
-        <div key={`h${key++}`} className={`mt-4 mb-1.5 font-bold tracking-tight text-slate-100 ${sizes[Math.min(level, 4)] || sizes[1]}`}>
-          {inlineMd(line.replace(/^#+\s*/, ''), `h${key}`)}
-        </div>
+        <Tag key={headingKey} className={`mt-4 mb-1.5 font-bold tracking-tight text-slate-100 ${sizes[rendered - 2]}`}>
+          {inlineMd(line.replace(/^#+\s*/, ''), headingKey)}
+        </Tag>
       )
       i++
       continue
@@ -245,27 +253,34 @@ function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
         <Zap className="h-3.5 w-3.5" /> Quick check
       </div>
       <p className="mb-3 text-[14px] font-medium text-slate-100">{block.question}</p>
-      <div className="space-y-1.5">
+      <div role="radiogroup" aria-label={block.question} className="space-y-1.5">
         {options.map((opt, i) => {
           const isPicked = picked === i
           const showCorrect = picked !== null && opt.correct
           const showWrong = isPicked && !opt.correct
           return (
-            <button
+            <label
               key={i}
-              onClick={() => pick(i)}
-              disabled={picked !== null}
-              className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] transition-colors ${
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-1 focus-within:ring-cyan-400 ${
                 showCorrect ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200'
                 : showWrong ? 'border-red-500/60 bg-red-500/10 text-red-300'
                 : picked !== null ? 'border-slate-800 bg-slate-950/40 text-slate-500'
                 : 'border-slate-700/70 bg-slate-950/40 text-slate-300 hover:border-slate-500'
               }`}
             >
+              <input
+                type="radio"
+                name={`lesson-quiz-${lessonId}-${blockIdx}`}
+                value={i}
+                checked={isPicked}
+                disabled={picked !== null}
+                onChange={() => pick(i)}
+                className="sr-only"
+              />
               {showCorrect && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />}
               {showWrong && <XCircle className="h-4 w-4 shrink-0 text-red-400" />}
               <span>{opt.text}</span>
-            </button>
+            </label>
           )
         })}
       </div>
@@ -282,6 +297,7 @@ function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
 function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
   lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'drill' }>; passed: boolean; onPass: () => void
 }) {
+  const inputId = useId()
   const [value, setValue] = useState('')
   const [result, setResult] = useState<'ok' | 'bad' | null>(passed ? 'ok' : null)
 
@@ -299,7 +315,9 @@ function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
       </div>
       <p className="mb-2 whitespace-pre-wrap text-[13.5px] text-slate-200">{block.prompt}</p>
       <div className="flex gap-2">
+        <label htmlFor={inputId} className="sr-only">Type your answer from memory</label>
         <input
+          id={inputId}
           value={value}
           onChange={(e) => { setValue(e.target.value); setResult(null) }}
           onKeyDown={(e) => { if (e.key === 'Enter') check() }}
@@ -341,7 +359,7 @@ function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; block
           const wasGraded = graded[i]
           return (
             <div key={i} className={`rounded-lg border p-3 transition-colors ${wasGraded !== undefined ? 'border-slate-800 bg-slate-950/40' : 'border-slate-700/70 bg-slate-950/60'}`}>
-              <button className="block w-full text-left" onClick={() => setFlipped((f) => ({ ...f, [i]: !f[i] }))}>
+              <button className="block w-full text-left" aria-expanded={!!flipped[i]} aria-label={`Flashcard: ${card.term}${flipped[i] ? ', answer shown' : ', answer hidden'}`} onClick={() => setFlipped((f) => ({ ...f, [i]: !f[i] }))}>
                 <span className="font-mono text-[12.5px] font-semibold text-cyan-300">{card.term}</span>
                 {isFlipped && <span className="mt-1 block text-[12.5px] leading-relaxed text-slate-300">{card.def}</span>}
               </button>
@@ -386,6 +404,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
   const [code, setCode] = useState(() => s.drafts[draftKey] ?? block.starter)
   const [results, setResults] = useState<TestResult[] | null>(null)
   const [showHint, setShowHint] = useState(false)
+  const hintId = useId()
   const codeRef = useRef(code)
   codeRef.current = code
 
@@ -436,7 +455,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
           ▶ Run tests
         </button>
         {block.hint && (
-          <button onClick={() => setShowHint((v) => !v)} className="flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-300 hover:text-amber-300">
+          <button onClick={() => setShowHint((v) => !v)} aria-pressed={showHint} aria-controls={hintId} className="flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-300 hover:text-amber-300">
             {showHint ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {showHint ? 'Hide hint' : 'Show hint'}
           </button>
         )}
@@ -455,7 +474,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
         <span className="ml-auto text-[11px] text-slate-600">Ctrl+Enter to run</span>
       </div>
       {showHint && block.hint && (
-        <p className="mt-2 flex items-start gap-2 rounded-lg border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-amber-200">
+        <p id={hintId} className="mt-2 flex items-start gap-2 rounded-lg border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-amber-200">
           <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {block.hint}
         </p>
       )}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, Check, X, Brain, ListChecks, Flame, CalendarClock, PenLine, Timer } from 'lucide-react'
 import { useStore } from '../store'
 import { FLASHCARDS, QUIZ } from '../content/review'
@@ -47,37 +47,77 @@ export default function ReviewView() {
   const s = useStore()
   const [mode, setMode] = useState<Mode>('cards')
   const [topic, setTopic] = useState<string>('All')
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
   const drillTopic = (t: string) => { setTopic(t); setMode('cards') }
 
+  const modes: { id: Mode; label: string; icon: React.ReactNode }[] = [
+    { id: 'cards', label: 'Flashcards', icon: <Brain className="mr-1 inline h-3.5 w-3.5" /> },
+    { id: 'quiz', label: 'Quiz', icon: <ListChecks className="mr-1 inline h-3.5 w-3.5" /> },
+    { id: 'drill', label: 'Drill', icon: <PenLine className="mr-1 inline h-3.5 w-3.5" /> },
+    { id: 'exam', label: 'Exam', icon: <Timer className="mr-1 inline h-3.5 w-3.5" /> },
+  ]
+  const onTabKeyDown = (e: React.KeyboardEvent) => {
+    const current = modes.findIndex((m) => m.id === mode)
+    if (current < 0) return
+    let next: number | null = null
+    if (e.key === 'ArrowRight') next = (current + 1) % modes.length
+    else if (e.key === 'ArrowLeft') next = (current - 1 + modes.length) % modes.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = modes.length - 1
+    if (next === null) return
+    e.preventDefault()
+    setMode(modes[next].id)
+    tabRefs.current[next]?.focus()
+  }
+
   return (
     <div className="mx-auto h-full max-w-3xl overflow-y-auto px-4 py-5 lg:px-6">
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300">Retention</span>
         {s.streak.count > 0 && (
           <span className="flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/10 px-2.5 py-1 text-[11px] font-bold text-orange-300">
             <Flame className="h-3.5 w-3.5" /> {s.streak.count}-day streak
           </span>
         )}
-        <div className="ml-auto flex overflow-hidden rounded-md border border-slate-700 text-[12px] font-semibold">
-          <button onClick={() => setMode('cards')} className={`px-3 py-1.5 ${mode === 'cards' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
-            <Brain className="mr-1 inline h-3.5 w-3.5" /> Flashcards
-          </button>
-          <button onClick={() => setMode('quiz')} className={`px-3 py-1.5 ${mode === 'quiz' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
-            <ListChecks className="mr-1 inline h-3.5 w-3.5" /> Quiz
-          </button>
-          <button onClick={() => setMode('drill')} className={`px-3 py-1.5 ${mode === 'drill' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
-            <PenLine className="mr-1 inline h-3.5 w-3.5" /> Drill
-          </button>
-          <button onClick={() => setMode('exam')} className={`px-3 py-1.5 ${mode === 'exam' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}>
-            <Timer className="mr-1 inline h-3.5 w-3.5" /> Exam
-          </button>
+        <div role="tablist" aria-label="Review modes" onKeyDown={onTabKeyDown} className="ml-auto flex flex-wrap rounded-md border border-slate-700 text-[12px] font-semibold">
+          {modes.map((m, mi) => (
+            <button
+              key={m.id}
+              ref={(el) => { tabRefs.current[mi] = el }}
+              role="tab"
+              id={`review-tab-${m.id}`}
+              aria-selected={mode === m.id}
+              aria-controls={`review-panel-${m.id}`}
+              tabIndex={mode === m.id ? 0 : -1}
+              onClick={() => setMode(m.id)}
+              className={`px-3 py-1.5 ${mode === m.id ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400'}`}
+            >
+              {m.icon} {m.label}
+            </button>
+          ))}
         </div>
       </div>
-      {mode === 'cards' && <Flashcards topic={topic} setTopic={setTopic} />}
-      {mode === 'quiz' && <QuizRunner onDrillTopic={drillTopic} />}
-      {mode === 'drill' && <DrillRunner topic={topic} setTopic={setTopic} />}
-      {mode === 'exam' && <ExamRunner onDrillTopic={drillTopic} />}
+      {mode === 'cards' && (
+        <div role="tabpanel" id="review-panel-cards" aria-labelledby="review-tab-cards" tabIndex={0}>
+          <Flashcards topic={topic} setTopic={setTopic} />
+        </div>
+      )}
+      {mode === 'quiz' && (
+        <div role="tabpanel" id="review-panel-quiz" aria-labelledby="review-tab-quiz" tabIndex={0}>
+          <QuizRunner onDrillTopic={drillTopic} />
+        </div>
+      )}
+      {mode === 'drill' && (
+        <div role="tabpanel" id="review-panel-drill" aria-labelledby="review-tab-drill" tabIndex={0}>
+          <DrillRunner topic={topic} setTopic={setTopic} />
+        </div>
+      )}
+      {mode === 'exam' && (
+        <div role="tabpanel" id="review-panel-exam" aria-labelledby="review-tab-exam" tabIndex={0}>
+          <ExamRunner onDrillTopic={drillTopic} />
+        </div>
+      )}
     </div>
   )
 }
@@ -173,6 +213,7 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
         {topics.map((t) => (
           <button
             key={t}
+            aria-pressed={topic === t}
             onClick={() => { setTopic(t); setIdx(0); setFlipped(false) }}
             className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${
               topic === t ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
@@ -189,6 +230,8 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
       {/* Card */}
       {card ? (
         <button
+          aria-expanded={flipped}
+          aria-label={flipped ? 'Flashcard, answer shown' : 'Flashcard, reveal answer'}
           onClick={() => setFlipped((f) => !f)}
           className="block w-full rounded-2xl border border-slate-700 bg-slate-900/60 p-6 text-left transition-colors hover:border-slate-600"
           style={{ minHeight: 180 }}
@@ -268,6 +311,7 @@ type DrillItem = { id: string; topic: string; prompt: string; answer: string; wh
 
 function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string) => void }) {
   const s = useStore()
+  const inputId = useId()
   const [deck, setDeck] = useState<DrillItem[]>(() => buildDrillDeck('All', s.visitedLessons))
   const [idx, setIdx] = useState(0)
   const [input, setInput] = useState('')
@@ -331,7 +375,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
     <div key={deckKey}>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {topics.map((t) => (
-          <button key={t} onClick={() => rebuild(t)} className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${topic === t ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'}`}>
+          <button key={t} aria-pressed={topic === t} onClick={() => rebuild(t)} className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${topic === t ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'}`}>
             {t}
           </button>
         ))}
@@ -347,7 +391,9 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
             <span>{item.kind === 'quiz' ? 'multiple-choice, recalled from memory' : 'flashcard — type the answer'}</span>
           </div>
           <div className="text-[15px] font-semibold text-slate-100">{item.prompt}</div>
+          <label htmlFor={inputId} className="sr-only">Type your answer</label>
           <input
+            id={inputId}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { result === null ? submit() : next() } }}
@@ -548,11 +594,12 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
       </div>
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="text-[15px] font-semibold text-slate-100">{q.q}</div>
-        <div className="mt-3 space-y-2">
+        <div role="radiogroup" aria-label={q.q} className="mt-3 space-y-2">
           {q.options.map((opt, i) => (
-            <button key={i} onClick={() => pick(i)} className={`block w-full rounded-lg border px-3 py-2 text-left text-[13px] transition-colors ${answers[idx] === i ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
+            <label key={i} className={`flex cursor-pointer items-center rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-1 focus-within:ring-cyan-400 ${answers[idx] === i ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-100' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>
+              <input type="radio" name="exam-answer" value={i} checked={answers[idx] === i} onChange={() => pick(i)} className="sr-only" />
               <span className="mr-2 font-mono text-slate-500">{String.fromCharCode(65 + i)}.</span>{opt}
-            </button>
+            </label>
           ))}
         </div>
       </div>
@@ -670,7 +717,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
 
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="text-[15px] font-semibold text-slate-100">{q.q}</div>
-        <div className="mt-3 space-y-2">
+        <div role="radiogroup" aria-label={q.q} className="mt-3 space-y-2">
           {q.options.map((opt, i) => {
             let cls = 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
             if (picked !== null) {
@@ -679,9 +726,10 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
               else cls = 'border-slate-800 bg-slate-900/50 text-slate-500'
             }
             return (
-              <button key={i} onClick={() => pick(i)} className={`block w-full rounded-lg border px-3 py-2 text-left text-[13px] transition-colors ${cls}`}>
+              <label key={i} className={`flex cursor-pointer items-center rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-within:ring-1 focus-within:ring-cyan-400 ${cls}`}>
+                <input type="radio" name="review-quiz-answer" value={i} checked={picked === i} disabled={picked !== null} onChange={() => pick(i)} className="sr-only" />
                 <span className="mr-2 font-mono text-slate-500">{String.fromCharCode(65 + i)}.</span>{opt}
-              </button>
+              </label>
             )
           })}
         </div>

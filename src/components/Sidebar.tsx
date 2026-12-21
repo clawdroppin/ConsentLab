@@ -125,6 +125,8 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
             return (
               <div key={stage.id}>
                 <button
+                  aria-expanded={isOpen}
+                  aria-controls={`stage-${stage.id}-panel`}
                   onClick={() => setOpenStages((o) => ({ ...o, [stage.id]: !isOpen }))}
                   className={`mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left transition-colors hover:bg-slate-900 ${active ? 'bg-slate-900/70' : ''}`}
                 >
@@ -143,7 +145,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
                 </button>
 
                 {isOpen && (
-                  <div className="mb-1 ml-4 border-l border-slate-800/80 pl-2">
+                  <div id={`stage-${stage.id}-panel`} className="mb-1 ml-4 border-l border-slate-800/80 pl-2">
                     {items.map((it) => {
                       const done = itemDone(s, it.key)
                       const isActive =

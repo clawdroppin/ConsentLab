@@ -36,6 +36,21 @@ export default function DevTools() {
   )
 
   const failCount = scan.filter((c) => !c.ok).length
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const onTabKeyDown = (e: React.KeyboardEvent) => {
+    const ids: Tab[] = ['network', 'storage', 'audit']
+    const current = ids.indexOf(tab)
+    if (current < 0) return
+    let next: number | null = null
+    if (e.key === 'ArrowRight') next = (current + 1) % ids.length
+    else if (e.key === 'ArrowLeft') next = (current - 1 + ids.length) % ids.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = ids.length - 1
+    if (next === null) return
+    e.preventDefault()
+    setTab(ids[next])
+    tabRefs.current[next]?.focus()
+  }
 
   // Announce only the newest audit entry (visually hidden live region,
   // rendered regardless of the active tab so entries added while the
@@ -60,10 +75,16 @@ export default function DevTools() {
     <div className="flex h-full min-h-0 flex-col border-t border-slate-800 lg:border-t-0 lg:border-l">
       <div aria-live="polite" role="status" className="sr-only">{announcement}</div>
       {/* Tab bar */}
-      <div className="flex items-center gap-1 border-b border-slate-800 bg-slate-950 px-2 pt-1.5">
-        {tabs.map((t) => (
+      <div role="tablist" aria-label="Developer tools" onKeyDown={onTabKeyDown} className="flex items-center gap-1 border-b border-slate-800 bg-slate-950 px-2 pt-1.5">
+        {tabs.map((t, ti) => (
           <button
             key={t.id}
+            ref={(el) => { tabRefs.current[ti] = el }}
+            role="tab"
+            id={`devtool-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`devtool-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
             className={`flex items-center gap-1.5 rounded-t-md border-x border-t px-3 py-1.5 text-[11.5px] font-semibold transition-colors ${
               tab === t.id
@@ -89,7 +110,7 @@ export default function DevTools() {
       </div>
 
       {/* Panel body */}
-      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-900">
+      <div role="tabpanel" id={`devtool-panel-${tab}`} aria-labelledby={`devtool-tab-${tab}`} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto bg-slate-900">
         {tab === 'network' && (
           <table className="w-full text-left text-[12px]">
             <thead className="sticky top-0 bg-slate-900">

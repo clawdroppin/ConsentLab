@@ -33,6 +33,7 @@ export default function Sandbox() {
         {/* Region switcher */}
         <div className="flex overflow-hidden rounded-md border border-slate-700 text-[11.5px] font-semibold">
           <button
+            aria-pressed={s.region === 'EU'}
             onClick={() => s.setRegion('EU')}
             className={`px-2.5 py-1 transition-colors ${s.region === 'EU' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
             title="EU/EEA — strict prior opt-in (ePrivacy + GDPR)"
@@ -40,6 +41,7 @@ export default function Sandbox() {
             🇪🇺 EU/EEA · Opt-in
           </button>
           <button
+            aria-pressed={s.region === 'US'}
             onClick={() => s.setRegion('US')}
             className={`px-2.5 py-1 transition-colors ${s.region === 'US' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
             title="California/US — opt-out (CCPA/CPRA)"
@@ -47,6 +49,7 @@ export default function Sandbox() {
             🇺🇸 US · Opt-out
           </button>
           <button
+            aria-pressed={s.region === 'JP'}
             onClick={() => s.setRegion('JP')}
             className={`px-2.5 py-1 transition-colors ${s.region === 'JP' ? 'bg-cyan-600 text-white' : 'bg-slate-900 text-slate-400 hover:text-slate-200'}`}
             title="Japan — notice-first (APPI + 外部送信規律 27-12)"
@@ -57,6 +60,7 @@ export default function Sandbox() {
 
         {/* GPC toggle */}
         <button
+          aria-pressed={s.gpc}
           onClick={() => s.setGPC(!s.gpc)}
           className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
             s.gpc ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
@@ -90,6 +94,7 @@ export default function Sandbox() {
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/60 px-3 py-1.5">
           <span className="text-[10px] font-bold uppercase tracking-widest text-slate-600">Japan levers</span>
           <button
+            aria-pressed={s.noticePublished}
             onClick={() => s.setNoticePublished(!s.noticePublished)}
             className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
               s.noticePublished
@@ -101,6 +106,7 @@ export default function Sandbox() {
             外部送信規律 notice: {s.noticePublished ? '✓ published' : '✗ missing'}
           </button>
           <button
+            aria-pressed={s.adMatching}
             onClick={() => s.setAdMatching(!s.adMatching)}
             className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
               s.adMatching
@@ -185,7 +191,8 @@ export default function Sandbox() {
 
         {/* Hero */}
         <div className="px-4 py-5">
-          <h1 className="text-xl font-extrabold tracking-tight text-slate-900">Gear up. Ship faster.</h1>
+          {/* h2, not h1: the centre pane (lesson/lab/home) owns the one h1. */}
+          <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Gear up. Ship faster.</h2>
           <p className="mt-1 text-[13px] text-slate-500">
             Free shipping over $50 · 30-day returns · {s.region === 'EU'
               ? 'EU/EEA shopper — strict opt-in regime active'

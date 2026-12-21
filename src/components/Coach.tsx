@@ -243,15 +243,18 @@ export default function Coach() {
           {/* Settings */}
           {showSettings && (
             <div className="space-y-2 border-b border-slate-800 bg-slate-900/60 px-3 py-2.5">
-              <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500">OpenAI-compatible endpoint</label>
+              <label htmlFor="coach-endpoint" className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-500">OpenAI-compatible endpoint</label>
               <div className="flex gap-2">
-                <input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-violet-500" placeholder="http://localhost:1234/v1" />
+                <input id="coach-endpoint" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} className="flex-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-violet-500" placeholder="http://localhost:1234/v1" />
                 <button onClick={loadModels} className="rounded-md border border-violet-500/40 px-2.5 py-1 text-[11.5px] font-semibold text-violet-300 hover:bg-violet-500/10">Connect</button>
               </div>
               {models.length > 0 && (
-                <select value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12px] text-slate-200">
+                <>
+                  <label htmlFor="coach-model" className="sr-only">Model</label>
+                  <select id="coach-model" value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12px] text-slate-200">
                   {models.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
+                  </select>
+                </>
               )}
               {modelError && <p className="text-[11px] text-amber-400">{modelError}</p>}
               {!modelError && models.length > 0 && <p className="text-[11px] text-emerald-400">✓ Connected — {models.length} model(s) available</p>}
@@ -288,9 +291,10 @@ export default function Coach() {
             className="flex gap-2 border-t border-slate-800 bg-slate-950 px-3 py-2.5"
             onSubmit={(e) => { e.preventDefault(); if (input.trim() && !busy) send(input.trim()) }}
           >
+            <label htmlFor="coach-input" className="sr-only">Ask the Coach</label>
             <input
+              id="coach-input"
               data-autofocus
-              aria-label="Ask the Coach"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={model ? 'Ask the Coach…' : 'Set your server in ⚙ settings first'}
