@@ -33,7 +33,7 @@ function shouldShowBanner(saved, currentVersion) {
 console.log(shouldShowBanner(null, 3), shouldShowBanner({ policyVersion: 3 }, 3), shouldShowBanner({ policyVersion: 2 }, 3));
 ```
 
-**3. Hash-chain the receipts** — each receipt references its predecessor, making deletion/tampering detectable:
+**3. Hash-chain the receipts** — each receipt references its predecessor, making deletion/tampering detectable *only if a server holds the chain*. This example is a client-side demo: the `hash` here is a tiny non-cryptographic checksum, fully recomputable by anyone with DevTools, and a local chain can be rewritten from the first link. Treat it as shape only — tamper-evidence requires the server to store the receipt/hash with its own timestamp and reject a chain that does not match what it recorded (see "Tamper-evidence, honestly").
 
 ```javascript
 function hash(s) { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(16); }
@@ -63,7 +63,7 @@ console.log("with broken storage:", readConsent({ getItem: () => { throw new Err
 ## The consent receipt schema
 
 A production receipt carries, at minimum:
-- **categories**: `{ essential: true, functional: bool, analytics: bool, marketing: bool, personalization?: bool }` — the user's choices, nothing more (`personalization` appears when you serve Google Consent Mode v2 traffic, eng3).
+- **categories**: `{ essential: true, functional: bool, analytics: bool, marketing: bool }` — the user's choices, nothing more. This is the course's one category vocabulary (eng1); Consent Mode v2 signals (eng3) are a separate wire vocabulary mapped from these categories, not extra receipt categories.
 - **timestamp**: ISO-8601 UTC of the decision (when the browser recorded it, not when the server guessed).
 - **policyVersion**: the version of the privacy/cookie policy the user consented *to*. Bump it when purposes change → triggers re-prompt (Lab 's `shouldShowBanner`).
 - **consentId**: a pseudonymous, unguessable id (UUIDv4 or hash of category-set + timestamp + salt) that ties the receipt to server-side logs without identifying the user.
@@ -89,7 +89,7 @@ The core function (Lab 's task) compares saved state against current policy:
 
 ## Tamper-evidence, honestly
 
-A client-side hash chain deters casual tampering but **cannot** stop a determined user with DevTools — anything in the browser is editable. Tamper-evidence that matters is *server-verified*: the client sends the receipt, the server stores it with its own timestamp and hash, and the audit log records both. Your Lab 4 audit log is the client-side mirror of that pattern.
+A client-side hash chain deters casual tampering but **cannot** stop a determined user with DevTools — anything in the browser is editable, and the demo `hash` in example 3 is a non-cryptographic checksum anyone can recompute. A local chain proves nothing on its own: rewrite it from the first link and it verifies. Tamper-evidence that matters is *server-verified*: the client sends the receipt, the server stores it with its own timestamp and a server-computed hash, and the audit log records both. Only a chain checked against the server's stored copy bounds the examples above. Your Lab 4 audit log is the client-side mirror of that pattern.
 
 ## Failure modes to design against
 
