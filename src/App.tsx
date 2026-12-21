@@ -19,23 +19,23 @@ export default function App() {
   const [rightOpen, setRightOpen] = useState(true)
 
   const activeLessonDef = s.view === 'lesson' ? getLesson(s.activeLesson) : undefined
+  // Guarded like the lesson lookup above: a stale/out-of-range activeLab or
+  // activeProject (persisted, or set before the registry changed) falls back
+  // to Home instead of rendering LessonPane with an undefined def.
+  const activeLabDef = s.view === 'lab' ? LABS[s.activeLab - 1] : undefined
+  const activeProjectDef = s.view === 'project' ? PROJECTS[s.activeProject - 1] : undefined
   const center =
     s.view === 'home' ? <Home />
     : s.view === 'review' ? <ReviewView />
     : s.view === 'lesson' ? (activeLessonDef
       ? <LessonRunner lesson={activeLessonDef} />
       : <Home />)
-    : s.view === 'lab' ? (
-      <LessonPane
-        kind="lab"
-        def={LABS[s.activeLab - 1]}
-      />
-    ) : (
-      <LessonPane
-        kind="project"
-        def={PROJECTS[s.activeProject - 1]}
-      />
-    )
+    : s.view === 'lab' ? (activeLabDef
+      ? <LessonPane kind="lab" def={activeLabDef} />
+      : <Home />)
+    : activeProjectDef
+      ? <LessonPane kind="project" def={activeProjectDef} />
+      : <Home />
 
   return (
     <div className="flex h-full overflow-hidden bg-[#0b0e14] text-slate-200">
@@ -94,14 +94,15 @@ export default function App() {
       {/*
         Re-open button for right pane. Visible at every width: the pane can
         be closed at all widths (hide button above), and below lg the top
-        bar toggle is a second path. bottom-16 keeps it clear of the
-        Coach FAB at bottom-4.
+        bar toggle is a second path. bottom-24 stacks it well clear of the
+        Coach FAB, which sits at bottom-4 (right-4), so the two fixed
+        controls never overlap in their default positions.
       */}
       {!rightOpen && (
         <button
           onClick={() => setRightOpen(true)}
           aria-label="Open sandbox"
-          className="fixed bottom-16 right-4 z-40 flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-[12px] font-semibold text-slate-300 shadow-lg hover:text-cyan-300"
+          className="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-900 px-4 py-2 text-[12px] font-semibold text-slate-300 shadow-lg hover:text-cyan-300"
         >
           <PanelRightOpen className="h-4 w-4" /> Open sandbox
         </button>
