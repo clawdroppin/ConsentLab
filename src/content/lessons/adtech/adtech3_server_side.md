@@ -31,15 +31,17 @@ console.log(edgeGate({ consentId: "c-1", categories: { analytics: false } }, val
 console.log(edgeGate({ consentId: "forged", categories: { analytics: true } }, valid));
 ```
 
-**3. First-party endpoints give durable identity.** Compare the cookie domains the browser sees:
+**3. First-party endpoints avoid third-party blocking — nothing more.** Compare the cookie domains the browser sees:
 
 ```javascript
 const browserVsServer = {
-  browser: { domain: "metrics.thirdparty.com", firstParty: false, survivesITP: false },
-  server: { domain: "metrics.yourdomain.com", firstParty: true, survivesITP: true },
+  browser: { domain: "metrics.thirdparty.com", firstParty: false, itpExempt: false },
+  server: { domain: "metrics.yourdomain.com", firstParty: true, itpExempt: false },
 };
-console.log(browserVsServer.server.firstParty ? "first-party cookies survive" : "?");
+console.log(browserVsServer.server.firstParty ? "first-party, but still subject to browser limits and consent law" : "?");
 ```
+
+First-party does not mean exempt: browser first-party controls (ITP limits, partitioning, user clearing) still apply, and non-essential first-party cookies still need consent under ePrivacy/GDPR. Server-side routing is not a browser-tracking exemption and not a lawful basis.
 
 **4. Dedupe by event ID.** Browser pixel + server CAPI both fire → one logical event:
 
@@ -52,13 +54,16 @@ function ingest(eventId, source) {
 console.log(ingest("evt-1", "browser"), "|", ingest("evt-1", "server"));
 ```
 
-**5. Hash at the edge, log hashes.** Raw PII in access logs is an unregistered processing purpose:
+**5. Hashing is pseudonymization, not anonymization.** Raw PII in access logs is an unregistered processing purpose — but a hash is not a safe harbour either:
 
 ```javascript
-const hash = (s) => "h:" + [...s].reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) >>> 0, 5381);
-const logLine = { user: hash("user@example.com"), event: "purchase" };
-console.log(JSON.stringify(logLine), "<- safe to log");
+// Demo-only, non-cryptographic hash (djb2-style). Weak AND reversible by dictionary attack on low-entropy values like email addresses.
+const weakHash = (s) => "h:" + [...s].reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) >>> 0, 5381);
+const logLine = { user: weakHash("user@example.com"), event: "purchase" };
+console.log(JSON.stringify(logLine), "<- still pseudonymous personal data, not anonymous");
 ```
+
+A hashed email/phone remains pseudonymous personal data unless anonymization is proven — it can be re-linked to a person with a dictionary or the original dataset. It still needs a stated purpose, access controls, a retention limit, and security controls. In production use a keyed hash (e.g. HMAC with a secret held separately from the logs), minimize what is logged, and never treat a hash as anonymous by default.
 
 **6. Strictest-wins regime merge.** Geo-IP says US, account says EU — the stricter regime governs:
 
@@ -71,14 +76,14 @@ console.log(strictest("US", "EU"), strictest("US", "US")); // VPN users get EU t
 ## Why move tracking server-side?
 
 - **Consent enforcement moves to where you control it.** A server gate can refuse to forward data without ever touching the browser's trust model; blocked = truly blocked at the network edge.
-- **Third-party cookie pressure**: server-side endpoints are first-party (`metrics.yourdomain.com`), so cookies they set are first-party — durable identity without browser restrictions.
+- **Third-party cookie pressure**: server-side endpoints are first-party (`metrics.yourdomain.com`), so cookies they set are first-party and not subject to third-party-cookie blocking. That is the limit of the benefit: first-party storage is still subject to browser first-party controls (ITP, partitioning, user clearing), and non-essential first-party cookies still need consent. Server-side is a routing/trust decision, not a lawful basis and not a browser-tracking exemption.
 - **Latency & reliability**: one origin, CDN-cached, no per-vendor script chains.
 - **Ad-blocker resistance**: first-party paths bypass most blocker lists (until they're listed — cat-and-mouse continues).
 
 ## The server-side stack
 
 1. **sGTM (server-side Google Tag Manager)**: a GTM container running on a server (Cloud Run, App Engine, or self-hosted). Browser tags fire *into* sGTM as first-party requests; sGTM then fans out to GA4, Google Ads, etc. Consent Mode signals travel with the request and sGTM enforces them server-side.
-2. **CAPI (Conversions API)**: Meta/Google/TikTok server-to-server conversion endpoints. The browser sends (or your server sends) **hashed PII** (email, phone) + event data; the platform matches it to accounts server-side. Consent for this transmission is the `ad_user_data` switch (eng3) — sending hashed email without it is a policy violation, not just a privacy one.
+2. **CAPI (Conversions API)**: Meta/Google/TikTok server-to-server conversion endpoints. The browser sends (or your server sends) **hashed PII** (email, phone) + event data; the platform matches it to accounts server-side. Hashed PII is still pseudonymous personal data — hashing does not make it anonymous, so purpose, access, retention, and security controls still apply, and a keyed hash with the secret held separately is the production default. Consent for this transmission is the `ad_user_data` switch (eng3) — sending hashed email without it is a policy violation, not just a privacy one.
 3. **Event transformation**: sGTM can dedupe, enrich (geo-IP → region for your regime logic!), and filter events *before* they reach vendors. This is where "block marketing pixels before consent" becomes a server-side invariant.
 
 ## Consent at the edge
@@ -89,6 +94,12 @@ The production pattern:
 - Geo-IP at the edge assigns the regime (law4) → the server, not the browser, is authoritative about "is this EU traffic."
 - Audit log (server-side) records every decision — tamper-evident by construction (the client can't edit it).
 
+## What server-side does not do
+
+- **It is not a lawful basis.** Moving a tracker behind your domain does not create consent, legitimate interests, or any other GDPR/ePrivacy basis. The same consent gate applies — it is just enforced at the edge instead of in the browser.
+- **It is not a browser-tracking exemption.** First-party server-side cookies and storage remain subject to browser controls (ITP, partitioning, user clearing) and to ePrivacy consent for non-essential storage. First-party ≠ exempt.
+- **Hashing is not anonymization.** Hashed identifiers (including non-cryptographic hashes and plain SHA-256 of low-entropy values like email) are pseudonymous personal data unless anonymization is actually proven. Pseudonymous data still needs a stated purpose, restricted access, a retention limit, and security controls — and it stays in scope for DSARs and erasure. Only truly anonymized data falls outside personal-data law.
+
 ## What this changes about the banner
 
 The banner's job *shrinks* to UX: collect choices, emit signals. The *enforcement* lives server-side. Engineers who only build client banners can't debug this layer; engineers who only build server pipelines can't design the consent UX. The capstone project forces you to do both.
@@ -96,7 +107,7 @@ The banner's job *shrinks* to UX: collect choices, emit signals. The *enforcemen
 ## Failure modes
 
 - **Double counting**: browser pixel + server CAPI both firing → dedupe by event ID at sGTM.
-- **PII leakage**: logging raw emails in server access logs = a processing purpose you didn't register (ROPA, law2). Hash at the edge, log hashes.
+- **PII leakage**: logging raw emails in server access logs = a processing purpose you didn't register (ROPA, law2). Hashing at the edge does not fix this by itself — a hash is still pseudonymous personal data. Minimize log fields, use a keyed hash with the secret stored separately, restrict log access, and set a retention limit.
 - **Region misclassification**: geo-IP says US, user is on VPN with EU account → strictest-wins (law4) must be implemented at the edge, not just client-side.
 - **sGTM container drift**: same as GTM client drift — marketers edit containers; consent rules must be enforced outside the container (your edge gate).
 
@@ -118,11 +129,11 @@ CAPI sends hashed email server-to-server. Which consent switch governs that tran
 
 @@quiz
 Why do server-side first-party endpoints help with third-party cookie restrictions?
-* Cookies set by your own domain are first-party and not subject to third-party blocking
-- They encrypt cookies
+* Cookies set by your own domain are first-party and not subject to third-party blocking — but still subject to first-party browser limits and consent law
+- They bypass browser tracking protections and ITP entirely
 - They bypass GDPR
 - They use HTTP/3
-? First-party cookies survive third-party cookie phaseouts; that's the durable-identity argument for sGTM.
+? First-party status avoids third-party blocking only. Browser first-party controls and ePrivacy consent for non-essential storage still apply, and server-side is not a lawful basis.
 
 @@drill
 Name the two main pieces of a server-side tracking stack described here (the server tag manager and the server-to-server conversion endpoint style).
@@ -136,8 +147,8 @@ CAPI :: Conversions API — server-to-server conversion events with hashed PII
 Edge gate :: server-side consent verification before any vendor forwarding
 Geo-IP at edge :: authoritative regime assignment (law4) happens server-side
 Dedupe :: event-ID based dedupe when browser + server both fire
-First-party endpoint :: metrics.yourdomain.com — durable identity, blocker-resistant
-PII hashing :: SHA-256 email/phone at the edge — log hashes, never raw
+First-party endpoint :: metrics.yourdomain.com — first-party (not third-party-blocked), but still subject to first-party browser limits and consent law; not an exemption
+PII hashing :: keyed hash (e.g. HMAC, secret held separately) of email/phone at the edge — pseudonymous personal data, not anonymous; needs purpose, access, retention, and security controls; never log raw PII
 Container drift :: marketers edit containers — enforce consent outside them
 
 @@exercise Warm-up: Does any category have a grant?
