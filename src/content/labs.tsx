@@ -414,38 +414,60 @@ function verifyLab8(draft: string): CheckResult[] {
   return checks
 }
 
-/* Lab 9 — GPP / US Privacy String ---------------------------------- */
+/* Lab 9 — GPP 1.0 / legacy USP / GPC: three separate layers --------------- */
 
 function verifyLab9(draft: string): CheckResult[] {
   const checks: CheckResult[] = []
   const parse = (s: string | null) => runLearner<any>(draft, `return parseUSP(${s === null ? 'null' : JSON.stringify(s)});`)
 
+  // Legacy USP layer — one canonical reading of 1YNN: offered, opted out of neither.
   const p1 = parse('1YNN')
   checks.push({ ok: p1.ok && p1.value?.valid === true, label: 'parseUSP("1YNN") → valid: true' })
   checks.push({ ok: p1.ok && p1.value?.version === 1, label: 'parseUSP("1YNN") → version: 1 (numeric)' })
-  checks.push({ ok: p1.ok && p1.value?.saleOptOutOffered === true, label: 'parseUSP("1YNN") → saleOptOutOffered: true' })
+  checks.push({ ok: p1.ok && p1.value?.saleOptOutOffered === true, label: 'parseUSP("1YNN") → saleOptOutOffered: true (char 1 = offered, not opted out)' })
   checks.push({ ok: p1.ok && p1.value?.userOptedOutSale === false && p1.value?.userOptedOutShare === false, label: 'parseUSP("1YNN") → user has opted out of neither sale nor share' })
 
   const p2 = parse('1YYN')
-  checks.push({ ok: p2.ok && p2.value?.userOptedOutSale === true, label: 'parseUSP("1YYN") → userOptedOutSale: true' })
+  checks.push({ ok: p2.ok && p2.value?.userOptedOutSale === true && p2.value?.userOptedOutShare === false, label: 'parseUSP("1YYN") → userOptedOutSale: true, share: false' })
 
   const p3 = parse('1XNN')
   checks.push({ ok: p3.ok && p3.value?.valid === false, label: 'parseUSP("1XNN") → valid: false (invalid char)' })
 
   const p4 = parse(null)
-  checks.push({ ok: p4.ok && !p4.value?.valid, label: 'parseUSP(null) → valid: falsy (no crash)' })
+  checks.push({ ok: p4.ok && p4.value?.valid === false, label: 'parseUSP(null) → valid: false (no crash)' })
 
-  const fire = (s: string | null, g: boolean) => runLearner<boolean>(draft, `return shouldFireMarketing(${s === null ? 'null' : JSON.stringify(s)}, ${g});`)
-  const f1 = fire('1YNN', false)
-  checks.push({ ok: f1.ok && f1.value === true, label: 'shouldFireMarketing("1YNN", gpc=false) → true' })
-  const f2 = fire('1YNN', true)
-  checks.push({ ok: f2.ok && f2.value === false, label: 'shouldFireMarketing("1YNN", gpc=true) → false (GPC wins)' })
-  const f3 = fire('1YYN', false)
-  checks.push({ ok: f3.ok && f3.value === false, label: 'shouldFireMarketing("1YYN", false) → false (user opted out)' })
-  const f4 = fire('1XNN', false)
-  checks.push({ ok: f4.ok && f4.value === false, label: 'shouldFireMarketing("1XNN", false) → false (malformed → fail closed)' })
-  const f5 = fire(null, false)
-  checks.push({ ok: f5.ok && f5.value === false, label: 'shouldFireMarketing(null, false) → false (fail closed)' })
+  const fire = (s: string | null, g: boolean, state: string) => runLearner<boolean>(draft, `return shouldFireMarketing(${s === null ? 'null' : JSON.stringify(s)}, ${g}, ${JSON.stringify(state)});`)
+  checks.push({ ok: (() => { const r = fire('1YNN', false, 'CA'); return r.ok && r.value === true })(), label: 'shouldFireMarketing("1YNN", gpc=false, "CA") → true (no opt-out)' })
+  checks.push({ ok: (() => { const r = fire('1YNN', true, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1YNN", gpc=true, "CA") → false (GPC is an applicable-state opt-out)' })
+  checks.push({ ok: (() => { const r = fire('1YNN', true, 'FR'); return r.ok && r.value === true })(), label: 'shouldFireMarketing("1YNN", gpc=true, "FR") → true (GPC has no opt-out force outside applicable US states)' })
+  checks.push({ ok: (() => { const r = fire('1YYN', false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1YYN", false, "CA") → false (sale opt-out)' })
+  checks.push({ ok: (() => { const r = fire('1YNY', false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1YNY", false, "CA") → false (share opt-out)' })
+  checks.push({ ok: (() => { const r = fire('1XNN', false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1XNN", false, "CA") → false (malformed → fail closed)' })
+  checks.push({ ok: (() => { const r = fire(null, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing(null, false, "CA") → false (fail closed)' })
+
+  // GPP layer — decoded teaching payload, header + versioned sections.
+  const gppOk = { header: { type: 3, version: 1 }, sections: { '7': { version: '1.0', optedOut: false }, '8': { version: '1.0', optedOut: false } } }
+  const gppCaOut = { header: { type: 3, version: 1 }, sections: { '7': { version: '1.0', optedOut: false }, '8': { version: '1.0', optedOut: true } } }
+  const gppNatOut = { header: { type: 3, version: 1 }, sections: { '7': { version: '1.0', optedOut: true }, '8': { version: '1.0', optedOut: false } } }
+  const gpp11 = { header: { type: 3, version: 1.1 }, sections: { '7': { version: '1.0', optedOut: false } } }
+  const gppDeprecated = { header: { type: 3, version: 1 }, sections: { '6': { version: '1.0', optedOut: false }, '8': { version: '1.0', optedOut: false } } }
+  const gppUnknown = { header: { type: 3, version: 1 }, sections: { '99': { version: '1.0', optedOut: false } } }
+  const gppParse = (payload: unknown) => runLearner<any>(draft, `return parseGPP(${JSON.stringify(payload)});`)
+  const g1 = gppParse(gppOk)
+  checks.push({ ok: g1.ok && g1.value?.valid === true && g1.value?.version === 1 && g1.value?.type === 3, label: 'parseGPP(header type 3 / version 1) → valid: true' })
+  checks.push({ ok: g1.ok && g1.value?.usNat?.optedOut === false && g1.value?.usCa?.optedOut === false, label: 'parseGPP exposes USNat (7) and usca (8) sections separately' })
+  checks.push({ ok: gppParse(gpp11).ok && gppParse(gpp11).value?.valid === false, label: 'parseGPP(header version 1.1) → valid: false (GPP core is 1.0 only)' })
+  checks.push({ ok: gppParse(gppDeprecated).ok && gppParse(gppDeprecated).value?.valid === false, label: 'parseGPP with deprecated uspv1 (6) → valid: false (legacy USP must not drive decisions)' })
+  checks.push({ ok: gppParse(gppUnknown).ok && gppParse(gppUnknown).value?.valid === false, label: 'parseGPP with unknown section 99 → valid: false' })
+  checks.push({ ok: (() => { const r = gppParse(null); return r.ok && r.value?.valid === false })(), label: 'parseGPP(null) → valid: false (no crash)' })
+
+  const fireGpp = (payload: unknown, g: boolean, state: string) => runLearner<boolean>(draft, `return shouldFireFromGPP(${JSON.stringify(payload)}, ${g}, ${JSON.stringify(state)});`)
+  checks.push({ ok: (() => { const r = fireGpp(gppOk, false, 'CA'); return r.ok && r.value === true })(), label: 'shouldFireFromGPP(no opt-outs, gpc=false, "CA") → true' })
+  checks.push({ ok: (() => { const r = fireGpp(gppCaOut, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(usca 8 optedOut, "CA") → false (state section, not USNat)' })
+  checks.push({ ok: (() => { const r = fireGpp(gppNatOut, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(usnat 7 optedOut, "CA") → false (single MSPA national signal)' })
+  checks.push({ ok: (() => { const r = fireGpp(gppOk, true, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(gpc=true, "CA") → false (applicable-state GPC opt-out)' })
+  checks.push({ ok: (() => { const r = fireGpp(gppOk, true, 'FR'); return r.ok && r.value === true })(), label: 'shouldFireFromGPP(gpc=true, "FR") → true (GPC inert outside applicable US states)' })
+  checks.push({ ok: (() => { const r = fireGpp(gpp11, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(header version 1.1) → false (fail closed)' })
   return checks
 }
 
@@ -770,29 +792,64 @@ function isTcStringFresh(ageMonths) {
   return false;
 }`,
 
-  lab9: `// LAB 9: GPP / US privacy signals.
+  lab9: `// LAB 9: GPP 1.0, legacy USP, and GPC — three separate layers.
 //
-// Teaching format for the US National (USP) string: "1YNN"
-//   char 0: version ("1")
-//   char 1: Y = business offers sale/share opt-out
-//   char 2: Y = user has OPTED OUT of sale
-//   char 3: Y = user has OPTED OUT of share
+// LAYER 1 — Legacy USP (4 chars, deprecated GPP section 6, uspv1):
+//   "1YNN": char 0 version ("1"); char 1 Y = business OFFERS an opt-out;
+//           char 2 Y = user opted out of SALE; char 3 Y = user opted out of SHARE.
+//           "1YNN" = offered, opted out of neither — NOT an opt-out.
+//
+// LAYER 2 — GPP 1.0 container (no 1.1 core): required header + versioned
+//   sections joined by "~" on the wire (Fibonacci-encoded base64url).
+//   This lab works on the DECODED teaching payload:
+//     { header: { type: 3, version: 1 },
+//       sections: { "<id>": { version: "1.0", optedOut: boolean }, ... } }
+//   Section IDs 1..27: 6 = uspv1 (deprecated), 7 = usnat (single MSPA
+//   national signal), 8..27 = individual US states (8 usca, 9 usva,
+//   10 usco, 11 usut, 12 usct, 16 ustx, 17 usde, ...).
+//
+// LAYER 3 — GPC: a browser signal (navigator.globalPrivacyControl /
+//   Sec-GPC: 1), NOT a GPP section. It is an applicable-state opt-out of
+//   sale/sharing only — gate on state first, never use it as a global veto.
 //
 // TASK 1: parseUSP(s) -> { valid, version, saleOptOutOffered,
 //                           userOptedOutSale, userOptedOutShare }
 //         Invalid input (null, wrong length, bad chars, wrong version)
 //         -> { valid: false, ... } without crashing.
 //
-// TASK 2: shouldFireMarketing(usapString, gpc) -> boolean
-//         Fire ONLY when: string valid AND user has not opted out of
-//         sale AND gpc is not true. Fail closed on anything malformed.
+// TASK 2: shouldFireMarketing(usap, gpc, state) -> boolean
+//         Fire ONLY when: USP valid AND user opted out of neither sale
+//         nor share AND (gpc is not true OR state is not a GPC-applicable
+//         US state in the teaching model: CA, CO, CT, VA, UT, TX, DE).
+//         Fail closed on anything malformed.
+//
+// TASK 3: parseGPP(payload) -> { valid, version, type, sections, usNat,
+//                                 usCa, optedOutSectionIds }
+//         Fail closed (valid: false) on: non-object, missing/bad header
+//         (type !== 3 or version !== 1), unknown section id, malformed
+//         section, or a deprecated uspv1 (6) section.
+//
+// TASK 4: shouldFireFromGPP(payload, gpc, state) -> boolean
+//         Fire ONLY when: GPP valid AND neither USNat (7) nor the
+//         state section for state (see map above) is opted out AND GPC
+//         does not apply (same applicable-state rule as TASK 2).
 
 function parseUSP(s) {
   // TODO
   return { valid: false, version: 0, saleOptOutOffered: false, userOptedOutSale: false, userOptedOutShare: false };
 }
 
-function shouldFireMarketing(usap, gpc) {
+function shouldFireMarketing(usap, gpc, state) {
+  // TODO
+  return false;
+}
+
+function parseGPP(payload) {
+  // TODO
+  return { valid: false, version: 0, type: 0, sections: {}, usNat: null, usCa: null, optedOutSectionIds: [] };
+}
+
+function shouldFireFromGPP(payload, gpc, state) {
   // TODO
   return false;
 }`,
@@ -988,27 +1045,58 @@ function isTcStringFresh(ageMonths) {
   return typeof ageMonths === 'number' && Number.isFinite(ageMonths) && ageMonths >= 0 && ageMonths <= 13;
 }`,
 
-  lab9: `function parseUSP(s) {
-  if (typeof s !== 'string' || s.length !== 4 || s[0] !== '1') {
-    return { valid: false, version: 0, saleOptOutOffered: false, userOptedOutSale: false, userOptedOutShare: false };
-  }
-  if (!/^[1][YN]{3}$/.test(s)) {
+  lab9: `const GPC_APPLICABLE_STATES = ['CA', 'CO', 'CT', 'VA', 'UT', 'TX', 'DE'];
+const STATE_SECTION_ID = { CA: 8, VA: 9, CO: 10, UT: 11, CT: 12, TX: 16, DE: 17 };
+const gpcApplies = (gpc, state) => gpc === true && GPC_APPLICABLE_STATES.includes(String(state || '').toUpperCase());
+
+function parseUSP(s) {
+  if (typeof s !== 'string' || s.length !== 4 || s[0] !== '1' || !/^[1][YN]{3}$/.test(s)) {
     return { valid: false, version: 0, saleOptOutOffered: false, userOptedOutSale: false, userOptedOutShare: false };
   }
   return {
     valid: true,
     version: parseInt(s[0], 10),
-    saleOptOutOffered: s[1] === 'Y',
+    saleOptOutOffered: s[1] === 'Y', // char 1: offered, NOT opted out
     userOptedOutSale: s[2] === 'Y',
     userOptedOutShare: s[3] === 'Y',
   };
 }
 
-function shouldFireMarketing(usap, gpc) {
+function shouldFireMarketing(usap, gpc, state) {
   const parsed = parseUSP(usap);
-  if (!parsed.valid) return false;   // fail closed
-  if (gpc) return false;             // GPC always wins
-  return !parsed.userOptedOutSale;
+  if (!parsed.valid) return false;                       // fail closed
+  if (parsed.userOptedOutSale || parsed.userOptedOutShare) return false;
+  if (gpcApplies(gpc, state)) return false;              // GPC: applicable US states only
+  return true;
+}
+
+function parseGPP(payload) {
+  const invalid = { valid: false, version: 0, type: 0, sections: {}, usNat: null, usCa: null, optedOutSectionIds: [] };
+  if (!payload || typeof payload !== 'object') return invalid;
+  const header = payload.header;
+  if (!header || typeof header !== 'object' || header.type !== 3 || header.version !== 1) return invalid; // GPP core is 1.0 only
+  const sections = payload.sections;
+  if (!sections || typeof sections !== 'object' || Array.isArray(sections)) return invalid;
+  const optedOutSectionIds = [];
+  for (const id of Object.keys(sections)) {
+    const num = Number(id);
+    if (!Number.isInteger(num) || String(num) !== id || num < 1 || num > 27) return invalid;
+    if (num === 6) return invalid; // uspv1: deprecated, must not drive decisions
+    const sec = sections[id];
+    if (!sec || typeof sec !== 'object' || typeof sec.version !== 'string' || typeof sec.optedOut !== 'boolean') return invalid;
+    if (sec.optedOut) optedOutSectionIds.push(num);
+  }
+  return { valid: true, version: header.version, type: header.type, sections, usNat: sections['7'] || null, usCa: sections['8'] || null, optedOutSectionIds };
+}
+
+function shouldFireFromGPP(payload, gpc, state) {
+  const parsed = parseGPP(payload);
+  if (!parsed.valid) return false;                       // fail closed
+  if (parsed.usNat && parsed.usNat.optedOut === true) return false; // MSPA national signal
+  const stateId = STATE_SECTION_ID[String(state || '').toUpperCase()];
+  if (stateId !== undefined && parsed.sections[String(stateId)] && parsed.sections[String(stateId)].optedOut === true) return false;
+  if (gpcApplies(gpc, state)) return false;              // GPC: applicable US states only
+  return true;
 }`,
 
   lab10: `function serverRoute(event) {
@@ -1100,7 +1188,7 @@ const HINTS: Record<string, string> = {
   lab6: 'GPC arrives as navigator.globalPrivacyControl — a boolean that may be undefined or the whole navigator may be null in simulation. Guard both: return !!(nav && nav.globalPrivacyControl === true). Then toggle the GPC switch in the sandbox: the Meta pixel must flip to BLOCKED instantly and the "GPC Signal Honored" badge appears.',
   lab7: 'Consent Mode v2 has two verbs. "default" runs ONCE before any tag fires and must deny all four signals (that is the 2026 baseline — denied-by-default is mandatory for EEA/UK traffic). "update" runs on every user action with granted/denied. Your dispatcher receives the action string; branch on it. Once Lab 7 passes, the ShopDemo Accept/Reject buttons will route through YOUR dispatcher and the Audit Log will prove it.',
   lab8: 'Think of the TC string as a matrix: rows = vendors, columns = purposes. A vendor can only fire if (a) the vendor itself is consented AND (b) the purpose is covered — either by purpose consent or by recorded legitimate interest. Purpose 1 ("Store and/or access information on a device") takes the same vendor gate as every other purpose — no bypass. Legitimate interest does not cover purposes 3–6. And when the string is missing or malformed, the only safe answer is false — fail closed. Separately, a TC string older than 13 months is stale: re-surface consent.',
-  lab9: 'Parse positionally: char 0 is the version, chars 1–3 are Y/N flags. Validate before you trust: length 4, version "1", flags in [YN]. Then shouldFireMarketing is a conjunction of three guards: valid string, no sale opt-out, no GPC. Every guard failure returns false — that is "fail closed," the posture every privacy engineer adopts.',
+  lab9: 'Keep the three layers apart. parseUSP is positional: char 0 version, char 1 offered (not opted out), char 2 sale opt-out, char 3 share opt-out — validate length 4, version "1", flags in [YN]. parseGPP works on the decoded payload: required header (type 3, version 1 — GPP core is 1.0 only, so 1.1 fails closed), section ids 1–27, and a deprecated uspv1 (6) section invalidates it; USNat (7) is one MSPA signal, sections 8–27 are per-state. Both firing functions are conjunctions of guards (valid, no opt-out, GPC only in applicable US states) — every guard failure returns false, i.e. fail closed. Remember "1YNN": offered, opted out of neither, so it fires when GPC does not apply.',
   lab10: 'The server is where blocking becomes real: a dropped request never reaches the vendor, no matter what the browser did. Route on vendor first (security always relays), then check the matching consent_mode signal — remembering that a MISSING signal means denied. First-party measurement is the interesting case: when analytics is denied you do not have to drop it; you anonymize it (strip IP + user id) and keep aggregate counts.',
   lab11: 'Ask two questions per row: what regime governs the visitor, and what is the strictest applicable rule? EU/UK = prior opt-in for non-essential storage; US = opt-out for sale/share BUT opt-in for sensitive data; China PIPL = separate, documented, affirmative consent ("explicit") — a banner bundled with everything else is not PIPL-compliant. The session-cookie row is the one genuine exemption.',
   lab12: 'Run the six checks mentally against your loader: is anything render-blocking? Can site CSS reach your banner DOM (or vice versa)? What happens on a client-side route change? Does the page layout jump when the banner appears? Do listeners accumulate? Is document.write anywhere? Real CMP loaders solve all six — async injection, an isolation boundary, history awareness, reserved space, AbortController cleanup, and zero document.write.',
@@ -1352,29 +1440,38 @@ export const LABS: LabDef[] = [
     hint: HINTS.lab8,
   },
   {
-    id: 'lab9', index: 9, title: 'GPP & the US Privacy String', estTime: '25 min',
-    tagline: 'US national signals: parse, validate, obey.',
+    id: 'lab9', index: 9, title: 'GPP, Legacy USP & GPC — Three Layers', estTime: '30 min',
+    tagline: 'Three US signal layers: parse each on its own terms.',
     concept: (
       <>
-        <P>Where the EU uses TCF, US state laws converge on the <strong className="text-slate-100">US Privacy String</strong> (delivered via the GPP framework). It’s a tiny string — and it carries legal weight: honoring it is mandatory under CCPA/CPRA regs.</P>
-        <Checkpoint labId="lab9" topic="USP string" questions={[
-          { q: "The USP string 'YPP' vs '1YNN' — what does the leading character encode?", options: ["A checksum", "The spec version (1 = CCPA as amended by CPRA)", "Whether the user is in California", "The consent timestamp"], answer: 1, why: "Character 0 is the version letter/number. Parsing must tolerate version changes without breaking — treat it as metadata, not consent data." },
-          { q: "In '1YNN', what do the three letters mean in order?", options: ["Notice, opt-out, sale", "Notice: Y (opt-out notice provided); Opt-out sale: Y; Sale targeting (sharing): N", "Age gate, notice, minors", "Version, region, date"], answer: 1, why: "The letters are Y/N flags: notice provided, opt-out of sale offered, opt-out of sharing offered. 'NN' here means the business does not honor those opt-outs — a red flag your engine must handle." },
-        ]} />
-        <H>Teaching format: "1YNN"</H>
+        <P>Where the EU uses TCF, US signals arrive in <strong className="text-slate-100">three separate layers</strong> — and mixing them up is the bug this lab exists to kill. The legacy <strong className="text-slate-100">USP</strong> is a 4-character string. <strong className="text-slate-100">GPP 1.0</strong> is a versioned container (required header, then sections joined by <C>~</C>). <strong className="text-slate-100">GPC</strong> is a browser signal, not a section of either. Honoring each layer correctly is what makes a US opt-out actually work.</P>
+        <H>Layer 1 — Legacy USP (4 chars, deprecated GPP section 6)</H>
         <Li>char 0 — <C>version</C> (currently "1")</Li>
-        <Li>char 1 — <C>Y</C> = business offers a sale/share opt-out mechanism</Li>
+        <Li>char 1 — <C>Y</C> = business <strong className="text-slate-100">offers</strong> a sale/share opt-out mechanism (not a user opt-out)</Li>
         <Li>char 2 — <C>Y</C> = user has <strong className="text-slate-100">opted out of sale</strong></Li>
         <Li>char 3 — <C>Y</C> = user has <strong className="text-slate-100">opted out of sharing</strong> (cross-context behavioral ads)</Li>
-        <Checkpoint labId="lab9" topic="USP × GPC" questions={[
-          { q: "A California visitor sends GPC = true. Your shouldFireMarketing() should…", options: ["Ignore GPC — the banner state rules", "Honor GPC as a valid opt-out: never fire marketing/sale trackers regardless of banner clicks", "Fire once, then stop", "Ask the user again"], answer: 1, why: "GPC is a legally valid opt-out signal. It must override permissive banner states — the engine reconciles signals, it doesn't pick favorites." },
-          { q: "The USP string is missing or malformed. Fail-open or fail-closed for marketing trackers?", options: ["Fail open — assume consent", "Fail closed — treat as opted-out of sale/sharing and don't fire marketing", "Crash the page", "Retry every second"], answer: 1, why: "Same posture as TCF: no valid signal = no valid consent = don't fire. Fail-closed is the only defensible engineering choice." },
+        <P>So <C>1YNN</C> means: version 1, opt-out offered, user opted out of <strong className="text-slate-100">neither</strong> sale nor share. It is not an opt-out — <C>1YYN</C> is.</P>
+        <Checkpoint labId="lab9" topic="USP string" questions={[
+          { q: "In '1YNN', what do the three flags mean in order?", options: ["Opt-out offered: Y; sale opt-out: N; share opt-out: N", "Notice: Y; sale opt-out: Y; share opt-out: N", "Age gate: Y; minors: N; region: N", "Version: Y; region: N; date: N"], answer: 0, why: "Char 1 is offered, chars 2–3 are the user's sale/share opt-outs. '1YNN' = offered, opted out of neither — it must not be read as an opt-out." },
+          { q: "A malformed USP string (bad char, wrong length, wrong version). Fail-open or fail-closed?", options: ["Fail open — assume consent", "Fail closed — treat as untrustworthy and don't fire", "Crash the page", "Retry every second"], answer: 1, why: "Same posture as TCF: an invalid signal cannot authorize processing. Fail closed is the only defensible engineering choice." },
+        ]} />
+        <H>Layer 2 — GPP 1.0 (container, not a 4-char string)</H>
+        <Li>Required <strong className="text-slate-100">header</strong> (type 3, version 1) — GPP core is 1.0 only; there is no 1.1. This lab parses the decoded form: <C>{`{ header, sections }`}</C>.</Li>
+        <Li>Section <strong className="text-slate-100">7 (usnat)</strong> is the single MSPA US National common signal — not per-state opt-outs.</Li>
+        <Li>Sections <strong className="text-slate-100">8–27</strong> are individual US states (8 usca, 10 usco, 12 usct, 16 ustx…); read the state’s own section.</Li>
+        <Li>Section <strong className="text-slate-100">6 (uspv1)</strong> is the deprecated legacy USP — it must not drive decisions.</Li>
+        <H>Layer 3 — GPC (applicable-state opt-out, not a global override)</H>
+        <Li>GPC arrives as <C>navigator.globalPrivacyControl</C> / <C>Sec-GPC: 1</C>. It is a reusable browser signal, not a GPP section.</Li>
+        <Li>It has opt-out force only where a state’s law recognizes it (California first; other states phased in). In the EU or Japan it overrides nothing.</Li>
+        <Checkpoint labId="lab9" topic="GPP × GPC" questions={[
+          { q: "A French visitor sends GPC = true and has full TCF consent for a marketing vendor. shouldFireFromGPP() should…", options: ["Block — GPC is a global override", "Fire — GPC has no opt-out force outside applicable US states", "Treat the GPP header as invalid", "Ask the user again"], answer: 1, why: "GPC is an applicable-state opt-out of sale/sharing. Gate on state first; outside applicable states the signal is inert and does not void EU consent." },
+          { q: "A decoded GPP payload has header version 1.1. Correct handling?", options: ["Accept it — newer is better", "valid: false, fail closed (GPP core is 1.0 only)", "Drop the header and use the sections", "Treat it as a USP string"], answer: 1, why: "There is no GPP 1.1 core. An unknown header version is an untrustworthy signal — fail closed, never guess." },
         ]} />
         <H>The engineering posture</H>
-        <Li>Validate before trusting: length, charset, version. Anything else → <C>valid: false</C>, never a crash.</Li>
-        <Li>Marketing may fire only when: string valid ∧ no sale opt-out ∧ GPC not true. Every guard failing closed.</Li>
-        <Li>GPC (Lab 6) and the USP string are two signal systems — your engine must reconcile both.</Li>
-        <P><strong className="text-cyan-300">Your task:</strong> implement <C>parseUSP(s)</C> and <C>shouldFireMarketing(usap, gpc)</C>. Ten verifier cases, including malformed input.</P>
+        <Li>Validate before trusting: header, section IDs, charset, version. Anything else → <C>valid: false</C>, never a crash.</Li>
+        <Li>Marketing may fire only when: signal valid ∧ no opt-out in the applicable layer (USP chars 2–3, or GPP USNat/state section) ∧ GPC does not apply to this state.</Li>
+        <Li>Three layers, three parsers, one gate — never feed a USP string to the GPP parser or a GPC flag to a consent check.</Li>
+        <P><strong className="text-cyan-300">Your task:</strong> implement <C>parseUSP(s)</C>, <C>shouldFireMarketing(usap, gpc, state)</C>, <C>parseGPP(payload)</C> and <C>shouldFireFromGPP(payload, gpc, state)</C>. The verifier runs 26 cases across all three layers, including malformed and deprecated input.</P>
       </>
     ),
     Task: (p: TaskProps) => <CodeTask {...p} height={240} />,
