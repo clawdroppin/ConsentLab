@@ -85,7 +85,7 @@ Build in public, in this order:
 - "A marketer insists on firing a pixel before consent 'just for A/B testing.' Walk me through your answer." (Tests: law1/law2 — no lawful basis pre-consent in EU; propose consent-gated testing instead.)
 - "How would you verify a CMP is actually blocking trackers?" (Tests: audit1 — cold-load Network audit, HAR evidence, CSP report-only.)
 - "Design the consent state schema." (Tests: eng2 — categories, version, consentId, tamper-evidence.)
-- "What happens when GPC is true?" (Tests: adtech4/law3 — honor as opt-out, visible confirmation, block marketing pre-banner.)
+- "What happens when GPC is true?" (Tests: adtech4/law3 — honor as opt-out, block marketing pre-banner. A visible confirmation is a house convention / best practice, not a verified California requirement — do not present it as one.)
 - "Explain Consent Mode v2's four signals." (Tests: eng3.)
 - "How do you handle a DSAR about cookies?" (Tests: audit3 — receipts, ROPA query, retention enforcement.)
 
@@ -94,6 +94,10 @@ Build in public, in this order:
 - **Days 1-30**: finish all tracks here; build the audit report artifact; start CIPP/E or CIPP/US study.
 - **Days 31-60**: contribute to an open-source CMP or privacy tool; write the integration guide; run 3 mock audits on real sites.
 - **Days 61-90**: pass a cert exam; publish the portfolio; apply to privacy engineer roles with the audit report as the lead artifact.
+
+## Scoring an interview answer: paired evidence, not keyword hits
+
+A scorer that awards points for any substring — `consent`, `art`, `block`, `HAR` — rewards keyword stuffing: an answer can list every magic word, say nothing, and score 100. The final exercise below therefore scores **paired, specific** claims instead: a legal-basis point needs a regime *and* a specific rule (prior consent / Art. 5(3)); blocking needs an action *and* timing (before consent / before firing); evidence needs an artefact *and* a use (HAR + verify/prove); GPC needs the signal *and* its effect (opt-out / honor). Repeating one keyword four or more times caps the score at 25 and flags stuffing. Even then, the machine score is a *prompt for human review*, never a verdict: a human checks that the pairs cohere, that the candidate can defend them under follow-up questions, and that they are not reciting this lesson. That distinction — triage vs judgment — is the same one audit2 and audit5 draw for DPA checklists, and it is what interviewers are actually testing.
 
 ## Mindset
 
@@ -140,7 +144,7 @@ Translator mindset :: privacy engineers translate law, code, and marketing
 Audit log discipline :: record everything, prove everything, assume nothing
 
 @@exercise Warm-up: Does the answer mention a concept?
-The capstone scores interview answers by checking for concept keywords. First, practice the primitive: write `mentions(answer, needles)` that takes a string `answer` and an array of strings `needles`, and returns `true` when the lowercased answer contains ANY needle (case-insensitive). Return `false` for empty/missing answers or an empty `needles` array.
+First, practice the primitive: write `mentions(answer, needles)` — a building block only. On its own it is exactly what the final exercise fixes: a single substring hit is not evidence that an answer is right. that takes a string `answer` and an array of strings `needles`, and returns `true` when the lowercased answer contains ANY needle (case-insensitive). Return `false` for empty/missing answers or an empty `needles` array.
 @@starter
 function mentions(answer, needles) {
   throw new Error("TODO: implement mentions");
@@ -161,7 +165,7 @@ function mentions(answer, needles) {
   return needles.some((n) => a.includes(String(n).toLowerCase()));
 }
 @@exercise Warm-up: Score concept flags
-Interview answers score 25 points per satisfied concept. Write `scoreFromFlags(flags)` where `flags` is an object mapping concept label → boolean (satisfied or not). Return `{ score, missing }` where `score` is `25 * (number of true values)` and `missing` is the array of labels whose value is NOT exactly `true` (falsy values count as missing). Order of `missing` must follow the object key order.
+Interview answers score 25 points per satisfied concept. The flags in `scoreFromFlags` must be judged by a reviewer against paired, specific claims (see "Scoring an interview answer" above) — not auto-derived from keyword presence. Write `scoreFromFlags(flags)` where `flags` is an object mapping concept label → boolean (satisfied or not). Return `{ score, missing }` where `score` is `25 * (number of true values)` and `missing` is the array of labels whose value is NOT exactly `true` (falsy values count as missing). Order of `missing` must follow the object key order.
 @@starter
 function scoreFromFlags(flags) {
   throw new Error("TODO: implement scoreFromFlags");
@@ -188,37 +192,47 @@ function scoreFromFlags(flags) {
   return { score, missing };
 }
 @@exercise Write an interview answer scorer
-Write `scoreAnswer(answer)` returning `{ score: number, missing: string[] }` where `answer` is a string. Required concepts (case-insensitive substring checks): must mention 'consent' AND ('eprivacy' OR 'gdpr' OR 'art' OR '5(3)'); must mention 'block' OR 'prior'; must mention 'audit' OR 'evidence' OR 'HAR'; must mention 'GPC' OR 'global privacy control' OR 'opt-out'. Each satisfied concept adds 25 points; `missing` lists the concept labels not satisfied ('legal basis', 'blocking', 'evidence', 'gpc/opt-out'). Score = satisfied*25.
+Write `scoreAnswer(answer)` returning `{ score: number, missing: string[], stuffing: boolean }` where `answer` is a string. Single keywords must NOT score — each concept needs a *pair* of case-insensitive substrings, so listing magic words earns nothing: 'legal basis' needs ('eprivacy' OR 'gdpr') AND ('prior consent' OR 'article 5' OR '5(3)' OR 'before consent' OR 'pre-consent'); 'blocking' needs ('block' OR 'withhold' OR 'do not fire') AND ('before consent' OR 'before firing' OR 'pre-consent' OR 'before the banner'); 'evidence' needs ('har' OR 'network log' OR 'audit log') AND ('evidence' OR 'verify' OR 'prove' OR 'reproduce' OR 'demonstrate'); 'gpc/opt-out' needs ('gpc' OR 'global privacy control') AND ('opt-out' OR 'honor' OR 'honour' OR 'block marketing' OR 'do not sell'). Each satisfied concept adds 25 points; `missing` lists the unsatisfied labels. Stuffing guard: if any of 'consent', 'block', 'audit', 'gpc', 'har' occurs 4 or more times, set `stuffing: true` and cap `score` at 25 regardless of pairs found.
 @@starter
 function scoreAnswer(answer) {
   throw new Error("TODO: scoreAnswer");
 }
 @@tests
 const full = "In the EU, ePrivacy Art 5(3) requires prior consent; we block trackers before consent and audit with HAR evidence; GPC must be honored as opt-out.";
-check(scoreAnswer(full).score, 100, "full answer 100");
+check(scoreAnswer(full).score, 100, "paired full answer 100");
 check(scoreAnswer(full).missing.length, 0, "nothing missing");
+check(scoreAnswer(full).stuffing, false, "no stuffing in full answer");
 const partial = "We need consent under GDPR and we block scripts.";
-check(scoreAnswer(partial).score, 50, "partial 50");
+check(scoreAnswer(partial).score, 0, "unpaired keywords score 0");
+check(scoreAnswer(partial).missing.includes('legal basis'), true, "regime alone is not a legal basis");
 check(scoreAnswer(partial).missing.includes('evidence'), true, "evidence missing");
 check(scoreAnswer(partial).missing.includes('gpc/opt-out'), true, "gpc missing");
+const stuffed = full + " consent consent consent consent";
+check(scoreAnswer(stuffed).stuffing, true, "keyword repetition flagged");
+check(scoreAnswer(stuffed).score, 25, "stuffing caps score at 25");
+const keywordsOnly = "consent eprivacy art block audit HAR gpc opt-out prior";
+check(scoreAnswer(keywordsOnly).score, 25, "keyword list only earns the one complete pair (GPC)");
+check(scoreAnswer(keywordsOnly).missing.includes('legal basis'), true, "bare 'art'/'prior' is not a legal basis");
+check(scoreAnswer(keywordsOnly).missing.includes('blocking'), true, "bare 'block' without timing is not blocking");
 check(scoreAnswer("").score, 0, "empty 0");
 check(scoreAnswer("").missing.length, 4, "all missing");
 @@hint
-Lowercase the answer; each concept is a group of alternative substrings — any match satisfies the group.
+Lowercase the answer; each concept is an AND of two OR-groups — both groups must hit. Then count occurrences of each watched token (`a.split(token).length - 1`) and cap the score when any reaches 4.
 @@solution
 function scoreAnswer(answer) {
   const a = String(answer || '').toLowerCase();
+  const has = (...alts) => alts.some((needle) => a.includes(needle));
   const concepts = [
-    ['legal basis', [['consent'], ['eprivacy', 'gdpr', 'art', '5(3)']]],
-    ['blocking', [['block', 'prior']]],
-    ['evidence', [['audit', 'evidence', 'har']]],
-    ['gpc/opt-out', [['gpc', 'global privacy control', 'opt-out']]],
+    ['legal basis', has('eprivacy', 'gdpr') && has('prior consent', 'article 5', '5(3)', 'before consent', 'pre-consent')],
+    ['blocking', has('block', 'withhold', 'do not fire') && has('before consent', 'before firing', 'pre-consent', 'before the banner')],
+    ['evidence', has('har', 'network log', 'audit log') && has('evidence', 'verify', 'prove', 'reproduce', 'demonstrate')],
+    ['gpc/opt-out', has('gpc', 'global privacy control') && has('opt-out', 'honor', 'honour', 'block marketing', 'do not sell')],
   ];
   const missing = [];
   let score = 0;
-  for (const [label, groups] of concepts) {
-    const ok = groups.some((alts) => alts.some((needle) => a.includes(needle)));
+  for (const [label, ok] of concepts) {
     if (ok) score += 25; else missing.push(label);
   }
-  return { score, missing };
+  const stuffing = ['consent', 'block', 'audit', 'gpc', 'har'].some((t) => a.split(t).length - 1 >= 4);
+  return { score: stuffing ? Math.min(score, 25) : score, missing, stuffing };
 }

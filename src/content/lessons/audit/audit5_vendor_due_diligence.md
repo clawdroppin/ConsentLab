@@ -3,7 +3,9 @@
 @@text
 Every audit finding eventually points at a vendor list. Your consent receipt is stored by a CMP provider; your analytics run through a processor; your ad pixels fire from a dozen sub-processors. Under GDPR you are the **controller** — the vendor is the **processor** — and Art. 82 makes you liable for the *whole chain*. Vendor due diligence is not procurement paperwork; it is the part of your compliance program that decides whether the rest of it holds.
 
-## The Art. 28 contract: eight clauses, no exceptions
+> **Legal-review guardrail.** Controller vs processor (and joint-controller) status is a question of *who decides purposes and means in fact*, not of what a contract or vendor questionnaire calls itself — a label in a DPA does not make a vendor a processor if it in reality determines purposes itself. And every checklist in this lesson is a *screen*: eight clause headings, a filled-in questionnaire, or a `"low"` risk rating proves presence, not substance. A DPA signed by the wrong entity, a breach clause with no hours, an SCC module picked without a Transfer Impact Assessment, or a security claim with no evidence still fails legal review. Route borderline vendors to the DPO / qualified counsel with the facts, not with a boolean; the exercises below model triage only.
+
+## The Art. 28 contract: eight clauses — headings are not enough
 
 Art. 28(3) says you may only use a processor with a contract that binds it to specific obligations. An audit reads the DPA against that list, clause by clause:
 
@@ -23,6 +25,9 @@ function dpaClauseGaps(dpa) {
 }
 console.log(dpaClauseGaps({ instructions: true, confidentiality: true, security: false, subProcessors: true, dsrAssistance: true, breachNotification: false, deletionReturn: true, auditRights: true }));
 // -> ["security", "breachNotification"] — two findings, straight into the evidence pack
+// A gap list of [] means "all eight headings present" — not "this DPA is
+// legally sufficient". Vague or unmeasurable clause content is a finding too,
+// and only legal/DPO review can call it.
 ```
 
 ## The questionnaire that catches red flags
@@ -59,7 +64,7 @@ console.log(redFlags({ purpose: true, retention: false, subprocessors: true, sec
 
 ## Risk ranking: blocker, high, medium, low
 
-Not every gap kills a deal — but the order of severity is non-negotiable. **No DPA at all is a blocker** (processing without an Art. 28 contract is unlawful per se). A non-EEA vendor without SCCs + TIA is **high** (restricted transfer violation — see the law track). A missing breach SLA is **medium** (you can still meet your 72-hour duty if you contract hard enough). Everything else is **low** — track it, fix it at renewal:
+Not every gap kills a deal — but the order of severity is non-negotiable. **No DPA at all is a blocker** *where the vendor is a processor* (processing without an Art. 28 contract is unlawful per se; an independent controller or a joint-controller arrangement needs different analysis — see the guardrail above). A non-EEA vendor without SCCs + TIA is **high** (restricted transfer violation — see the law track). A missing breach SLA is **medium** (you can still meet your 72-hour duty if you contract hard enough). Everything else is **low** — track it, fix it at renewal. `"low"` is a triage result, not an approval: it only means no flag fired in this simplified model.
 
 ```javascript
 function vendorRisk(vendor) {
@@ -70,7 +75,7 @@ function vendorRisk(vendor) {
 }
 console.log(vendorRisk({ hasDpa: false, regionEEA: true, hasSCCs: false, hasBreachSla: true }));  // blocker
 console.log(vendorRisk({ hasDpa: true, regionEEA: false, hasSCCs: false, hasBreachSla: true }));  // high
-console.log(vendorRisk({ hasDpa: true, regionEEA: true, hasSCCs: false, hasBreachSla: true }));   // low — EEA, no SCCs needed
+console.log(vendorRisk({ hasDpa: true, regionEEA: true, hasSCCs: false, hasBreachSla: true }));   // low triage — still needs legal review of the contract itself
 ```
 
 ## Who notifies whom, when
@@ -91,7 +96,7 @@ Under GDPR Art. 28(3), a processor contract MUST bind the processor to at least 
 - Security measures and confidentiality only — the rest is best practice
 - Only sub-processor approval and breach notification
 - Whatever the vendor's standard terms offer, as long as a DPA exists
-? Art. 28(3) lists all eight. A DPA missing any of them is a finding; missing the contract entirely is unlawful processing per se.
+? Art. 28(3) lists all eight. A DPA missing any of them is a finding; missing the contract entirely is unlawful processing per se (where the vendor is a processor). A heading present but with no operative content — no hours, no named list, no deletion period — is a finding too: the checklist proves presence, legal review judges sufficiency.
 
 @@quiz
 Your CMP vendor wants to add a new sub-processor hosted in a third country. What rights does your DPA need to give you?
@@ -116,6 +121,8 @@ Controller :: the entity that determines purposes and means of processing — be
 Processor :: the entity processing data on the controller's behalf (CMP vendor, analytics, cloud) — bound by the DPA
 Sub-processor :: a processor's processor — changes require controller authorization and a right to object
 Art. 28(3) :: the eight mandatory DPA clauses: instructions, confidentiality, security, sub-processors, DSR help, breach notice, deletion/return, audit rights
+Clause present != clause sufficient :: headings prove presence only; hours, named lists, and evidence need legal/DPO review
+Joint controller :: Art. 26 arrangement when two parties jointly decide purposes/means — not a DPA substitute
 SCCs :: Standard Contractual Clauses — Commission template for third-country transfers; post-Schrems II requires a TIA alongside
 Breach SLA :: the contracted hours within which a vendor must notify YOU of a breach — protects your own 72-hour Art. 33 window
 72-hour rule :: Art. 33 — controller notifies the supervisory authority within 72h of becoming aware of a personal-data breach
@@ -181,4 +188,32 @@ function redFlags(answers) {
     ["noSecurityDocs", "no-security-docs"],
   ];
   return PAIRS.filter(([key]) => answers[key] === true).map(([, code]) => code);
+}
+@@exercise Past the booleans: does this vendor need legal review?
+`vendorRisk` and `dpaClauseGaps` only see flags. Write `vendorNeedsLegalReview(vendor)` that routes a vendor to human review when the flags hide a substantive problem. `vendor` = `{ hasDpa: boolean, breachSlaHours: number|null, subProcessorList: 'named'|'blank'|'general-uncapped', transferMechanism: 'adequacy'|'sccs'|'none'|null, tiaOnFile: boolean, signedByProcessingEntity: boolean, legalReviewed: boolean }`. Return `{ needsReview: boolean, reasons: string[] }`, reasons in this exact order: `'no DPA'` when `!hasDpa`; `'no breach SLA hours'` when `breachSlaHours` is `null` or not a positive number; `'sub-processor list not named'` when `subProcessorList !== 'named'`; `'SCCs without TIA'` when `transferMechanism === 'sccs' && !tiaOnFile`; `'wrong signatory'` when `hasDpa && !signedByProcessingEntity`; `'not legally reviewed'` when `legalReviewed` is not exactly `true`. `needsReview` is `true` whenever `reasons` is non-empty.
+@@starter
+function vendorNeedsLegalReview(vendor) {
+  throw new Error("TODO: vendorNeedsLegalReview");
+}
+@@tests
+const clean = { hasDpa: true, breachSlaHours: 24, subProcessorList: 'named', transferMechanism: 'sccs', tiaOnFile: true, signedByProcessingEntity: true, legalReviewed: true };
+check(vendorNeedsLegalReview(clean).needsReview, false, "clean, reviewed vendor passes");
+check(JSON.stringify(vendorNeedsLegalReview(clean).reasons), JSON.stringify([]), "no reasons for clean vendor");
+check(vendorNeedsLegalReview({ ...clean, transferMechanism: 'sccs', tiaOnFile: false }).reasons.includes('SCCs without TIA'), true, "SCCs without TIA flagged");
+check(vendorNeedsLegalReview({ ...clean, signedByProcessingEntity: false }).reasons.includes('wrong signatory'), true, "parent-signed DPA flagged");
+check(vendorNeedsLegalReview({ ...clean, subProcessorList: 'general-uncapped', legalReviewed: false }).reasons.includes('sub-processor list not named'), true, "uncapped general authorization flagged");
+check(vendorNeedsLegalReview({ hasDpa: false, breachSlaHours: null, subProcessorList: 'blank', transferMechanism: null, tiaOnFile: false, signedByProcessingEntity: false, legalReviewed: false }).reasons[0], 'no DPA', "no DPA reported first");
+check(vendorNeedsLegalReview({ hasDpa: false, breachSlaHours: null, subProcessorList: 'blank', transferMechanism: null, tiaOnFile: false, signedByProcessingEntity: false, legalReviewed: false }).needsReview, true, "flag-only vendor needs review");
+@@hint
+Check each substantive fact in the stated order. `breachSlaHours` needs a positive-number test; the signatory check only applies when a DPA exists; the TIA check only applies to the `'sccs'` mechanism.
+@@solution
+function vendorNeedsLegalReview(vendor) {
+  const reasons = [];
+  if (!vendor.hasDpa) reasons.push('no DPA');
+  if (typeof vendor.breachSlaHours !== 'number' || vendor.breachSlaHours <= 0) reasons.push('no breach SLA hours');
+  if (vendor.subProcessorList !== 'named') reasons.push('sub-processor list not named');
+  if (vendor.transferMechanism === 'sccs' && !vendor.tiaOnFile) reasons.push('SCCs without TIA');
+  if (vendor.hasDpa && !vendor.signedByProcessingEntity) reasons.push('wrong signatory');
+  if (vendor.legalReviewed !== true) reasons.push('not legally reviewed');
+  return { needsReview: reasons.length > 0, reasons };
 }

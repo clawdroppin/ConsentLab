@@ -70,18 +70,26 @@ When trackers or systems are compromised (a rogue tag, a leaked consent database
 3. **Notify the authority within 72h** (Art. 33) unless the breach is unlikely to result in risk; notify data subjects without undue delay when high risk (Art. 34).
 4. **Document everything** — even when notification isn't required, the decision must be recorded (accountability).
 
+The rationale is in the *judgments*, not the sequence. The 72-hour clock runs from when you become **aware** of the breach — not from when it started, and not from when you finish investigating — so "we were still assessing" does not stop the clock. "Unlikely to result in risk" is a risk assessment you must be able to defend (nature of the data, encryption, whether the attacker actually accessed anything), not a default you pick to save paperwork; if facts are still emerging, Art. 33(3) allows phased notification — notify what you know, then supplement — rather than waiting for certainty and missing the deadline. The authority notification and the data-subject notification are different duties with different thresholds: the authority is the default (unless unlikely risk), subjects only for high risk. And when a vendor is involved, your clock is already partly spent by the time they tell you — which is why the vendor-to-you SLA in the DPA (audit5) is an incident control, not a procurement detail.
+
 The CMP engineer's role: incident runbooks that include "which tags to block, how to force re-consent (policyVersion bump), how to export audit logs as evidence."
 
 ## DSARs — Data Subject Access Requests
 
 Users have the right to access (Art. 15), rectify (16), erase (17), restrict (18), port (20), and object (21) — plus CCPA's Know/Delete/Correct/Opt-out (law3). A DSAR about cookies requires the organization to produce: what was collected, from whom, why, how long retained, who received it. Your consent receipts, audit logs, and ROPA make DSAR response a *query*, not an investigation. Engineering requirements: searchable consent records by user/device id, retention enforcement (delete on schedule), and export tooling.
 
+Rationale, not just a deadline: the EU clock is **one month** from receipt (Art. 12(3)), extendable by a further **two months** for complex or numerous requests — but only if you tell the requester, and why, within the first month. The exercise below simplifies this to a fixed 720/1080-hour SLA for routing practice; the real deadline is the shorter of "one month" and "one month plus a properly notified extension", and identity verification must be proportionate — demanding documents you don't need, or stalling while you verify, is itself a compliance failure. A DSAR about cookies also tests whether your receipts are *complete*: if you cannot show which purposes and vendors a device consented to, the gap is an engineering finding, not a legal technicality. Where a request conflicts with another legal duty (e.g., a statutory retention period), the answer is a reasoned partial response with legal review — not silent refusal.
+
 ## Cookie walls & the EDPB line
 
-A **cookie wall** blocks content until consent. The EDPB and several DPAs (CNIL 2021) say: pay-or-consent models are only lawful with a genuine alternative (e.g., a paid subscription or "pay-per-use" option that doesn't require consent). A free site with a hard wall and no alternative = invalid consent (freely given fails). The safe patterns:
-- **Soft wall**: banner overlays but content remains usable; reject is one click (CNIL parity rule).
-- **Consent-or-pay**: only with a real, proportionate price and documented alternative.
-- **Freely given test**: would the user reasonably feel free to refuse? If refusal costs them the service, consent is likely invalid.
+A **cookie wall** blocks content until consent. The position as commonly taught — and the one this lesson uses — is that pay-or-consent models are only lawful with a genuine alternative (e.g., a paid subscription or "pay-per-use" option that doesn't require consent), and that a free site with a hard wall and no alternative produces consent that is not freely given. A free site with a hard wall and no alternative = likely invalid consent.
+
+> **Citation caution (checked 2026-12-21, G1):** the EDPB/CNIL one-click reject-parity and cookie-wall sources could not be re-fetched this round (all URLs returned 404), so treat "CNIL parity rule" and the exact EDPB formulation below as *unverified guidance*, not settled authority. Before you rely on a specific parity or price-proportionality test in a real audit, re-check the current EDPB consent guidelines and the relevant national DPA position. The underlying freely-given analysis (Art. 4(11), Recital 43) is what you should be able to defend either way.
+
+The safe patterns:
+- **Soft wall**: banner overlays but content remains usable; reject is one click (the claimed parity pattern — see citation caution).
+- **Consent-or-pay**: only with a real, proportionate price and documented alternative; "pay or consent" is not a blanket safe harbour, and an extortionate price or a paywall that is itself a trap fails the same freely-given test.
+- **Freely given test**: would the user reasonably feel free to refuse? If refusal costs them the service, consent is likely invalid. Ask the same question about granularity and dark patterns: a wall that hides "reject" behind a second screen, pre-ticks, or bundles purposes fails even if it technically offers a choice.
 
 ## Rights infrastructure a CMP must support
 
@@ -100,7 +108,7 @@ A rogue tag starts exfiltrating user data. The first technical response from the
 - Wait for the vendor to fix it
 - Delete the privacy policy
 - Notify users before containing
-? A well-built block layer can stop a breach by refusing to execute the compromised tag. Contain first, then assess, then notify (72h).
+? Containment comes first because every minute the rogue tag runs extends the breach — and the 72-hour clock runs from awareness, not from the end of the investigation. A well-built block layer can stop a breach by refusing to execute the compromised tag. Only then assess scope and risk, then notify (authority within 72h unless unlikely risk; subjects without undue delay for high risk), and document the whole sequence including the decision not to notify, if that is the call.
 
 @@quiz
 Under GDPR, a controller must notify the supervisory authority of a personal data breach:
@@ -108,7 +116,7 @@ Under GDPR, a controller must notify the supervisory authority of a personal dat
 - Within 30 days
 - Only if users complain
 - Never — it's voluntary
-? Art. 33: 72 hours to the authority; Art. 34 adds data-subject notification for high risk.
+? Art. 33 puts the 72-hour duty on the controller, from becoming aware of the breach, and it is the default — the exception is only a breach unlikely to result in risk, a judgment you must document. Art. 34 is a separate, higher threshold: subjects are notified without undue delay only where the breach is likely to result in high risk. "Wait until we know everything" is not a defence — phased notification under Art. 33(3) exists precisely so you can notify what you know on time and supplement later.
 
 @@quiz
 A free website blocks all content behind a cookie wall with no alternative. Per EDPB/CNIL guidance this is:
@@ -116,16 +124,17 @@ A free website blocks all content behind a cookie wall with no alternative. Per 
 - Fully lawful
 - Required in the EU
 - Only a UX issue
-? Freezing content until consent without a real alternative fails the "freely given" condition — CNIL's 2021 ruling targeted exactly this.
+? Consent must be freely given (Art. 4(11)); freezing all content until consent, with no alternative, makes refusal cost the user the service — so the choice is not really free. Pay-or-consent is only a candidate fix when the paid alternative is genuine and proportionate. The specific CNIL/EDPB parity formulation is flagged unverified in this lesson (G1, 2026-12-21): defend the freely-given analysis from the facts and re-check current guidance before citing a one-click rule.
 
 @@drill
 List the six data subject rights a DSAR pipeline must handle (access, rectification, erasure, restriction, portability, objection).
 = access, rectification, erasure, restriction, portability, objection
 = access, deletion, correction, restriction, portability, objection
-? Arts. 15-21: access, rectify, erase, restrict, port, object. (CCPA adds Know/Delete/Correct/Opt-out.)
+? Arts. 15-21: access, rectify, erase, restrict, port, object. (CCPA adds Know/Delete/Correct/Opt-out.) A DSAR pipeline needs one identity-verification step and then purpose-built handling per right — access is an export from receipts + ROPA, erasure is deletion plus vendor notification, objection is an opt-out wired into the same state machine as consent withdrawal. The EU deadline is one month, extendable by two for complex or numerous requests only with timely notice — the fixed 720/1080-hour figures in the exercises are routing simplifications, not the full rule.
 
 @@flashcards
-Art 33 :: 72h breach notification to the authority
+Art 33 :: 72h breach notification to the authority, from awareness (phased if needed)
+DSAR deadline :: EU one month, +2 months only for complex/numerous requests with timely notice
 Art 34 :: data-subject notification when high risk
 DSAR :: data subject access request — access/rectify/erase/restrict/port/object
 Cookie wall :: content blocked until consent — lawful only with genuine alternative
@@ -135,7 +144,7 @@ Incident drill :: quarterly simulate-breach runbook — hours vs weeks response
 Retention enforcement :: delete on schedule — makes DSAR a query, not investigation
 
 @@exercise Warm-up: SLA hours by region
-EU GDPR gives 30 days (720 hours) to answer a DSAR; CCPA gives 45 days (1080 hours). Write `slaHours(region)` that returns `720` when `region === 'EU'` and `1080` for anything else (including `'US'` and unknown regions).
+EU GDPR gives 30 days (720 hours) to answer a DSAR; CCPA gives 45 days (1080 hours). This is a routing simplification: the real EU rule is one month, extendable by two months for complex or numerous requests with timely notice, and verification must be proportionate. Write `slaHours(region)` that returns `720` when `region === 'EU'` and `1080` for anything else (including `'US'` and unknown regions).
 @@starter
 function slaHours(region) {
   throw new Error("TODO: implement slaHours");
