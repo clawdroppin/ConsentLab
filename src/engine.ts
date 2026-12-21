@@ -194,27 +194,56 @@ export function complianceScan(ctx: ScanContext): CheckResult[] {
   // A stale receipt (older policy version) is NOT valid consent — gate on
   // the activated record so the scan and the Network tab agree.
   const active = activeConsent(consent, policyVersion)
+  // Every region/GPC verdict below reads this snapshot — the same output the
+  // Network tab shows — never a fresh trackerStatus call or a bare ctx flag.
+  // (The JP notice flag is passed in only so snapshotNetwork can mark the
+  // affected entries; the check itself reads that marking from the snapshot.)
   const snap = snapshotNetwork(region, gpc, consent, { policyVersion, noticePublished: ctx.noticePublished, adMatching })
+
+  const isTrackable = (n: NetworkEntry) => n.category !== 'essential' && n.category !== 'first-party'
+  const isConsented = (n: NetworkEntry) => !!active && active.categories[n.category as keyof ConsentCategories] === true
 
   // 1. Regime enforcement — verified against the ACTUAL network snapshot,
   //    not re-derived from the same rules (a real assertion, not a rubber stamp).
   if (region === 'EU') {
-    const violators = snap.filter(
-      (n) => n.category !== 'essential' && n.category !== 'first-party' && n.status === 'FIRED'
-        && (!active || active.categories[n.category as keyof ConsentCategories] !== true),
+    const unconsentedFires = snap.filter((n) => isTrackable(n) && n.status === 'FIRED' && !isConsented(n))
+    // Inverse check: a consented non-essential tracker must fire. A BLOCKED
+    // entry here is a fail-closed regression, not compliance — except
+    // marketing under GPC, where the GPC gate (checked in §2) legitimately
+    // outranks consent.
+    const consentedBlocked = snap.filter(
+      (n) => isTrackable(n) && n.status === 'BLOCKED' && isConsented(n) && !(gpc && n.category === 'marketing'),
     )
     out.push({
-      ok: violators.length === 0,
-      label: violators.length === 0
-        ? active === null
-          ? 'PASS: EU prior opt-in enforced — no non-essential tracker fires before consent'
-          : 'PASS: EU consent recorded — trackers fire only for categories the visitor approved'
-        : `FAIL: prior opt-in violated — ${violators[0].host} (${violators[0].category}) fired without valid consent`,
+      ok: unconsentedFires.length === 0 && consentedBlocked.length === 0,
+      label: unconsentedFires.length > 0
+        ? `FAIL: prior opt-in violated — ${unconsentedFires[0].host} (${unconsentedFires[0].category}) fired without valid consent`
+        : consentedBlocked.length > 0
+          ? `FAIL: consented tracker suppressed — ${consentedBlocked[0].host} (${consentedBlocked[0].category}) is BLOCKED despite active consent`
+          : active === null
+            ? 'PASS: EU prior opt-in enforced — no non-essential tracker fires before consent'
+            : 'PASS: EU consent recorded — trackers fire only for categories the visitor approved',
     })
   } else if (region === 'US') {
+    // Opt-out default: firing without consent is lawful until a signal or a
+    // recorded choice says otherwise. So the snapshot must show no marketing
+    // firing under GPC, and — once a consent record exists — no unconsented
+    // category firing. Either violation fails the check.
+    const gpcMarketingFires = gpc ? snap.filter((n) => n.category === 'marketing' && n.status === 'FIRED') : []
+    const unconsentedFires = active
+      ? snap.filter((n) => isTrackable(n) && n.status === 'FIRED' && !isConsented(n))
+      : []
     out.push({
-      ok: true,
-      label: 'PASS: US opt-out regime — trackers may fire by default, but "Do Not Sell/Share" + GPC must be honored',
+      ok: gpcMarketingFires.length === 0 && unconsentedFires.length === 0,
+      label: gpcMarketingFires.length > 0
+        ? `FAIL: GPC signaled but ${gpcMarketingFires[0].host} (marketing) still fires in the US`
+        : unconsentedFires.length > 0
+          ? `FAIL: consent recorded but ${unconsentedFires[0].host} (${unconsentedFires[0].category}) fired without consent for that category`
+          : gpc
+            ? 'PASS: US opt-out regime — GPC honored; no marketing tracker fires'
+            : active
+              ? 'PASS: US opt-out regime — recorded consent respected; trackers fire only for approved categories'
+              : 'PASS: US opt-out regime — trackers may fire by default, but "Do Not Sell/Share" + GPC must be honored',
     })
   } else {
     out.push({
@@ -222,37 +251,54 @@ export function complianceScan(ctx: ScanContext): CheckResult[] {
       label: 'INFO: Japan notice-first regime — 外部送信規律 publication is the baseline; external sends may run (legality checked below)',
     })
     // 1b. JP — 外部送信規律: the notice is the baseline compliance route.
-    const noticeOk = ctx.noticePublished === true
+    // Read from the snapshot: snapshotNetwork marks every FIRED non-essential
+    // entry with a "外部送信規律 violation" note when no notice is published.
+    // A fire without that marking (notice published) passes; a marked fire
+    // fails — the verdict follows the evidence, not the ctx flag alone.
+    const unnoticedFires = snap.filter(
+      (n) => isTrackable(n) && n.status === 'FIRED' && (n.note ?? '').includes('外部送信規律 violation'),
+    )
     out.push({
-      ok: noticeOk,
-      label: noticeOk
-        ? 'PASS: 外部送信規律 — plain-Japanese notice published (data sent, recipient, purpose); external sends are lawful'
-        : 'FAIL: 外部送信規律 violation — data goes to third parties (GA, Hotjar, Meta) with NO published notice. Firing is NOT lawful until you publish.',
+      ok: unnoticedFires.length === 0,
+      label: unnoticedFires.length === 0
+        ? 'PASS: 外部送信規律 — no external send in the snapshot lacks a published notice (data sent, recipient, purpose)'
+        : `FAIL: 外部送信規律 violation — ${unnoticedFires[0].host} sent data to a third party with NO published notice. Firing is NOT lawful until you publish.`,
     })
     // 1c. JP — Article 31 matching (only when the simulation is on).
+    // The adMatching lever selects the scenario; the verdict reads the
+    // snapshot entry for the marketing tag, in both directions.
     if (adMatching) {
       const fb = snap.find((n) => n.host === 'connect.facebook.net')
       const firedWithoutConsent = !!fb && fb.status === 'FIRED' && active?.categories.marketing !== true
+      const blockedDespiteConsent = !!fb && fb.status === 'BLOCKED' && active?.categories.marketing === true
       out.push({
-        ok: !firedWithoutConsent,
+        ok: !firedWithoutConsent && !blockedDespiteConsent,
         label: firedWithoutConsent
           ? 'FAIL: Art. 31 — ad platform is matching cookie data but no consent is on file; marketing tags must not run'
-          : active?.categories.marketing === true
-            ? 'PASS: Art. 31 — matching consent on file; recipient obtained it, source confirmed + recorded (Art. 30)'
-            : 'PASS: Art. 31 — marketing blocked until consent (recipient obtains it, source confirms + records)',
+          : blockedDespiteConsent
+            ? 'FAIL: Art. 31 — marketing blocked despite matching consent on file; the recipient obtained it, source confirmed + recorded (Art. 30)'
+            : active?.categories.marketing === true
+              ? 'PASS: Art. 31 — matching consent on file; recipient obtained it, source confirmed + recorded (Art. 30)'
+              : 'PASS: Art. 31 — marketing blocked until consent (recipient obtains it, source confirms + records)',
       })
     }
   }
 
   // 2. GPC honored — a US/California signal; meaningless under APPI.
+  // Read FIRED/BLOCKED from the snapshot, not from a fresh trackerStatus call.
   if (gpc && region === 'JP') {
     out.push({
       ok: true,
       label: 'INFO: GPC is a US signal — no legal effect under APPI; marketing is NOT suppressed by it in Japan',
     })
   } else if (gpc) {
-    const fbBlocked = trackerStatus(TRACKERS.find((t) => t.id === 'fb')!, region, gpc, active, adMatching) === 'BLOCKED'
-    out.push({ ok: fbBlocked, label: fbBlocked ? 'PASS: GPC signal honored — marketing/sale tags suppressed' : 'FAIL: GPC signaled but marketing tags still fire!' })
+    const marketingFires = snap.filter((n) => n.category === 'marketing' && n.status === 'FIRED')
+    out.push({
+      ok: marketingFires.length === 0,
+      label: marketingFires.length === 0
+        ? 'PASS: GPC signal honored — marketing/sale tags suppressed'
+        : `FAIL: GPC signaled but ${marketingFires[0].host} (marketing) still fires!`,
+    })
   } else {
     out.push({ ok: true, label: 'INFO: GPC not signaled by this browser profile' })
   }
@@ -272,9 +318,12 @@ export function complianceScan(ctx: ScanContext): CheckResult[] {
         ? `PASS: consent is ${Math.max(1, Math.round(ageDays))}d old — inside the 12-month re-consent window`
         : 'FAIL: consent older than 12 months — re-engagement required',
     })
+    const consentIdOk = typeof consent.consentId === 'string' && consent.consentId.length >= 8
     out.push({
-      ok: typeof consent.consentId === 'string' && consent.consentId.length >= 8,
-      label: 'PASS: tamper-evident consent receipt carries a unique consentId',
+      ok: consentIdOk,
+      label: consentIdOk
+        ? 'PASS: tamper-evident consent receipt carries a unique consentId'
+        : 'FAIL: consent receipt lacks a unique consentId (missing or shorter than 8 characters)',
     })
   } else {
     out.push({ ok: true, label: 'INFO: no consent decision recorded yet' })

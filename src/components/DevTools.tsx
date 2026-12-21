@@ -151,7 +151,9 @@ export default function DevTools() {
               {scan.map((c, i) => (
                 <div key={i} className={`flex items-start gap-1.5 py-0.5 text-[12px] ${c.ok ? 'text-emerald-300/90' : 'text-red-300'}`}>
                   <span className="mt-px shrink-0">{c.ok ? '✓' : '✗'}</span>
-                  <span>{c.label}</span>
+                  {/* Status comes from ok (icon + colour above), not from a
+                      PASS:/FAIL: prefix embedded in the label. */}
+                  <span>{c.label.replace(/^(?:PASS|FAIL|WARN|INFO):\s*/, '')}</span>
                 </div>
               ))}
             </div>
