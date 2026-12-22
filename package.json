@@ -16,11 +16,12 @@
   "desktopName": "consentlab",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/check-dist-relative-paths.mjs",
+    "check:dist": "node scripts/check-dist-relative-paths.mjs",
     "preview": "vite preview",
-    "desktop": "vite build && electron .",
-    "dist:win": "vite build && electron-builder --win",
-    "dist:linux": "vite build && electron-builder --linux",
+    "desktop": "vite build && node scripts/check-dist-relative-paths.mjs && electron .",
+    "dist:win": "vite build && node scripts/check-dist-relative-paths.mjs && electron-builder --win",
+    "dist:linux": "vite build && node scripts/check-dist-relative-paths.mjs && electron-builder --linux",
     "verify": "node scripts/verify-all-lessons.mjs && node scripts/verify-lab14.mjs && node scripts/verify-scan-negatives.mjs && node scripts/verify-engine-gating.mjs && node scripts/check-memoization.mjs"
   },
   "dependencies": {

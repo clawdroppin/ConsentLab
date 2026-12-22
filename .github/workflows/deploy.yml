@@ -31,6 +31,11 @@ jobs:
         run: npm run verify
       - name: Build
         run: npm run build
+      # P6-03: dist/index.html must use ./-relative asset paths (file://
+      # and Pages subpath safe). `npm run build` already runs this check;
+      # keep the explicit step so a build-script change cannot drop it.
+      - name: Check dist/index.html relative asset paths
+        run: npm run check:dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
