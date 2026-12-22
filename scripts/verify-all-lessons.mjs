@@ -1,5 +1,6 @@
 // Full curriculum verification: parse every lesson MD, run every exercise
-// solution against its tests, confirm starters fail, check structure counts.
+// solution against its tests, confirm starters fail correctly, check
+// structure counts.
 // Usage (from anywhere): node scripts/verify-all-lessons.mjs
 //
 // Single parser: this script imports parseLesson from
@@ -95,24 +96,90 @@ if (fixtureExIdx >= 0 && !fixturePlain.blocks[fixtureExIdx].solution.includes('f
 if (!problems.length) console.log('ok   BOM fixture: real id/title, BOM-identical parse, exercise flushed before trailing @@text');
 
 // --- run one exercise: solution must pass all tests; starter must fail ---
+// Starter criterion (P6-01): a starter is "correctly failing" only when it
+// throws a TODO-style error or at least one assertion recorded by the real
+// `check` fails. Construction (`new Function`) is kept separate from
+// invocation: a SyntaxError raised while compiling starter+tests is a
+// broken starter, not a failing one, and must fail verify. Any other
+// runtime throw (ReferenceError, TypeError, a non-TODO Error, ...) only
+// qualifies when an assertion had already failed; otherwise it is
+// reported as a non-TODO throw. The starter is graded with the real
+// `check`, not a no-op, so assertion failures are actually observed.
+function isTodoError(e) {
+  const message = e instanceof Error ? e.message : String(e);
+  return /^\s*TODO\b/i.test(message);
+}
 function runExercise(ex) {
   const results = [];
   const check = (actual, expected, label) => {
     results.push({ ok: JSON.stringify(actual) === JSON.stringify(expected), label });
   };
-  let solutionOk = false, solutionError = null, starterOk = false;
+  const starterResults = [];
+  const starterCheck = (actual, expected, label) => {
+    starterResults.push({ ok: JSON.stringify(actual) === JSON.stringify(expected), label });
+  };
+  let solutionOk = false, solutionError = null;
   try {
     new Function('check', `"use strict";\n${ex.solution}\n${ex.tests}`)(check);
     solutionOk = results.every(r => r.ok);
   } catch (e) { solutionError = e.message; }
-  // starter: must throw (TODO) rather than pass tests
+  let starterOk = false, starterSyntaxError = null, starterError = null;
+  let starterFn = null;
   try {
-    new Function('check', `"use strict";\n${ex.starter}\n${ex.tests}`)((a, b) => {});
-    // if it completes without throwing, the starter did NOT fail -> suspicious
-    starterOk = false;
-  } catch (e) { starterOk = true; } // starter threw = expected (TODO error or test failure)
-  return { results, solutionOk, solutionError, starterOk };
+    starterFn = new Function('check', `"use strict";\n${ex.starter}\n${ex.tests}`);
+  } catch (e) {
+    // `new Function` throws SyntaxError for unparseable code; any other
+    // construction failure is likewise a compile failure, never a
+    // "correctly failing" starter.
+    starterSyntaxError = e instanceof Error ? e.message : String(e);
+  }
+  if (starterFn) {
+    try {
+      starterFn(starterCheck);
+      // Completed without throwing: correctly failing only if a test failed.
+      starterOk = starterResults.some(r => !r.ok);
+    } catch (e) {
+      starterError = e instanceof Error ? e.message : String(e);
+      starterOk = isTodoError(e) || starterResults.some(r => !r.ok);
+    }
+  }
+  return { results, solutionOk, solutionError, starterOk, starterSyntaxError, starterError, starterResults };
 }
+
+// Starter-criterion fixtures: pin each branch of runExercise's starter
+// grading against synthetic exercises, so a regression that again accepts
+// any throw (or masks assertion failures behind a dummy check) fails here
+// even if no lesson on disk exercises that branch.
+const starterFixtures = [
+  { name: 'TODO throw', starter: 'function f() { throw new Error("TODO: implement f"); }',
+    expectStarterOk: true, expectStarterSyntaxError: false },
+  { name: 'assertion failure', starter: 'function f() { return 0; }',
+    expectStarterOk: true, expectStarterSyntaxError: false },
+  { name: 'syntax error', starter: 'function f( { return 1; }',
+    expectStarterOk: false, expectStarterSyntaxError: true },
+  { name: 'passing starter', starter: 'function f() { return 1; }',
+    expectStarterOk: false, expectStarterSyntaxError: false },
+  { name: 'non-TODO throw', starter: 'function f() { throw new Error("boom"); }',
+    expectStarterOk: false, expectStarterSyntaxError: false },
+  { name: 'runtime ReferenceError', starter: 'function f() { return undefinedHelper(); }',
+    expectStarterOk: false, expectStarterSyntaxError: false },
+];
+const starterFixtureProblems = [];
+for (const fx of starterFixtures) {
+  const r = runExercise({
+    starter: fx.starter,
+    tests: 'check(f(), 1, "one");',
+    solution: 'function f() { return 1; }',
+  });
+  if (r.starterOk !== fx.expectStarterOk) {
+    starterFixtureProblems.push(`starter fixture "${fx.name}": expected starterOk=${fx.expectStarterOk}, got ${r.starterOk} (starterError=${r.starterError ?? 'null'}, starterSyntaxError=${r.starterSyntaxError ?? 'null'})`);
+  }
+  if ((r.starterSyntaxError !== null) !== fx.expectStarterSyntaxError) {
+    starterFixtureProblems.push(`starter fixture "${fx.name}": expected starterSyntaxError ${fx.expectStarterSyntaxError ? 'set' : 'null'}, got ${r.starterSyntaxError ?? 'null'}`);
+  }
+}
+problems.push(...starterFixtureProblems);
+if (!starterFixtureProblems.length) console.log('ok   starter criterion: TODO throw and assertion failure pass; syntax error, passing starter, non-TODO throw and ReferenceError fail');
 
 let totalExercises = 0, failedExercises = 0, totalQuizzes = 0, totalDrills = 0, totalFlash = 0;
 let filesChecked = 0, agreementChecked = 0;
@@ -170,13 +237,19 @@ for (const track of TRACKS) {
     // exercises
     for (const ex of exercises) {
       totalExercises++;
-      const { results, solutionOk, solutionError, starterOk } = runExercise(ex);
+      const { results, solutionOk, solutionError, starterOk, starterSyntaxError, starterError } = runExercise(ex);
       if (!solutionOk) {
         failedExercises++;
         const failed = results.filter(r => !r.ok);
         problems.push(`${lesson.id} EX "${ex.title}": solution ${solutionError ? 'ERROR: ' + solutionError : `fails ${failed.length}/${results.length}: ` + failed.map(f => f.label).join('; ')}`);
       }
-      if (!starterOk) problems.push(`${lesson.id} EX "${ex.title}": STARTER passes tests (must fail)`);
+      if (starterSyntaxError) {
+        problems.push(`${lesson.id} EX "${ex.title}": STARTER syntax error: ${starterSyntaxError} (a syntax error is not a correctly failing starter)`);
+      } else if (!starterOk) {
+        problems.push(starterError
+          ? `${lesson.id} EX "${ex.title}": STARTER throws non-TODO error "${starterError}" with no failing assertion (must throw a TODO-style error or fail an assertion)`
+          : `${lesson.id} EX "${ex.title}": STARTER passes tests (must fail)`);
+      }
       if (!ex.hint.trim()) problems.push(`${lesson.id} EX "${ex.title}": no hint`);
     }
     console.log(`${lesson.id.padEnd(8)} obj:${lesson.objectives.length} q:${quizzes.length} d:${drills.length} f:${flashBlocks.reduce((n, b) => n + b.cards.length, 0)} ex:${exercises.length}  ${lesson.title.slice(0, 50)}`);
