@@ -7,21 +7,46 @@
 - Place the GPP layer in the map without merging it with TCF or legacy USP.
 
 @@text
-A production CMP serves visitors from everywhere. The 2026 map has ~20 active or imminent national/regional privacy laws, and the differences are behavioral: prior consent vs opt-out vs registration vs notice-only. Your geo-logic engine must classify a visitor into a regime and apply the right ruleset — without breaking for the 80% of the world with no specific law.
+A production CMP serves visitors from everywhere. The 2026 map contains many national and regional privacy laws, and the differences are behavioral: prior consent vs opt-out vs registration vs notice-only. Your geo-logic engine must classify a visitor into a regime and apply the right ruleset — without breaking for visitors from places with no specific cookie law.
+
+## Prerequisites
+- Required: **law1_consent_legality** (ePrivacy Art. 5(3), one-stop-shop) and **law3_us_state_laws** (opt-out, GPC phasing). This lesson reuses both: the US bucket is law3's subject, and the EU bucket is law1's.
+- Optional: GPP/TCF signal details arrive in the AdTech track (adtech1) and Labs 8–9; this lesson places the layers, it does not decode them.
+- Nothing is locked: continue without law1/law3, but treat the "opt-in" and "opt-out" labels as undefined until you have read those lessons.
+
+## Why it matters
+Geo-logic that answers "EU or not?" and defaults the rest to "no duties" fires cookies into Brazil, China and Korea under rules that do not exist there — or blocks a legitimate US flow under a consent gate the US does not impose. The failure is a wrong ruleset selected silently: the banner looks plausible, the requests look normal, and only a regime audit notices the mismatch. The classifier in this lesson is the decision that prevents it, which is why its signal order (IP first, language last) is taught as a reliability claim, not a preference.
+
+## Which rule applies, where, and to whom — scope first
+Three scope decisions precede any classification:
+
+1. **The storage act's location.** ePrivacy-style prior consent is a national transposition question (law1): it governs storage/access for visitors in EU/EEA/UK jurisdictions. It is not a property of the website.
+2. **The processing's legal basis.** Outside the EU/UK, "consent" is one basis among several — LGPD Art. 7 lists ten, PIPL Art. 13 lists six, Korea's PIPA Arts. 15–17 excepts contract, legal duty, public interest and legitimate interests. A visitor's jurisdiction changes *which bases exist*, not just the banner copy.
+3. **The person and the data.** Separate-consent triggers are data-specific: PIPL sensitive personal information (Art. 28) and cross-border transfers (Art. 38); PIPA sensitive and location data. Classifying a country without asking what data and for whom is a half-answer.
+
+"Strictest-wins" is a heuristic for *signal conflict* (IP says US, language says de-DE), never a legal rule: applicability follows GDPR Art. 3 and the national ePrivacy transposition. Serving the strictest ruleset is a conservative default — false-strict costs UX, false-lenient can cost fines — but over-restriction can itself miss regime-specific duties (notices, DSAR flows), so record it as a heuristic, not a statute.
+
+## Named misconceptions (corrected here, probed below)
+- **"Strictest-wins is the law."** No statute says that. It is a conflict heuristic; applicability is Art. 3 + national transposition.
+- **"Consent is a universal basis."** In Brazil and China consent is one of ten/six bases; in Korea, exceptions swallow much cookie processing. Only the EU/EEA/UK model is consent-gated for non-essential storage.
+- **"No specific cookie law = no duties."** General data-protection law (APPI in Japan, Privacy Act in Australia, LGPD/PIPL themselves) still applies to personal data. "General" is a cookie-law statement, not a no-law statement.
+- **"Korea is blanket prior opt-in."** PIPA is consent-structured but exception-heavy (Arts. 15–17); sensitive and location data need separate consent. Qualified, not blanket.
+- **"Australia's online privacy code is law."** As of this snapshot it is prospective code-making, not enacted law — check the OAIC before teaching it as an amendment.
+- **"GPP, TCF and USP are interchangeable."** GPP is a versioned container (header + sections 1–27); TCF carries EEA purposes; the USP survives only as deprecated GPP section 6. GPC is a browser signal, not a section.
 
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
 
-**1. Classify a visitor into a regime** — the core of geo-logic:
+**1. Classify a visitor into a regime** — the core of geo-logic. Note the scope: this returns a *cookie-law behaviour* class, not "does any law apply":
 
 ```javascript
 function regimeOf(country) {
-  if (["DE", "FR", "NL", "UK"].includes(country)) return "opt-in";
-  if (country === "US") return "opt-out";
-  return "general";
+  if (["DE", "FR", "NL", "UK"].includes(country)) return "opt-in (national ePrivacy transposition)";
+  if (country === "US") return "opt-out (state law, law3)";
+  return "general — no specific cookie law; general data-protection law still applies (e.g. APPI in JP)";
 }
-console.log(regimeOf("DE"), regimeOf("US"), regimeOf("JP"));
+console.log(regimeOf("DE"), "|", regimeOf("US"), "|", regimeOf("JP"));
 ```
 
 **2. Strictest wins when signals conflict — as a heuristic, not a law.** No statute says "strictest wins"; legal applicability follows GDPR Art. 3 and the national ePrivacy transposition. Serving the strictest ruleset on conflict is a conservative engineering default: false-strict costs UX; false-lenient costs fines:
@@ -37,7 +62,7 @@ console.log("IP says US, language says de-DE:", strictest(["opt-out", "opt-in"])
 ```javascript
 const reliability = { userChoice: 3, ipGeo: 2, account: 2, locale: 1 };
 const signals = { ipGeo: "US", locale: "de-DE", account: "Munich" };
-console.log("conflict? apply the strictest regime, not the loudest signal.");
+console.log("conflict? IP outranks locale; apply the strictest applicable regime, not the loudest signal.");
 ```
 
 **4. GPP sections carry different laws.** Knowing *which section* a signal lives in is the difference between a working opt-out and an incident:
@@ -48,11 +73,15 @@ console.log("USNat (7) is one MSPA signal; per-state opt-outs live in sections 8
 console.log("TCF strings carry EEA purposes; GPP carries US state law — emit the right one per regime. GPC is a browser signal, not a section.");
 ```
 
-**5. "No specific cookie law" is not "no duties."** General data protection laws still apply to personal data:
+**5. "No specific cookie law" is not "no duties."** General data protection laws still apply to personal data — each with its own trigger:
 
 ```javascript
-function hasDuties(country) { return true; } // every jurisdiction with a GDPR-like law imposes duties
-console.log("Japan has a cookie law?", false, "- but personal data is still protected (APPI)");
+function generalDuties(country) {
+  if (country === "JP") return "APPI: notice/consent duties for personal data (no cookie-specific gate in this model)";
+  if (country === "AU") return "Privacy Act APPs: notice and consent duties; no dedicated cookie law";
+  return "general data-protection duties apply — check the local statute, do not assume 'no law'";
+}
+console.log("Japan has a cookie law?", false, "— but:", generalDuties("JP"));
 ```
 
 ## The regimes that matter (and their shapes)
@@ -93,7 +122,7 @@ A visitor's IP geolocates to Virginia but their browser language is de-DE and th
 - Apply US rules because IP is authoritative
 - Show no banner at all
 - Ask the user to pick a country in a survey
-? Signal conflict resolution: as a conservative heuristic, default to the strictest regime. This is not a statute — applicability follows GDPR Art. 3 and the national ePrivacy transposition. False-strict costs UX; false-lenient costs fines.
+? Signal conflict resolution: as a conservative heuristic, default to the strictest regime. This is not a statute — applicability follows GDPR Art. 3 and the national ePrivacy transposition. "IP is authoritative" ignores the account signal that outranks IP for logged-in commerce; "no banner" abandons both regimes' duties; a survey asks the visitor to resolve a question the signals already answer. False-strict costs UX; false-lenient costs fines.
 
 @@quiz
 Which regime still requires prior consent for non-essential cookies even after Brexit?
@@ -101,7 +130,7 @@ Which regime still requires prior consent for non-essential cookies even after B
 - UK dropped all cookie rules post-Brexit
 - Only Ireland requires it in the British Isles
 - UK requires consent only for third-party cookies
-? UK PECR retains the ePrivacy-style cookie consent requirement; the ICO enforces it.
+? UK PECR retains the ePrivacy-style cookie consent requirement; the ICO enforces it. Brexit changed the UK's relationship to EU law, not its cookie rule — "dropped all cookie rules" confuses the UK GDPR's divergence with PECR's survival. Ireland's rule applies to Irish visitors, not British-Isles visitors generally, and PECR covers first-party storage too, not third-party cookies only.
 
 @@quiz
 Under China's PIPL, cross-border transfer of personal information generally requires:
@@ -109,7 +138,7 @@ Under China's PIPL, cross-border transfer of personal information generally requ
 - Nothing extra if the data is encrypted
 - Only a privacy policy page
 - An EU SCC instead
-? PIPL imposes its own transfer mechanisms (CAC assessment/certification/standard contract) plus separate consent for cross-border transfers (Art. 38) — separate consent is also required for sensitive personal information (Art. 28), but PIPL has other lawful bases (Art. 13), so separate consent is not a blanket rule for every processing. EU SCCs don't substitute.
+? PIPL imposes its own transfer mechanisms (CAC assessment/certification/standard contract) plus separate consent for cross-border transfers (Art. 38) — separate consent is also required for sensitive personal information (Art. 28), but PIPL has other lawful bases (Art. 13), so separate consent is not a blanket rule for every processing. Encryption alone is not an exemption (Art. 40 exemptions are narrower), a privacy policy is not a transfer mechanism, and EU SCCs do not substitute for CAC measures.
 
 @@quiz
 Under Brazil's LGPD, consent for cookies is:
@@ -117,7 +146,7 @@ Under Brazil's LGPD, consent for cookies is:
 - The only lawful basis for any processing
 - A dedicated ePrivacy-style cookie opt-in rule enforced by the ANPD
 - Optional for first-party cookies
-? The LGPD has no dedicated cookie opt-in rule. Consent is one of ten bases; where it is the chosen basis it must meet the Art. 7/8 conditions and be revocable, and other bases (contract, legitimate interests) must be argued case by case.
+? The LGPD has no dedicated cookie opt-in rule. Consent is one of ten bases; where it is the chosen basis it must meet the Art. 7/8 conditions and be revocable, and other bases (contract, legitimate interests) must be argued case by case. "Only basis" and "dedicated ePrivacy rule" both import the EU model; first-party status does not exempt storage — the basis question applies regardless of party.
 
 @@quiz
 Under Canada's PIPEDA, a personal-information breach must be reported to the OPC generally within 72 hours when:
@@ -125,13 +154,29 @@ Under Canada's PIPEDA, a personal-information breach must be reported to the OPC
 - Every breach, regardless of risk
 - Only breaches involving financial data
 - The breach is discovered by the regulator
-? PIPEDA breach reporting is conditioned on a real risk of significant harm (RSSIH), generally within 72 hours of determining the breach. Not every breach is reportable.
+? PIPEDA breach reporting is conditioned on a real risk of significant harm (RSSIH), generally within 72 hours of determining the breach. Not every breach is reportable — "every breach" ignores the RSSIH gate; financial data is one example of harm, not the test; and the clock runs from determination, not from regulator discovery.
+
+@@quiz
+Jurisdiction selection: a Korean visitor's site wants to set a **location-tracking** cookie and an **analytics** cookie. Which treatment is correct?
+* Location data needs separate consent under PIPA; the analytics cookie is qualified by Arts. 15–17 exceptions (e.g. legitimate interests) and is not blanket prior opt-in
+- Both need prior consent — Korea is a blanket opt-in regime
+- Neither needs anything — Korea has no data-protection law
+- Location needs consent, but analytics needs a CAC security assessment
+? PIPA is consent-structured but exception-heavy: Arts. 15–17 permit processing without consent for contract, legal duty, public interest and legitimate interests, so analytics is fact-specific, not automatic opt-in. Sensitive and location data are the exception to the exceptions — separate consent applies there. Korea has a full data-protection statute (PIPA), and CAC assessments are a China PIPL transfer mechanism, not a Korean one.
+
+@@quiz
+Jurisdiction selection: an Australian visitor is asked about a data breach affecting their account. What does the Privacy Act require?
+* Notify the OAIC and the individual where the breach is likely to result in serious harm (as the 2020 reforms framed it) — there is no dedicated cookie consent gate to apply instead
+- Prior consent for the breach notification, like an EU cookie
+- Nothing — Australia has no breach-notification duty
+- Report every breach within 72 hours, like Canada
+? Australia's Privacy Act has breach notification (2020 reforms, expanded enforcement in 2024) but no dedicated cookie law, so the cookie question and the breach question live in different regimes. The 72-hour RSSIH rule is Canada's PIPEDA, not Australia's; and breach notification is a duty, not a consent event. The "online privacy code" is prospective — do not cite it as enacted law.
 
 @@drill
-List the three behavioral classes of privacy regimes described in this lesson (prior opt-in / opt-out with signals / no specific cookie law), naming one jurisdiction for each.
-= opt-in: EU, opt-out: California, general: no specific cookie law
-= prior consent: EU/UK, opt-out: US states, general: much of the world
-? Class 1 prior opt-in (EU/EEA/UK), class 2 opt-out+GPC (US states), class 3 general data protection only. Any reasonable jurisdiction mapping counts.
+List the three behavioral classes of privacy regimes described in this lesson (prior opt-in / opt-out with signals / no specific cookie law), naming one jurisdiction for each — and name one qualification that breaks a naive mapping.
+= opt-in: EU, opt-out: California, general: no specific cookie law; qualification: Brazil consent is one of ten bases, Korea is exception-heavy
+= prior consent: EU/UK, opt-out: US states, general: much of the world; qualification: LGPD/PIPA exceptions mean "general" is not "no duties"
+? Class 1 prior opt-in (EU/EEA/UK), class 2 opt-out+GPC (US states), class 3 general data protection only. A mapping that puts Brazil or Korea unqualifiedly in class 1, or that treats class 3 as "no duties" (Japan APPI, Australia APPs apply), has missed the qualifications this lesson exists to teach — a mapping that does not match the jurisdiction to the class's defining behaviour is wrong, even if it names real countries.
 
 @@flashcards
 ePrivacy baseline :: EU/EEA prior opt-in — the strictest class, everything else varies from it
@@ -139,9 +184,36 @@ UK PECR :: survives Brexit; ICO still enforces cookie consent; EU–UK adequacy 
 LGPD :: Brazil — GDPR-inspired, ANPD enforces; consent is one of ten legal bases (Art. 7), no dedicated cookie opt-in rule
 PIPL :: China — consent is one of six bases (Art. 13); separate consent for sensitive PI and cross-border transfers; CAC assessment thresholds apply
 PIPEDA :: Canada — consent-aware; breach reporting only on real risk of significant harm, generally within 72h of determining the breach
+Australia Privacy Act :: APPs, no dedicated cookie law; breach notification since 2020; online privacy code not enacted as of snapshot
+Korea PIPA :: consent-structured but Arts. 15–17 exceptions; separate consent for sensitive and location data — qualified, not blanket opt-in
 Geo-IP :: the standard regime signal — IP → country, imperfect (VPNs)
 Strictest-wins :: heuristic only — conflicting geo signals default to the strictest regime; applicability follows GDPR Art. 3 + national ePrivacy law, not a "strictest wins" statute
 GPP :: IAB Global Privacy Platform 1.0 — required header + versioned sections 1–27 (7 USNat/MSPA, 8–27 per-state, 6 uspv1 deprecated); GPC is a browser signal, not a section
+
+@@text
+## Worked example — decide per regime, not per country label
+The country name alone never decides. Trace these four facts; the exercises below change one load-bearing fact each.
+
+1. **Brazil, analytics cookie, basis = contract.** LGPD has no cookie opt-in rule; contract is one of ten Art. 7 bases. The cookie may fire under a properly argued contract basis — it is *not* "opt-in for most processing", and consent is not the only option.
+2. **China, cross-border transfer of ordinary personal information.** Separate consent (Art. 38) *plus* a CAC mechanism (security assessment, certification, or standard contract). Encryption alone does not exempt it.
+3. **Korea, location cookie.** Sensitive/location data need separate consent — the Arts. 15–17 exceptions do not swallow this one.
+4. **Australia, analytics cookie.** No dedicated cookie law; the Privacy Act APPs still impose notice/consent duties for personal information. "General" is not "nothing".
+
+```javascript
+// Worked trace: the decision needs jurisdiction x data x purpose, not a label.
+function decide({ jurisdiction, dataKind, basis }) {
+  if (jurisdiction === "BR" && basis === "contract") return "allowed under LGPD Art. 7 contract basis — no cookie opt-in rule";
+  if (jurisdiction === "CN" && dataKind === "cross-border") return "separate consent (Art. 38) + CAC mechanism required";
+  if (jurisdiction === "KR" && dataKind === "location") return "separate consent for location data (PIPA)";
+  if (jurisdiction === "AU") return "no dedicated cookie law; Privacy Act APPs duties still apply";
+  return "decide on the local basis — country label alone is not a rule";
+}
+console.log(decide({ jurisdiction: "BR", dataKind: "analytics", basis: "contract" }));
+console.log(decide({ jurisdiction: "CN", dataKind: "cross-border", basis: "consent" }));
+console.log(decide({ jurisdiction: "KR", dataKind: "location", basis: "legitimate interests" }));
+```
+
+The classifier exercise below keeps only the *signal* problem (which regime class?), and the GPP exercise keeps only the *layer* problem — each deliberately drops the data/purpose dimension so you can see what a signal-only answer cannot decide.
 
 @@exercise Warm-up: Is this an opt-in jurisdiction?
 Start with the smallest piece of the classifier: membership in the strict regime. Write `isOptInCountry(code)` that returns `true` only when `code` is one of `'DE'`, `'FR'`, `'UK'`, `'IE'`, `'NL'`.
@@ -154,9 +226,12 @@ check(isOptInCountry("DE"), true, "DE is opt-in");
 check(isOptInCountry("UK"), true, "UK is opt-in (PECR survives Brexit)");
 check(isOptInCountry("US"), false, "US is opt-out, not opt-in");
 check(isOptInCountry("JP"), false, "JP has no specific cookie law here");
+check(isOptInCountry("BR"), false, "Brazil has no dedicated cookie opt-in rule — consent is one of ten bases");
 check(isOptInCountry(""), false, "empty rejected");
 @@hint
-An allowlist array plus `.includes(code)`. The capstone grows this into a full 31-country set.
+Tier 1 — concept: opt-in membership is a closed set of national transpositions in this model; Brazil's LGPD and Japan's APPI are not members even though they regulate personal data.
+Tier 2 — approach: membership-test against the five exact codes.
+Tier 3 — code: `["DE","FR","UK","IE","NL"].includes(code)`.
 @@solution
 function isOptInCountry(code) {
   return ["DE", "FR", "UK", "IE", "NL"].includes(code);
@@ -174,8 +249,11 @@ check(strictest("opt-out", null), "opt-out", "null loses to a signal");
 check(strictest("general", "opt-out"), "opt-out", "opt-out beats general");
 check(strictest(null, null), null, "no signals = null");
 check(strictest("general", "general"), "general", "equal regimes pass through");
+check(strictest(null, "general"), "general", "a general signal still beats no signal");
 @@hint
-Rank regimes with an object like `{ "opt-in": 0, "opt-out": 1, "general": 2 }` (lower = stricter) and pick the lower rank; treat `null` as rank Infinity.
+Tier 1 — concept: strictest-wins is a conflict heuristic ranked opt-in > opt-out > general, with "no signal" weaker than any signal.
+Tier 2 — approach: assign each regime a rank (lower = stricter), treat `null` as weakest, and pick the lower rank; if both are `null`, the result is `null`.
+Tier 3 — code: rank object `{"opt-in": 0, "opt-out": 1, "general": 2}`, `null` → `Infinity`, return `ra <= rb ? a : b` unless both are `Infinity`.
 @@solution
 function strictest(a, b) {
   const rank = { "opt-in": 0, "opt-out": 1, "general": 2 };
@@ -185,7 +263,7 @@ function strictest(a, b) {
   return ra <= rb ? a : b;
 }
 @@exercise Write a geo-regime classifier
-Write `classifyRegime(signals)` returning `'opt-in'`, `'opt-out'`, or `'general'`. `signals` = `{ ipCountry: string, browserLang?: string, accountCountry?: string }`. Rules, in order: (1) if `ipCountry` is a 2-letter code in the EU/EEA/UK set `['DE','FR','IE','NL','BE','ES','IT','PT','PL','SE','DK','FI','NO','AT','CZ','GR','HU','RO','BG','HR','SI','SK','LT','LV','EE','CY','MT','LU','UK','IS','LI']` → `'opt-in'`. (2) Else if `ipCountry === 'US'`: if `accountCountry` is in that same EU/UK set, strictest-wins overrides to `'opt-in'`; otherwise → `'opt-out'`. (3) Any other `ipCountry` → `'general'`.
+Write `classifyRegime(signals)` returning `'opt-in'`, `'opt-out'`, or `'general'`. `signals` = `{ ipCountry?: string, browserLang?: string, accountCountry?: string }`. Rules, in reliability order: (1) if `ipCountry` is a 2-letter code in the EU/EEA/UK set `['DE','FR','IE','NL','BE','ES','IT','PT','PL','SE','DK','FI','NO','AT','CZ','GR','HU','RO','BG','HR','SI','SK','LT','LV','EE','CY','MT','LU','UK','IS','LI']` → `'opt-in'`. (2) Else if `ipCountry === 'US'`: if `accountCountry` is in that same EU/UK set, strictest-wins overrides to `'opt-in'`; otherwise → `'opt-out'` (browser language alone never overrides IP). (3) Else if there is no `ipCountry` at all, derive from `browserLang`'s primary subtag: `de`/`fr`/`it`/`es`/`nl`/`pl`/`se`/`dk`/`fi`/`pt` → `'opt-in'`; `en-US` → `'opt-out'`; any other or missing language → `'general'`. (4) Any other `ipCountry` → `'general'` (IP outranks language: a `de-DE` browser in Canada is still general).
 @@starter
 function classifyRegime(signals) {
   throw new Error("TODO: classifyRegime");
@@ -194,12 +272,20 @@ function classifyRegime(signals) {
 check(classifyRegime({ ipCountry: 'DE' }), 'opt-in', "DE opt-in");
 check(classifyRegime({ ipCountry: 'UK' }), 'opt-in', "UK opt-in");
 check(classifyRegime({ ipCountry: 'US' }), 'opt-out', "US opt-out");
-check(classifyRegime({ ipCountry: 'JP' }), 'general', "JP general");
-check(classifyRegime({ ipCountry: 'US', accountCountry: 'FR' }), 'opt-in', "strictest wins");
+check(classifyRegime({ ipCountry: 'JP' }), 'general', "JP general (APPI applies — general is not no-law)");
+check(classifyRegime({ ipCountry: 'US', accountCountry: 'FR' }), 'opt-in', "strictest wins: US IP + FR account = opt-in");
 check(classifyRegime({ ipCountry: 'US', accountCountry: 'US' }), 'opt-out', "US account no override");
-check(classifyRegime({ ipCountry: 'CA', browserLang: 'de-DE' }), 'general', "CA not EU");
+check(classifyRegime({ ipCountry: 'CA', browserLang: 'de-DE' }), 'general', "CA + de-DE: IP outranks language — locale is weakest signal");
+check(classifyRegime({ ipCountry: 'US', browserLang: 'de-DE' }), 'opt-out', "US IP + de-DE alone: language does not override IP");
+check(classifyRegime({ browserLang: 'de-DE' }), 'opt-in', "no IP: de-DE derives opt-in from language");
+check(classifyRegime({ browserLang: 'en-US' }), 'opt-out', "no IP: en-US derives opt-out");
+check(classifyRegime({ browserLang: 'ja-JP' }), 'general', "no IP: ja-JP derives general");
+check(classifyRegime({}), 'general', "no signals at all = general, never crash");
+check(classifyRegime({ ipCountry: 'BR' }), 'general', "BR is general for cookie-law behaviour — LGPD basis question is separate");
 @@hint
-Build an EU/UK set, check membership first, then US, then default. Apply the accountCountry override only when ip is US.
+Tier 1 — concept: signals rank IP > account > locale; the EU/UK set is opt-in, US is opt-out, everything else with an IP is general — language only fills a missing IP.
+Tier 2 — approach: check IP membership first, then the US account override, then — only when IP is absent — derive from the language subtag; keep a general fallthrough.
+Tier 3 — code: build the EU/UK `Set`; for the language fallback split `browserLang` on `-` and match the primary subtag against the EU-language and `en-US` cases.
 @@solution
 function classifyRegime(signals) {
   const euUk = new Set(['DE','FR','IE','NL','BE','ES','IT','PT','PL','SE','DK','FI','NO','AT','CZ','GR','HU','RO','BG','HR','SI','SK','LT','LV','EE','CY','MT','LU','UK','IS','LI']);
@@ -210,10 +296,49 @@ function classifyRegime(signals) {
     if (euUk.has(acct)) return 'opt-in'; // strictest-wins
     return 'opt-out';
   }
+  if (!ip) {
+    const lang = (signals.browserLang || '').toLowerCase();
+    const primary = lang.split('-')[0];
+    if (['de', 'fr', 'it', 'es', 'nl', 'pl', 'se', 'dk', 'fi', 'pt'].includes(primary)) return 'opt-in';
+    if (lang === 'en-us') return 'opt-out';
+    return 'general';
+  }
   return 'general';
+}
+@@exercise Place a GPP section in the map
+GPP is a versioned container: header + sections 1–27. Write `gppSectionKind(sectionId)` returning `"usnat"` for section `7` (MSPA, single national signal), `"per-state"` for sections `8` through `27` inclusive, `"deprecated-usp"` for section `6` (legacy USP, `uspv1`), and `"other"` for everything else (including TCF sections, `null`, and non-numeric ids). GPC is a browser signal, not a section — do not invent a kind for it.
+@@starter
+function gppSectionKind(sectionId) {
+  throw new Error("TODO: implement gppSectionKind");
+}
+@@tests
+check(gppSectionKind(7), "usnat", "section 7 = USNat MSPA signal");
+check(gppSectionKind(8), "per-state", "section 8 = first per-state section (usca)");
+check(gppSectionKind(27), "per-state", "section 27 = last per-state section");
+check(gppSectionKind(6), "deprecated-usp", "section 6 = legacy USP, deprecated");
+check(gppSectionKind(2), "other", "TCF/other sections are not US opt-out signals");
+check(gppSectionKind(28), "other", "section 28 is outside the 1–27 container");
+check(gppSectionKind(null), "other", "null is not a section");
+check(gppSectionKind("7"), "other", "string id rejected — sections are numeric in this model");
+@@hint
+Tier 1 — concept: section number determines which law a GPP signal carries — 7 is the national signal, 8–27 are per-state, 6 is the deprecated USP, and GPC is not a section at all.
+Tier 2 — approach: test the singletons (7 and 6) first, then the inclusive per-state range, and fall through to "other" for anything non-numeric or out of range.
+Tier 3 — code: guard `typeof sectionId !== "number"` first; then `sectionId === 7`, `sectionId >= 8 && sectionId <= 27`, `sectionId === 6`, else `"other"`.
+@@solution
+function gppSectionKind(sectionId) {
+  if (typeof sectionId !== "number") return "other";
+  if (sectionId === 7) return "usnat";
+  if (sectionId >= 8 && sectionId <= 27) return "per-state";
+  if (sectionId === 6) return "deprecated-usp";
+  return "other";
 }
 
 @@text
+## Try it, then Lab 5 and Lab 11
+Next: **law5 — International Transfers: Schrems II, SCCs & Why CMPs Care** (Chapter V for EEA-origin data), then **Lab 5 — Regional Geo-Logic: Opt-In vs Opt-Out** builds the classifier this lesson reasoned about. After law5, **Lab 11 — Global Regime Scenario Audit** audits scenarios across these regimes — the graded version of the worked example above.
+
+Sandbox check (exploratory, not credited): set the region to **EU** and leave consent unset — expected: BLOCKED. Switch to **US** — expected: FIRED / COOKIELESS PING. The sandbox models the EU/US cookie-law split only; it does not simulate LGPD, PIPL or PIPA bases. Do not read its US behaviour as evidence about Brazil or Korea.
+
 ## Sources & check date
 
 Checked **2026-12-21**. Regime descriptions from the statutes named in the lesson (GDPR/PECR, LGPD, PIPL, PIPEDA, Privacy Act 1988, Korea PIPA). Adequacy durations (notably EU–UK) and fast-moving ANPD/OAIC guidance status were **UNVERIFIED** in that check — re-check the primary source before asserting them.

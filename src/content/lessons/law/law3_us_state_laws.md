@@ -9,6 +9,31 @@
 @@text
 The US has no single privacy law — it has a growing patchwork of state statutes, and the differences change your banner's *behavior*, not just its copy. This is the lesson where "opt-in vs opt-out" stops being a slogan and becomes a state machine.
 
+## Prerequisites
+- Required: **law1_consent_legality** (opt-in vs opt-out, withdrawal parity) and **law2_gdpr_principles** (why the EU gate differs). GPC is introduced here; Lab 6 later drills the signal itself.
+- Optional: web1–web5 for seeing tracker requests fire before any choice in US mode.
+- Nothing is locked: continue without law1/law2, but do not apply EU prior-consent logic to a US visitor — that is the central error this lesson exists to prevent.
+
+## Why it matters
+In the EU, a marketing pixel firing before consent is a violation. In California, the same firing is the default — processing proceeds until the consumer opts out. A CMP that hard-codes one behaviour for both regions is wrong in one of them by construction. Watch it: in the sandbox, set the region to **US** and leave consent unset — trackers show FIRED / COOKIELESS PING states. Switch to **EU** and the same trackers are BLOCKED until a decision. The region lever, not the banner copy, is what changes the legal behaviour.
+
+## Which rule applies, where, and to whom — scope first
+US privacy law is scoped by three facts, in this order:
+
+1. **State.** The visitor's state decides which statute (if any) applies. CA = CCPA/CPRA; CO/CT/VA/UT/TX/DE = comprehensive laws in this lesson's model; many other states have no comprehensive law in this model.
+2. **Business scope.** Comprehensive laws apply only to businesses meeting thresholds (revenue, consumer counts, share of revenue from sale). An out-of-scope business has no duties under that statute even for a covered state.
+3. **Person and purpose.** Minors and sensitive data change the rule *within* a state: CA under-16 sale/share needs prior authorization; CT/DE/UT under-18 targeted advertising needs opt-in; sensitive PI in CA gets a Limit right, not an opt-out. Age alone, without purpose, never decides.
+
+A resolver that answers from state alone — or that honours GPC everywhere a comprehensive law exists — has skipped two of the three scope questions. The capstone exercise below takes all three.
+
+## Named misconceptions (corrected here, probed below)
+- **"Consent is a universal basis."** US comprehensive laws are opt-out for adults: no prior consent is needed for the processing the statute permits. Consent (opt-in) appears only where a specific rule requires it — e.g. minors, or sensitive-data rules in some states.
+- **"GPC is a global override."** GPC is a browser opt-out signal honoured only where a state's law recognises universal opt-out mechanisms — California (AB 1222 / CPRA regs) and, on phased-in state-specific schedules, others. It is inert in the EU/UK and Japan, and assuming every comprehensive state honours it on the same date is false.
+- **"Strictest-wins is the law."** No statute says that. US applicability follows state law and thresholds; "serve the strictest ruleset" is a geo-logic heuristic (law4), not a rule a visitor's rights turn on.
+- **"Sale requires money."** Sale = monetary *or other valuable* consideration; sharing needs no consideration at all — only cross-context behavioral advertising.
+- **"Sensitive PI = general opt-in."** California gives a Right to Limit (separate control). Some other states require consent for certain sensitive-data processing. Neither rule exports across state lines.
+- **"Minor protection is one age."** CA <16 for sale/share (<13 parental); CT/DE/UT <18 for targeted advertising (CT also sale/profiling). One threshold fits none of them.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -33,9 +58,10 @@ console.log("re-ask after 13 months:", canReAsk(t, t + 13 * 30 * 24 * 3600 * 100
 **3. GPC is a valid opt-out request in California** (and, where a state's law recognizes universal opt-out mechanisms, in that state — recognition is phased in and differs by state, so gate on applicability, not on the bare signal) — and it arrives on two channels:
 
 ```javascript
-function honorGPC(navGPC, secGPC) { return navGPC === true || secGPC === "1"; }
-console.log("GPC honored as opt-out:", honorGPC(true, undefined));
-console.log("header channel:", honorGPC(false, "1"));
+function honorGPC(navGPC, secGPC, recognised) { return recognised === true && (navGPC === true || secGPC === "1"); }
+console.log("CA, GPC honored as opt-out:", honorGPC(true, undefined, true));
+console.log("header channel:", honorGPC(false, "1", true));
+console.log("signal present, state not yet recognising:", honorGPC(true, undefined, false), "<- do not honour on the bare signal");
 ```
 
 **4. Sensitive PI gets a separate control.** "Limit" is stricter than the general opt-out — model it as its own switch:
@@ -82,7 +108,7 @@ Two structural differences from GDPR that shape the CMP:
 
 - Opt-out preference must apply to **all** sharing/sale destinations, not just the one clicked.
 - The opt-out preference must persist ≥12 months before re-asking (opt-out re-ask window only, not consent expiry) and be **respected without login** when tied to a device/browser (GPC-style).
-- **Dark patterns are expressly banned** (Regulations §7060 etc.): you may not use misleading UI to manipulate an opt-out. Symmetry rules from Lab  apply with legal force.
+- **Dark patterns are expressly banned** (Regulations §7060 etc.): you may not use misleading UI to manipulate an opt-out. Symmetry rules from Lab 2 apply with legal force.
 - Sensitive PI Limit must be a *separate* control from the general opt-out.
 
 @@quiz
@@ -91,7 +117,7 @@ Under CCPA/CPRA, a visitor lands on a site and marketing pixels fire immediately
 - A GDPR violation only
 - Always illegal in every US state
 - Allowed only if pixels are first-party
-? US state law is opt-out by default; prior blocking is an EU/ePrivacy requirement, not a US one. (Some states add minor-specific opt-ins.)
+? US state law is opt-out by default; prior blocking is an EU/ePrivacy requirement, not a US one. "A GDPR violation only" mislabels the governing law — California law, not GDPR, decides this flow. "Always illegal in every US state" overstates: several comprehensive laws are opt-out for adults, though minor-specific opt-ins and non-comprehensive states differ. First-party status is irrelevant to the opt-out default.
 
 @@quiz
 A California resident clicks "Do Not Sell or Share." How long must the business honor that preference before it may re-prompt?
@@ -99,7 +125,7 @@ A California resident clicks "Do Not Sell or Share." How long must the business 
 - 30 days
 - Until the browser session ends
 - Forever, with no re-prompt allowed
-? CPRA requires honoring opt-out preferences for ≥12 months — the source of the 12-month no-re-ask rule in consent state design.
+? CPRA requires honoring opt-out preferences for ≥12 months — the source of the 12-month no-re-ask rule in consent state design. 30 days and session-end would let a business re-prompt inside the protected window; "forever" overstates the duty, which is a minimum window, not a permanent ban on re-asking. And 12 months here is a US opt-out re-ask window, not consent expiry.
 
 @@quiz
 GPC (Global Privacy Control) sends which signal, and what must a covered business do with it in California?
@@ -107,7 +133,7 @@ GPC (Global Privacy Control) sends which signal, and what must a covered busines
 - A geo-location header; used only for analytics
 - A cookie the business sets itself
 - An HTTP 402 response
-? GPC is a browser signal (navigator.globalPrivacyControl / Sec-GPC header); CPRA regs require honoring it as a valid opt-out of sale/sharing in California — an applicable-state opt-out, not a global override.
+? GPC is a browser signal (navigator.globalPrivacyControl / Sec-GPC header); CPRA regs require honoring it as a valid opt-out of sale/sharing in California — an applicable-state opt-out, not a global override. It is not a geo header (IP geolocation is a separate signal), not a business-set cookie, and not an HTTP status. Honouring it in California does not make it binding in France or Japan.
 
 @@quiz
 A business discloses PI to an ad platform for cross-context behavioral advertising, and the platform pays nothing. Under CCPA/CPRA, this is:
@@ -115,7 +141,7 @@ A business discloses PI to an ad platform for cross-context behavioral advertisi
 - A sale, because every disclosure to an ad platform is a sale
 - Neither, because no money changed hands
 - Essential processing, exempt from opt-out
-? Sale needs monetary or other valuable consideration; sharing needs only cross-context behavioral advertising purpose. The two definitions — and their opt-outs — are distinct, even though one link covers both.
+? Sale needs monetary or other valuable consideration; sharing needs only cross-context behavioral advertising purpose. The two definitions — and their opt-outs — are distinct, even though one link covers both. "Every disclosure to an ad platform is a sale" collapses the two; "neither, because no money" applies the sale test to sharing; and disclosure for behavioral advertising is not strictly necessary processing.
 
 @@quiz
 A California consumer asks about sensitive PI (for example, precise geolocation). What does CPRA give them?
@@ -123,7 +149,7 @@ A California consumer asks about sensitive PI (for example, precise geolocation)
 - A general opt-in: no sensitive PI may be collected without prior affirmative consent
 - Only the general sale/share opt-out, with no sensitive-data control
 - Automatic deletion of all sensitive PI on request
-? California's sensitive-PI mechanism is Right to Limit, not a general opt-in. (Some other states use consent for certain sensitive-data processing — do not generalize either rule across all US states.)
+? California's sensitive-PI mechanism is Right to Limit, not a general opt-in. (Some other states use consent for certain sensitive-data processing — do not generalize either rule across all US states.) The general sale/share opt-out does not cover sensitive-PI use, and Limit is a use restriction, not deletion.
 
 @@quiz
 Which state-law right is a targeted-advertising opt-out, as distinct from CCPA/CPRA's core sale/share opt-out?
@@ -131,13 +157,21 @@ Which state-law right is a targeted-advertising opt-out, as distinct from CCPA/C
 - CCPA/CPRA — a core targeted-advertising opt-out right
 - COPPA — a parental opt-out for all targeted advertising
 - GDPR — no such right exists in any US law
-? Targeted-advertising opt-out is a Colorado-type right in several state laws. CCPA/CPRA's core opt-outs are sale and sharing; targeted advertising enters CCPA mainly through sharing.
+? Targeted-advertising opt-out is a Colorado-type right in several state laws. CCPA/CPRA's core opt-outs are sale and sharing; targeted advertising enters CCPA mainly through sharing. COPPA is a parental-consent regime for children under 13, not a targeted-advertising opt-out, and GDPR has no such US-style right — but the question is which US law creates it.
+
+@@quiz
+Jurisdiction selection: a 15-year-old in **California** clicks a video that triggers a **targeted-advertising** disclosure to a platform, while a 17-year-old in **Delaware** triggers the same disclosure. Who needs prior opt-in, and under what trigger?
+* Neither on targeted advertising alone in CA; the Delaware 17-year-old needs opt-in for targeted advertising (under 18). California's minor rule is sale/share under 16, not targeted advertising.
+- Both — every minor under 18 needs opt-in for targeted advertising in every state
+- The California 15-year-old only — CA has the strictest minor age
+- Neither — minors are opt-out in all US states
+? Minor rules are state × age × purpose. CA's minor trigger is sale/share under 16 (parental under 13); a targeted-advertising disclosure alone does not trigger it. DE's trigger is targeted advertising under 18, so the 17-year-old needs opt-in. The "every minor under 18, every state" answer flattens both ages and triggers; "neither" ignores the state-specific minor opt-ins entirely.
 
 @@drill
 Name the CCPA/CPRA rights beyond Know/Delete/Correct that a CMP must surface, keeping sale and sharing distinct and sensitive PI as a limit (not opt-in). Then name one right that is Colorado-type, not CCPA core.
 = opt-out of sale, opt-out of sharing, and Right to Limit Use of Sensitive PI; targeted-advertising opt-out is Colorado-type, not a CCPA core right
 = Do Not Sell, Do Not Share, Limit Sensitive PI; targeted-advertising opt-out belongs to Colorado-type state laws, not CCPA/CPRA core rights
-? CCPA/CPRA core: separate opt-outs of sale (monetary or other valuable consideration) and sharing (cross-context behavioral advertising, with or without consideration), plus Right to Limit for sensitive PI. A targeted-advertising opt-out is a Colorado-type state right, not a CCPA core right.
+? CCPA/CPRA core: separate opt-outs of sale (monetary or other valuable consideration) and sharing (cross-context behavioral advertising, with or without consideration), plus Right to Limit for sensitive PI. A targeted-advertising opt-out is a Colorado-type state right, not a CCPA core right. A list that merges sale and sharing into one right, or calls Limit an opt-in, has missed exactly the distinctions this lesson tests; a list that adds targeted advertising to CCPA core has imported another state's right.
 
 @@flashcards
 CCPA/CPRA :: California's opt-out privacy law — Know, Delete, Correct, Opt-out of Sale/Sharing, Limit sensitive PI
@@ -148,8 +182,27 @@ Targeted-advertising opt-out :: Colorado-type state right (CO/CT/VA...), not a C
 GPC in California :: AB 1222/CPRA regs — must treat GPC as valid sale/share opt-out (applicable-state, not a global override)
 USP :: legacy 4-char string (deprecated GPP section 6): version, offered, sale opt-out, share opt-out — 1YNN = offered, opted out of neither
 Minor opt-in :: CA: prior authorization for sale/share under 16 (parental under 13); CT/DE/UT: targeted-advertising opt-in for known minors under 18 (CT also sale/profiling)
-Universal opt-out :: state laws recognizing GPC-style signals as binding
+Universal opt-out :: state laws recognizing GPC-style signals as binding — phased in, state by state
 In-scope decision :: thresholds (revenue, 100k consumers, 50% sale revenue) gate CCPA duties
+
+@@text
+## Worked example — classify two vendor transfers, then run one minor case
+Trace these by hand; the capstone exercise changes the facts (it adds GPC recognition and business scope). A California retailer discloses visitor PI to two vendors:
+
+1. **Vendor A** (analytics): receives event data, stores it, and **pays the retailer $0.50 per identified visitor**. Consideration exists → **sale**, even though the payment is small and per-visitor. The sale opt-out applies.
+2. **Vendor B** (ad platform): receives the same visitor data **for free**, to show cross-context behavioral ads. No consideration → not a sale, but the cross-context advertising purpose makes it **sharing**. The share opt-out applies.
+
+```javascript
+function classifyTransfer({ consideration, crossContextAds }) {
+  if (crossContextAds) return consideration ? "both" : "sharing";
+  return consideration ? "sale" : "neither";
+}
+console.log("Vendor A (paid, no ads):", classifyTransfer({ consideration: true, crossContextAds: false }));
+console.log("Vendor B (free, cross-context ads):", classifyTransfer({ consideration: false, crossContextAds: true }));
+// -> "sale", "sharing" — one link ("Do Not Sell or Share") covers both, but the definitions stay distinct.
+```
+
+Then the minor case: a **15-year-old in CA** triggers a *sale* to Vendor A. Age <16 + purpose sale → prior authorization required, not the adult opt-out. The same 15-year-old triggering only Vendor B's targeted advertising does **not** hit CA's minor trigger (CA's is sale/share). Change one fact — make the visitor **17 in DE, targeted advertising** — and opt-in *is* required, because DE's trigger is targeted advertising under 18. State × age × purpose: drop any one dimension and the answer flips.
 
 @@exercise Warm-up: Which states have a comprehensive law?
 The patchwork in this model includes Colorado, Connecticut, Virginia, Utah, Texas, and Delaware. Write `isComprehensiveState(state)` that returns `true` only when `state` is exactly one of `'CO'`, `'CT'`, `'VA'`, `'UT'`, `'TX'`, `'DE'`.
@@ -164,8 +217,11 @@ check(isComprehensiveState("DE"), true, "Delaware covered");
 check(isComprehensiveState("CA"), false, "CA is not in this list (it has CCPA)");
 check(isComprehensiveState("ZZ"), false, "unknown state rejected");
 check(isComprehensiveState(""), false, "empty rejected");
+check(isComprehensiveState("co"), false, "exact codes only — case matters in this register");
 @@hint
-An allowlist array plus `.includes(state)`. The capstone uses this exact check inside a bigger resolver.
+Tier 1 — concept: comprehensive-state coverage is a closed list for this model; CA is a different (CCPA) regime, not a member.
+Tier 2 — approach: membership-test the input against the six exact codes, with no case folding.
+Tier 3 — code: an array `["CO","CT","VA","UT","TX","DE"]` plus `.includes(state)`.
 @@solution
 function isComprehensiveState(state) {
   return ["CO", "CT", "VA", "UT", "TX", "DE"].includes(state);
@@ -189,8 +245,11 @@ check(minorOptInRequired("DE", 17, "sale"), false, "DE sale alone is not the DE 
 check(minorOptInRequired("UT", 17, "targeted"), true, "UT 17 targeted = opt-in");
 check(minorOptInRequired("UT", 18, "targeted"), false, "UT 18 targeted = adult opt-out");
 check(minorOptInRequired("ZZ", 10, "sale"), false, "unknown state = no override");
+check(minorOptInRequired("CA", "15", "sale"), false, "non-numeric age rejected — do not coerce a string age");
 @@hint
-Branch on state first: CA checks `age < 16` for sale/share; CT checks `age < 18` for sale/share/targeted/profiling; DE/UT check `age < 18` for targeted only. Guard against a non-numeric age.
+Tier 1 — concept: the minor rule is a three-way combination (state, age, purpose) — no single age or purpose-only rule fits all states.
+Tier 2 — approach: branch on state first, then apply that state's age threshold and its purpose set; guard against a non-numeric age before comparing.
+Tier 3 — code: CA `age < 16 && (purpose === "sale" || purpose === "share")`; CT `age < 18 && ["sale","share","targeted","profiling"].includes(purpose)`; DE/UT `age < 18 && purpose === "targeted"`.
 @@solution
 function minorOptInRequired(state, age, purpose) {
   if (typeof age !== "number") return false;
@@ -200,50 +259,102 @@ function minorOptInRequired(state, age, purpose) {
   if (s === "DE" || s === "UT") return age < 18 && purpose === "targeted";
   return false;
 }
+@@exercise Classify a vendor transfer: sale, sharing, both, or neither
+Use the worked-example decision, but make it handle the combined case too. Write `classifyTransfer(transfer)` where `transfer` is `{ consideration: boolean, crossContextAds: boolean }`, returning `"both"` when both are true, `"sharing"` when only `crossContextAds` is true, `"sale"` when only `consideration` is true, and `"neither"` when both are false. A transfer can be a sale, sharing, both, or neither — one link covers both opt-outs, but the classification must stay distinct.
+@@starter
+function classifyTransfer(transfer) {
+  throw new Error("TODO: implement classifyTransfer");
+}
+@@tests
+check(classifyTransfer({ consideration: true, crossContextAds: false }), "sale", "paid disclosure without ads = sale only");
+check(classifyTransfer({ consideration: false, crossContextAds: true }), "sharing", "free cross-context ads = sharing only (Vendor B)");
+check(classifyTransfer({ consideration: true, crossContextAds: true }), "both", "paid cross-context ads = both sale and sharing");
+check(classifyTransfer({ consideration: false, crossContextAds: false }), "neither", "free, non-ad disclosure = neither");
+check(classifyTransfer({ consideration: true, crossContextAds: false }), "sale", "Vendor A: $0.50 per visitor is still consideration — small payment is still a sale");
+@@hint
+Tier 1 — concept: sale turns on consideration, sharing turns on cross-context advertising purpose; the two tests are independent, so four outcomes exist.
+Tier 2 — approach: check the combined case first, then each single test; fall through to "neither".
+Tier 3 — code: `if (transfer.crossContextAds && transfer.consideration) return "both";` then the two single returns, else `"neither"`.
+@@solution
+function classifyTransfer(transfer) {
+  if (transfer.crossContextAds && transfer.consideration) return "both";
+  if (transfer.crossContextAds) return "sharing";
+  if (transfer.consideration) return "sale";
+  return "neither";
+}
 @@exercise Write a US regime resolver
-Write `resolveUsObligation(visitor)` returning an object `{ regime, mustShowBanner, mustHonorGPC, optOutLabel, reaskAfterMonths }`. `visitor` has `state` and a numeric `age`. Rules: if `visitor.state === 'CA'` → `{ regime: 'ccpa', mustShowBanner: false, mustHonorGPC: true, optOutLabel: 'Do Not Sell or Share My Personal Information', reaskAfterMonths: 12 }`. If state is one of `'CO','CT','VA','UT','TX','DE'` → `{ regime: 'comprehensive', mustShowBanner: false, mustHonorGPC: true, optOutLabel: 'Do Not Sell or Share', reaskAfterMonths: 12 }`. Minor override (this simplified model, by age only — the previous exercise adds purpose): a CA visitor under 16 or a CT/DE/UT visitor under 18 → override `mustShowBanner: true` (prior authorization/opt-in, not the adult opt-out banner). Any other state → `{ regime: 'none', mustShowBanner: false, mustHonorGPC: false, optOutLabel: null, reaskAfterMonths: null }`.
+Write `resolveUsObligation(visitor)` returning `{ regime, mustShowBanner, mustHonorGPC, optOutLabel, reaskAfterMonths }`. `visitor` has `state`, a numeric `age`, `purpose` (`'sale'`, `'share'`, `'targeted'`, or `'profiling'`), `gpcRecognised` (boolean: whether this state's law recognises universal opt-out signals), and `inScope` (boolean: whether the business meets the statute's thresholds; default `true` when omitted). Rules:
+
+- If `inScope === false` → `{ regime: 'out-of-scope', mustShowBanner: false, mustHonorGPC: false, optOutLabel: null, reaskAfterMonths: null }` — thresholds gate everything.
+- Else if `state === 'CA'` → `{ regime: 'ccpa', mustShowBanner: false, mustHonorGPC: true, optOutLabel: 'Do Not Sell or Share My Personal Information', reaskAfterMonths: 12 }` (California honours GPC by law).
+- Else if state is one of `'CO','CT','VA','UT','TX','DE'` → `{ regime: 'comprehensive', mustShowBanner: false, mustHonorGPC: gpcRecognised === true, optOutLabel: 'Do Not Sell or Share', reaskAfterMonths: 12 }` — GPC is honoured only where the state recognises it.
+- Any other state → `{ regime: 'none', mustShowBanner: false, mustHonorGPC: false, optOutLabel: null, reaskAfterMonths: null }`.
+- Minor override (purpose-specific, using the minorOptInRequired rules): when the minor rule fires for the visitor's state/age/purpose, set `mustShowBanner: true` — prior authorization/opt-in, not the adult opt-out. Age alone never triggers it.
 @@starter
 function resolveUsObligation(visitor) {
   throw new Error("TODO: resolveUsObligation");
 }
 @@tests
-const ca = resolveUsObligation({ state: 'CA', age: 30 });
+const ca = resolveUsObligation({ state: 'CA', age: 30, purpose: 'sale', gpcRecognised: false, inScope: true });
 check(ca.regime, 'ccpa', "CA regime");
-check(ca.mustHonorGPC, true, "CA honors GPC");
+check(ca.mustHonorGPC, true, "CA honours GPC by law, regardless of the gpcRecognised flag");
 check(ca.optOutLabel, 'Do Not Sell or Share My Personal Information', "CA label");
 check(ca.mustShowBanner, false, "CA adult = opt-out, no opt-in banner");
-check(resolveUsObligation({ state: 'CO', age: 30 }).regime, 'comprehensive', "CO regime");
-check(resolveUsObligation({ state: 'DE', age: 30 }).regime, 'comprehensive', "DE regime");
-check(resolveUsObligation({ state: 'ZZ', age: 30 }).regime, 'none', "unknown state");
-check(resolveUsObligation({ state: 'ZZ', age: 30 }).optOutLabel, null, "unknown state null label");
-check(resolveUsObligation({ state: 'CA', age: 15 }).mustShowBanner, true, "CA under 16 = prior authorization");
-check(resolveUsObligation({ state: 'CA', age: 16 }).mustShowBanner, false, "CA 16 = adult opt-out");
-check(resolveUsObligation({ state: 'CT', age: 17 }).mustShowBanner, true, "CT under 18 = opt-in");
-check(resolveUsObligation({ state: 'DE', age: 17 }).mustShowBanner, true, "DE under 18 = opt-in");
-check(resolveUsObligation({ state: 'UT', age: 17 }).mustShowBanner, true, "UT under 18 = opt-in");
-check(resolveUsObligation({ state: 'UT', age: 18 }).mustShowBanner, false, "UT 18 = adult opt-out");
+check(resolveUsObligation({ state: 'CO', age: 30, purpose: 'sale', gpcRecognised: true, inScope: true }).regime, 'comprehensive', "CO regime");
+check(resolveUsObligation({ state: 'CO', age: 30, purpose: 'sale', gpcRecognised: true, inScope: true }).mustHonorGPC, true, "CO honours GPC where recognised");
+check(resolveUsObligation({ state: 'TX', age: 30, purpose: 'sale', gpcRecognised: false, inScope: true }).mustHonorGPC, false, "TX before recognition: GPC not yet honoured — phased in, state by state");
+check(resolveUsObligation({ state: 'DE', age: 30, purpose: 'targeted', gpcRecognised: false, inScope: true }).mustHonorGPC, false, "DE not yet recognising GPC: bare signal must not be honoured");
+check(resolveUsObligation({ state: 'ZZ', age: 30, purpose: 'sale', gpcRecognised: true, inScope: true }).regime, 'none', "unknown state");
+check(resolveUsObligation({ state: 'ZZ', age: 30, purpose: 'sale', gpcRecognised: true, inScope: true }).optOutLabel, null, "unknown state null label");
+check(resolveUsObligation({ state: 'CA', age: 15, purpose: 'sale', gpcRecognised: true, inScope: true }).mustShowBanner, true, "CA 15 sale = prior authorization");
+check(resolveUsObligation({ state: 'CA', age: 15, purpose: 'targeted', gpcRecognised: true, inScope: true }).mustShowBanner, false, "CA 15 targeted alone is not the CA minor trigger — purpose matters");
+check(resolveUsObligation({ state: 'CA', age: 16, purpose: 'sale', gpcRecognised: true, inScope: true }).mustShowBanner, false, "CA 16 sale = adult opt-out");
+check(resolveUsObligation({ state: 'CT', age: 17, purpose: 'targeted', gpcRecognised: true, inScope: true }).mustShowBanner, true, "CT 17 targeted = opt-in");
+check(resolveUsObligation({ state: 'DE', age: 17, purpose: 'targeted', gpcRecognised: true, inScope: true }).mustShowBanner, true, "DE 17 targeted = opt-in");
+check(resolveUsObligation({ state: 'UT', age: 18, purpose: 'targeted', gpcRecognised: true, inScope: true }).mustShowBanner, false, "UT 18 targeted = adult opt-out");
+check(resolveUsObligation({ state: 'CA', age: 15, purpose: 'sale', gpcRecognised: true, inScope: false }).regime, 'out-of-scope', "out-of-scope business: thresholds gate even a minor case");
+check(resolveUsObligation({ state: 'CA', age: 15, purpose: 'sale', gpcRecognised: true, inScope: false }).mustShowBanner, false, "out-of-scope = no banner duty under this statute");
+check(resolveUsObligation({ state: 'CA', age: 30, purpose: 'sale' }).mustHonorGPC, true, "omitted inScope defaults to in-scope");
 @@hint
-Start from a base object per state group, then apply the minor override last: CA `age < 16`, CT/DE/UT `age < 18`. Guard against a non-numeric age.
+Tier 1 — concept: three scope questions decide the answer — business thresholds first, then state, then person × purpose for minors; GPC honours only where a state's law recognises it.
+Tier 2 — approach: handle out-of-scope first, then build a base object per state group (CA always honours GPC; comprehensive states honour it only when `gpcRecognised === true`), then apply the purpose-specific minor override last.
+Tier 3 — code: inline the minor rules — CA `age < 16 && (purpose === "sale" || purpose === "share")`, CT `age < 18 && ["sale","share","targeted","profiling"].includes(purpose)`, DE/UT `age < 18 && purpose === "targeted"` — and spread the base with `{ ...result, mustShowBanner: true }` when one fires.
 @@solution
 function resolveUsObligation(visitor) {
   const state = (visitor.state || '').toUpperCase();
   const comprehensiveStates = ['CO', 'CT', 'VA', 'UT', 'TX', 'DE'];
+  const inScope = visitor.inScope !== false;
+  if (!inScope) {
+    return { regime: 'out-of-scope', mustShowBanner: false, mustHonorGPC: false, optOutLabel: null, reaskAfterMonths: null };
+  }
   let result;
   if (state === 'CA') {
     result = { regime: 'ccpa', mustShowBanner: false, mustHonorGPC: true, optOutLabel: 'Do Not Sell or Share My Personal Information', reaskAfterMonths: 12 };
   } else if (comprehensiveStates.includes(state)) {
-    result = { regime: 'comprehensive', mustShowBanner: false, mustHonorGPC: true, optOutLabel: 'Do Not Sell or Share', reaskAfterMonths: 12 };
+    result = { regime: 'comprehensive', mustShowBanner: false, mustHonorGPC: visitor.gpcRecognised === true, optOutLabel: 'Do Not Sell or Share', reaskAfterMonths: 12 };
   } else {
     result = { regime: 'none', mustShowBanner: false, mustHonorGPC: false, optOutLabel: null, reaskAfterMonths: null };
   }
   const age = typeof visitor.age === 'number' ? visitor.age : null;
-  if (age !== null && ((state === 'CA' && age < 16) || ((state === 'CT' || state === 'DE' || state === 'UT') && age < 18))) {
+  const purpose = visitor.purpose;
+  let minorOverride = false;
+  if (age !== null) {
+    if (state === 'CA') minorOverride = age < 16 && (purpose === 'sale' || purpose === 'share');
+    else if (state === 'CT') minorOverride = age < 18 && ['sale', 'share', 'targeted', 'profiling'].includes(purpose);
+    else if (state === 'DE' || state === 'UT') minorOverride = age < 18 && purpose === 'targeted';
+  }
+  if (minorOverride) {
     result = { ...result, mustShowBanner: true };
   }
   return result;
 }
 
 @@text
+## Try it, then Lab 5 and Lab 6
+Next: **law4_global_map** places these US rules in the world map, and after it **Lab 5 — Regional Geo-Logic: Opt-In vs Opt-Out** builds the region switch this lesson reasoned about. **Lab 6 — Universal Opt-Out Signals (GPC)** then drills the signal on both channels.
+
+Sandbox check (exploratory, not credited): set the region to **US** and leave consent unset — expected: trackers show FIRED / COOKIELESS PING. Switch the region to **EU** with the same consent state — expected: trackers are BLOCKED. If US and EU look identical, the region lever (not the banner) is doing the legal work in this build.
+
 ## Sources & check date
 
 Checked **2026-12-21** (2026 snapshot). CCPA/CPRA and state comprehensive laws as enacted; GPC treatment per California CPRA regulations (Title 11 CCR). State coverage, minor ages, and re-ask windows change by amendment — re-check the current state statutes and CPPA guidance before asserting a figure.
