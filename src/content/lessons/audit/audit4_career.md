@@ -7,69 +7,45 @@
 - Run a 90-day plan from this curriculum to a demonstrable portfolio piece.
 
 @@text
+## Prerequisites
+
+- Required: **audit1–audit3** (evidence, documents, incidents — the portfolio artifacts are made from them) and **law1/law2** (the regimes interview questions probe).
+- Optional: **eng2** and **eng3** (state schema and Consent Mode — two of the filter questions name them).
+- Forward link: **audit5** is the vendor-diligence capstone for the audit report; **Project 4** closes the track.
+
+## Why it matters
+
+Interviews for privacy-engineering roles are filtered by questions that punish keyword recall: "a marketer insists on firing a pixel before consent *just for A/B testing*" — the candidate who answers "consent, GDPR, block" has said nothing about *why* there is no lawful basis, *when* blocking must happen, or *how* they would verify it. A scorer that awards points for any substring rewards exactly that stuffing. This lesson teaches paired, specific claims — regime *and* rule, action *and* timing — and a human-review step the machine score can never replace.
+
+## Worked example: score two answers, watch the pairs do the work
+
+Run this trace. The second answer contains *every* magic word — and scores less than the first, because its claims are not paired.
+
+```javascript
+function paired(a, first, second) {
+  return first.some((w) => a.includes(w)) && second.some((w) => a.includes(w));
+}
+function scoreAnswerSample(answer) {
+  const a = answer.toLowerCase();
+  const concepts = [
+    ["legal basis", paired(a, ["eprivacy", "gdpr"], ["prior consent", "5(3)", "before consent"])],
+    ["blocking", paired(a, ["block"], ["before consent", "before firing", "pre-consent"])],
+    ["evidence", paired(a, ["har"], ["evidence", "verify", "prove"])],
+    ["gpc/opt-out", paired(a, ["gpc"], ["opt-out", "honor", "block marketing"])],
+  ];
+  return { score: concepts.filter(([, ok]) => ok).length * 25, missing: concepts.filter(([, ok]) => !ok).map(([label]) => label) };
+}
+console.log(scoreAnswerSample("In the EU, ePrivacy Art 5(3) requires prior consent; we block trackers before consent and audit with HAR evidence; GPC must be honored as opt-out."));
+console.log(scoreAnswerSample("consent eprivacy art block audit HAR gpc opt-out prior"));
+```
+
+The keyword list earns only the GPC pair: "prior" alone is not a legal-basis rule, and "block" without timing is not blocking. The final exercise adds a coherence check on top of this shape.
+
 You now have the full stack: law (track 2), engineering (track 3), adtech (track 4), and audit methodology (track 5). This lesson converts knowledge into career capital — the portfolio, the certifications, and the interview answers that hire people for privacy engineering roles.
 
-## Learn it by running it
+## The role landscape (2026, as checked 2026-12-21)
 
-Run each block, then read the prose — the code is the concept.
-
-**1. Score your portfolio.** Artifacts prove skill; certs only signal interest:
-
-```javascript
-const artifacts = [
-  { name: "ConsentLab engine", weight: 40 },
-  { name: "published audit report", weight: 30 },
-  { name: "integration guide", weight: 20 },
-  { name: "open-source tool with green CI", weight: 10 },
-];
-const total = artifacts.reduce((sum, a) => sum + a.weight, 0);
-console.log("portfolio completeness:", total, "/ 100");
-```
-
-**2. Interview questions map to skills.** Every filter question tests a specific track:
-
-```javascript
-const qmap = {
-  "pixel before consent": "law1/law2",
-  "verify CMP blocking": "audit1",
-  "consent state schema": "eng2",
-  "GPC true": "adtech4/law3",
-  "Consent Mode four signals": "eng3",
-  "DSAR about cookies": "audit3",
-};
-console.log(Object.entries(qmap).map(([q, track]) => `${q} -> ${track}`).join("\n"));
-```
-
-**3. The 90-day plan as data.** Phases with exit criteria — track your own completion:
-
-```javascript
-const plan = [
-  { phase: "days 1-30", exit: ["finish tracks", "audit report artifact", "start CIPP study"] },
-  { phase: "days 31-60", exit: ["OSS contribution", "integration guide", "3 mock audits"] },
-  { phase: "days 61-90", exit: ["cert exam", "publish portfolio", "apply"] },
-];
-console.log(plan.map((p) => `${p.phase}: ${p.exit.length} exit criteria`).join(" | "));
-```
-
-**4. Certs vs. portfolio — know the difference.** Certs open doors; artifacts close them:
-
-```javascript
-function interviewLead(artifact, certs) { return artifact ? "lead with the audit report" : certs ? "lead with certs (weaker)" : "nothing to lead with"; }
-console.log(interviewLead(true, true), "|", interviewLead(false, true));
-```
-
-**5. The translator mindset.** Every confused concept is a bridge to build — log them:
-
-```javascript
-const bridges = [];
-function onConfused(concept) { bridges.push(concept); return `bridge to build: ${concept}`; }
-console.log(onConfused("TCF strings"), onConfused("consent receipts"));
-console.log("bridges built this session:", bridges.length);
-```
-
-## The role landscape (2026)
-
-Titles that hire this skill set: **Privacy Engineer**, **Consent Management Platform engineer**, **AdTech/Privacy Engineer**, **Compliance Engineer**, **Privacy Analyst → Engineer**, **DPO-track** (legal-leaning), **Vendor Risk**. Demand drivers: every site serving EU/UK/California traffic needs a CMP; every ad stack needs consent plumbing; every DPA audit needs someone who can read both a HAR file and Article 28.
+These are titles commonly listed for this skill set on job boards at the 2026-12-21 check; titles, employers, and demand vary by market — verify current listings before relying on any single title. What is stable is the skill combination, not the label: **Privacy Engineer**, **Consent Management Platform engineer**, **AdTech/Privacy Engineer**, **Compliance Engineer**, **Privacy Analyst → Engineer**, **DPO-track** (legal-leaning), **Vendor Risk**. Demand drivers: every site serving EU/UK/California traffic needs a CMP; every ad stack needs consent plumbing; every DPA audit needs someone who can read both a HAR file and Article 28.
 
 ## The portfolio that gets interviews
 
@@ -115,7 +91,7 @@ What is the single most convincing portfolio artifact for a privacy engineering 
 - A list of certifications
 - A LinkedIn post
 - A resume bullet point
-? An audit report proves you can run the pipeline and produce admissible evidence — certs signal interest, artifacts prove skill.
+? An audit report proves you can run the pipeline and produce admissible evidence — the skill itself. A certification list signals interest, a LinkedIn post signals activity, and a resume bullet is an assertion; none of the three shows a finding graded from a HAR. Certs open doors; the report closes them.
 
 @@quiz
 A marketer wants to fire a pixel pre-consent "for A/B testing" in the EU. The correct answer is:
@@ -123,7 +99,7 @@ A marketer wants to fire a pixel pre-consent "for A/B testing" in the EU. The co
 - Fine, A/B testing is exempt
 - Fine if the pixel is first-party
 - Fine if it's anonymized IP
-? ePrivacy requires prior consent for non-essential storage/access; there is no A/B-testing exemption. Consent-gated experiments are the compliant pattern.
+? ePrivacy requires prior consent for non-essential storage/access; there is no A/B-testing exemption, and "first-party" or "anonymized IP" does not create one — both still store/access information on a device. Consent-gated experiments (only consenting users in the experiment) are the compliant pattern. Picking any exemption distractor confuses a testing *goal* with a legal *basis*.
 
 @@quiz
 The IAPP CIPP/E certification covers:
@@ -131,13 +107,13 @@ The IAPP CIPP/E certification covers:
 - US state law only
 - Ad tech bidding
 - Network security
-? CIPP/E = European privacy; CIPP/US = US privacy. Certs are signal; the portfolio is proof.
+? CIPP/E is the IAPP's European privacy certification (GDPR/ePrivacy foundations). CIPP/US covers US state law — a different jurisdiction, so it cannot stand in for European law; ad-tech bidding and network security are not privacy-law scope at all. Certs are signal; the portfolio is proof.
 
 @@drill
 Name the four portfolio artifacts recommended for a CMP career, in order (CMP engine, audit report, integration guide, open source).
 = ConsentLab/CMP engine, audit report, integration guide, open source
 = working CMP, audit report, blog guide, OSS tool
-? The four: ship the CMP engine, publish an audit report, write an integration guide, contribute open source.
+? The four: ship the CMP engine, publish an audit report, write an integration guide, contribute open source. The point is variety of proof — an engine shows code, a report shows judgment, a guide shows communication, and a contribution shows collaboration; a stack of certifications alone shows none of those.
 
 @@flashcards
 Privacy Engineer :: the role title that consolidates law + code + audit skills
@@ -163,7 +139,9 @@ check(mentions("", ["consent"]), false, "empty answer");
 check(mentions("we consent", []), false, "empty needles");
 check(mentions(undefined, ["consent"]), false, "missing answer");
 @@hint
-`Array.isArray(needles) && needles.length > 0 && typeof answer === "string" && needles.some((n) => answer.toLowerCase().includes(n.toLowerCase()))`.
+Tier 1 - concept: this primitive is deliberately weak — one substring hit is not evidence an answer is right (the final exercise fixes that).
+Tier 2 - approach: guard the shapes first (string answer, non-empty needle array), then test any-needle against the lowercased answer.
+Tier 3 - code: `needles.some((n) => answer.toLowerCase().includes(String(n).toLowerCase()))` inside the shape guards.
 @@solution
 function mentions(answer, needles) {
   if (typeof answer !== "string" || !Array.isArray(needles) || needles.length === 0) return false;
@@ -186,7 +164,9 @@ check(JSON.stringify(scoreFromFlags(some).missing), JSON.stringify(['evidence', 
 check(scoreFromFlags({}).score, 0, "empty flags");
 check(scoreFromFlags({ a: "yes" }).score, 0, "truthy string is not true");
 @@hint
-`Object.entries(flags)` — count `v === true`, collect keys where it is not.
+Tier 1 - concept: flags are reviewer judgments (paired claims checked by a human), not keyword hits — the scoring here is arithmetic over those judgments.
+Tier 2 - approach: walk the entries in key order, award only for values that are exactly `true`, and collect every other label as missing.
+Tier 3 - code: `for (const [label, ok] of Object.entries(flags)) { if (ok === true) score += 25; else missing.push(label); }`.
 @@solution
 function scoreFromFlags(flags) {
   const missing = [];
@@ -222,15 +202,20 @@ check(scoreAnswer(keywordsOnly).missing.includes('legal basis'), true, "bare 'ar
 check(scoreAnswer(keywordsOnly).missing.includes('blocking'), true, "bare 'block' without timing is not blocking");
 check(scoreAnswer("").score, 0, "empty 0");
 check(scoreAnswer("").missing.length, 4, "all missing");
+const incoherent = "In the EU, ePrivacy Art 5(3) requires prior consent; we block trackers after consent and audit with HAR evidence; GPC must be honored as opt-out.";
+check(scoreAnswer(incoherent).missing.includes('blocking'), true, "blocking AFTER consent is incoherent — timing must precede consent");
+check(scoreAnswer(incoherent).score, 75, "incoherent timing loses the blocking point only");
 @@hint
-Lowercase the answer; each concept is an AND of two OR-groups — both groups must hit. Then count occurrences of each watched token (`a.split(token).length - 1`) and cap the score when any reaches 4.
+Tier 1 - concept: each concept needs a *pair* of specific claims (regime + rule, action + timing, artefact + use, signal + effect) — single keywords earn nothing, and pairs must cohere.
+Tier 2 - approach: lowercase once, test each concept as an AND of two OR-groups, then guard against repetition stuffing and against incoherent timing (blocking *after* consent is not blocking).
+Tier 3 - code: `const has = (...alts) => alts.some((needle) => a.includes(needle));` plus `!a.includes('after consent')` in the blocking group, and `a.split(token).length - 1 >= 4` for the stuffing cap.
 @@solution
 function scoreAnswer(answer) {
   const a = String(answer || '').toLowerCase();
   const has = (...alts) => alts.some((needle) => a.includes(needle));
   const concepts = [
     ['legal basis', has('eprivacy', 'gdpr') && has('prior consent', 'article 5', '5(3)', 'before consent', 'pre-consent')],
-    ['blocking', has('block', 'withhold', 'do not fire') && has('before consent', 'before firing', 'pre-consent', 'before the banner')],
+    ['blocking', has('block', 'withhold', 'do not fire') && has('before consent', 'before firing', 'pre-consent', 'before the banner') && !a.includes('after consent')],
     ['evidence', has('har', 'network log', 'audit log') && has('evidence', 'verify', 'prove', 'reproduce', 'demonstrate')],
     ['gpc/opt-out', has('gpc', 'global privacy control') && has('opt-out', 'honor', 'honour', 'block marketing', 'do not sell')],
   ];
@@ -242,3 +227,8 @@ function scoreAnswer(answer) {
   const stuffing = ['consent', 'block', 'audit', 'gpc', 'har'].some((t) => a.split(t).length - 1 >= 4);
   return { score: stuffing ? Math.min(score, 25) : score, missing, stuffing };
 }
+
+@@text
+## Try it, then audit5
+
+Next: **audit5** grades vendor due diligence with the same substance-over-headings discipline — SCCs, TIA, signatory — on the DPA you now know how to read. Sandbox check (exploratory, not credited): open the Audit Log and run the scan in **EU/EEA · Opt-in**; expected: a timestamped pass/fail entry per check with a reason — the same evidence shape a portfolio audit report should show an interviewer.

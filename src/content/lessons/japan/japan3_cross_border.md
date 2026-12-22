@@ -8,6 +8,36 @@
 
 
 @@text
+## Prerequisites
+
+- Required: **japan1** (個人データ vs. 個人関連情報, 委託 supervision) and **japan2** (Art. 31 matching — the other consent trigger).
+- Optional: **audit5** (SCC/TIA discipline — the GDPR analogue for transfers).
+- Forward link: **japan4** covers processed information that can move abroad without consent.
+
+## Why it matters
+
+A consent obtained *without* the Article 28(2) disclosure — country, that country's protection system, the recipient's measures — is defective, however pretty the banner. And a pure foreign cloud processor is not the same legal animal as a US SaaS using your data for its own products: treating them identically either over-blocks storage or under-protects a real transfer. This lesson makes you judge disclosure sufficiency and the processor/own-purpose branch from the facts, not from a flag that says `disclosureGiven`.
+
+## Worked example: disclosure first, consent second
+
+Run this trace. Consent is checked *after* disclosure completeness — order is the rule, not a detail.
+
+```javascript
+function art28Check(flow) {
+  const disclosureComplete =
+    typeof flow.disclosure?.country === "string" && flow.disclosure.country.trim() &&
+    typeof flow.disclosure?.system === "string" && flow.disclosure.system.trim() &&
+    typeof flow.disclosure?.measures === "string" && flow.disclosure.measures.trim();
+  const consentValid = flow.consentGiven === true && flow.givenAfterDisclosure === true;
+  return { disclosureComplete, consentValid, allowed: disclosureComplete && consentValid };
+}
+console.log(art28Check({ disclosure: { country: "United States", system: "sectoral/FTC patchwork, no omnibus law", measures: "encryption + access controls" }, consentGiven: true, givenAfterDisclosure: true }));
+console.log(art28Check({ disclosure: { country: "United States", system: "", measures: "encryption" }, consentGiven: true, givenAfterDisclosure: false }));
+```
+
+The second exercise below generalises this: it derives the frame (entrustment vs. adequacy vs. Article 28 consent) from the recipient's actual use, and checks disclosure completeness from the disclosure object itself.
+
+@@text
 This is the one place Japan's regime is *genuinely strict* — and the reason a "we just use AWS us-east-1 / a US SaaS / Google Analytics" architecture needs a real consent flow. **Article 28** (外国にある第三者への提供 — provision to a third party located in a foreign country) sits right after the domestic third-party-provision rule (Article 27) and adds a layer on top: if the recipient is **outside Japan**, consent alone is not enough — you must also **disclose, before asking**, information about the destination country and the recipient's safeguards.
 
 No 2026 amendment had been shown enacted or in force at the time this lesson was last checked: the PPC decided a reform policy under the triennial review on **9 January 2026**, and a policy decision is not an enacted amendment. What follows therefore describes the **Article 28 core as stable since the 2020 rewrite** (in force April 2022), pending verification of an enacted text at the PPC — not a 2026 amendment. (Japan reviews the APPI on a roughly three-year cycle.)
@@ -56,7 +86,7 @@ A Japanese site sends user personal data to a US analytics vendor that will use 
 - Consent only — disclosure is optional
 - Nothing — personal data can freely flow to the US
 - Only a privacy-policy update, no consent
-? Article 28(1) requires consent to *foreign* provision, and Article 28(2) requires the three disclosures BEFORE consent is obtained. Both are mandatory absent adequacy or 基準適合体制.
+? Article 28(1) requires consent to *foreign* provision, and Article 28(2) requires the three disclosures BEFORE consent is obtained. Both are mandatory absent adequacy or 基準適合体制. "Consent only" drops the disclosure that makes the consent valid; "nothing — personal data can freely flow" treats foreign provision like domestic provision; and a privacy-policy update is not consent at all, let alone consent specific to foreign provision.
 
 @@quiz
 Which foreign destinations currently enjoy "equivalent-level country" (同等水準国) status under APPI, requiring NO Article 28 consent?
@@ -64,7 +94,7 @@ Which foreign destinations currently enjoy "equivalent-level country" (同等水
 - The United States and Canada
 - Japan and South Korea
 - Any country with a GDPR-like law
-? Only the EU/EEA and UK, via the Japan–EU mutual adequacy arrangement (2019) and the UK's inclusion. The US is NOT adequate — hence the strict Article 28 flow for US vendors.
+? Only the EU/EEA and UK, via the Japan–EU mutual adequacy arrangement (2019) and the UK's inclusion. The US and Canada are not designated, and "any country with a GDPR-like law" is not the test — designation is by PPC rule, not by resemblance. Japan itself is the origin, not a destination; South Korea is not on the 2026-12-21 list. Hence the strict Article 28 flow for US vendors.
 
 @@quiz
 What is 基準適合体制 (system meeting standards)?
@@ -72,7 +102,7 @@ What is 基準適合体制 (system meeting standards)?
 - A Japanese government certification for domestic companies
 - The opt-out filing (届出) procedure
 - A cookie-consent banner standard
-? 基準適合体制 (相当措置) is Japan's SCC-like mechanism: a foreign third party that demonstrates equivalent protection can receive data without per-user consent. It is the practical route for foreign processors/partners.
+? 基準適合体制 (相当措置) is Japan's SCC-like mechanism: a foreign third party that demonstrates equivalent protection can receive data without per-user consent. It is the practical route for foreign processors/partners. It is not a Japanese government certification for domestic companies, not the opt-out filing (届出) procedure for domestic provision, and not a cookie-consent banner standard — three different instruments in three different places in the law.
 
 @@quiz
 A pure foreign cloud processor (委託先) that stores data only on your instructions, never for its own purposes, is primarily governed by…
@@ -80,20 +110,20 @@ A pure foreign cloud processor (委託先) that stores data only on your instruc
 - Article 28 consent + disclosure, exactly like any third party
 - No rules at all
 - Only 外部送信規律
-? When the foreign party is a pure processor that does not use data for its own ends, the frame shifts to 委託 supervision and documented equivalent-protection assurance (often evidenced via 基準適合体制). Purpose, supervision, and record duties survive; the strict consent+disclosure frame returns if the recipient exceeds instructions or uses data for its own purposes.
+? When the foreign party is a pure processor that does not use data for its own ends, the frame shifts to 委託 supervision and documented equivalent-protection assurance (often evidenced via 基準適合体制). Purpose, supervision, and record duties survive; the strict consent+disclosure frame returns if the recipient exceeds instructions or uses data for its own purposes. "Article 28 consent + disclosure, exactly like any third party" applies the wrong frame to a pure processor; "no rules at all" drops the duties that survive; and "only 外部送信規律" confuses the external-transmission lens (related information) with the personal-data entrustment frame.
 
 @@drill
 Name the three items that must be disclosed BEFORE obtaining Article 28 consent.
 = the name of the destination country (移転先国の名称)
 = information about that country's personal-information protection system
 = the protective measures the recipient will take (当該第三者が講ずる個人情報保護措置)
-? Article 28(2) + PPC rule: country name, that country's system, recipient's safeguards — all disclosed before consent, or the consent is defective.
+? Article 28(2) + PPC rule: country name, that country's system, recipient's safeguards — all disclosed before consent, or the consent is defective. A recipient name alone, or a generic "data may be transferred abroad" sentence, covers at most one of the three items; the system description (e.g. the US sectoral/FTC patchwork) is a separate, required item.
 
 @@drill
 Give two routes that avoid the Article 28 per-user consent requirement for a foreign transfer of personal data.
 = the destination is an equivalent-level country (EU/EEA or UK)
 = the recipient has a 基準適合体制 (system meeting Japan's standards)
-? Adequacy (EU/UK) and 基準適合体制 are the two consent-free routes. Article 27(1) statutory exceptions also sit outside the requirement.
+? Adequacy (EU/UK) and 基準適合体制 are the two consent-free routes for a transfer. Article 27(1) statutory exceptions (e.g. a legal obligation) also sit outside the requirement, but they are not transfer mechanisms — and the opt-out filing (届出) is a domestic Art. 27(2) route, not a cross-border one.
 
 @@flashcards
 第28条 (Article 28) :: provision of personal data to a third party in a FOREIGN country requires prior consent SPECIFIC to foreign provision — plus pre-consent disclosure (Art. 28(2)) — unless an exception applies.
@@ -124,7 +154,9 @@ check(canTransfer({ isPersonalData: true, toForeign: true, consentGiven: true, d
 check(canTransfer({ isPersonalData: true, toForeign: true, consentGiven: true, disclosureGiven: false }), { allowed: false, needsConsent: true, needsDisclosure: true }, "consent WITHOUT disclosure: defective -> blocked");
 check(canTransfer({ isPersonalData: true, toForeign: true }), { allowed: false, needsConsent: true, needsDisclosure: true }, "no consent, no disclosure: blocked");
 @@hint
-Guard the two "doesn't apply" cases first (`!isPersonalData || !toForeign`), then the two consent-free routes (`adequate || equivalentSystem`). The remaining case returns `allowed: consentGiven === true && disclosureGiven === true` with both needs flags true.
+Tier 1 - concept: Article 28 applies only to personal data going foreign, and adequacy or a confirmed equivalent system removes the consent duty — not the other duties.
+Tier 2 - approach: guard the two "doesn't apply" cases first, then the two consent-free routes, then fail closed unless both consent and disclosure are present.
+Tier 3 - code: `if (!t.isPersonalData || !t.toForeign) return { allowed: true, needsConsent: false, needsDisclosure: false };` then `allowed: t.consentGiven === true && t.disclosureGiven === true`.
 @@solution
 function canTransfer(t) {
   if (!t.isPersonalData || !t.toForeign) return { allowed: true, needsConsent: false, needsDisclosure: false };
@@ -135,6 +167,66 @@ function canTransfer(t) {
     needsDisclosure: true,
   };
 }
+
+@@exercise Derive the frame: processor, adequacy, or Article 28?
+The gate above takes `adequate` and `equivalentSystem` as given flags. Now derive the frame from facts. Write `classifyTransfer(flow)` where `flow` is:
+
+```javascript
+{ isPersonalData, toForeign, recipientUse: 'only-on-instructions'|'own-purpose'|'exceeds-instructions',
+  adequate, equivalentSystemConfirmed,
+  disclosure: { country, system, measures }, consentGiven, givenAfterDisclosure }
+```
+
+Return `{ frame, allowed, needsConsent, needsDisclosure, disclosureComplete }`:
+- Not personal data, or not foreign → `frame: 'not-applicable'`, `allowed: true`, both needs flags `false`.
+- Personal data, foreign, `recipientUse === 'only-on-instructions'` (a pure 委託 processor) → `frame: 'entrustment'`, `allowed: true`, both needs flags `false`. Supervision and equivalent-protection duties survive, but this gate does not model them.
+- Otherwise, if `adequate` → `frame: 'adequacy'`; else if `equivalentSystemConfirmed` → `frame: 'equivalent-system'`. Both: `allowed: true`, both needs flags `false`.
+- Otherwise → `frame: 'article-28'`, both needs flags `true`. `disclosureComplete` is true only when all three disclosure fields are non-blank strings. `allowed` is true only when `disclosureComplete` **and** `consentGiven === true` **and** `givenAfterDisclosure === true`.
+@@starter
+function classifyTransfer(flow) {
+  throw new Error("TODO: implement classifyTransfer");
+}
+@@tests
+check(JSON.stringify(classifyTransfer({ isPersonalData: false, toForeign: true, recipientUse: "own-purpose" })), JSON.stringify({ frame: "not-applicable", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false }), "related info: Article 28 does not apply");
+check(JSON.stringify(classifyTransfer({ isPersonalData: true, toForeign: true, recipientUse: "only-on-instructions" })), JSON.stringify({ frame: "entrustment", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false }), "pure foreign cloud processor: entrustment frame, not Article 28");
+check(JSON.stringify(classifyTransfer({ isPersonalData: true, toForeign: true, recipientUse: "own-purpose", adequate: true })), JSON.stringify({ frame: "adequacy", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false }), "adequate destination: no consent");
+check(JSON.stringify(classifyTransfer({ isPersonalData: true, toForeign: true, recipientUse: "own-purpose", equivalentSystemConfirmed: true })), JSON.stringify({ frame: "equivalent-system", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false }), "confirmed equivalent system: no consent");
+check(JSON.stringify(classifyTransfer({ isPersonalData: true, toForeign: true, recipientUse: "own-purpose", disclosure: { country: "United States", system: "sectoral/FTC patchwork", measures: "encryption" }, consentGiven: true, givenAfterDisclosure: true })), JSON.stringify({ frame: "article-28", allowed: true, needsConsent: true, needsDisclosure: true, disclosureComplete: true }), "complete disclosure + consent after it: allowed");
+check(JSON.stringify(classifyTransfer({ isPersonalData: true, toForeign: true, recipientUse: "own-purpose", disclosure: { country: "United States", system: "", measures: "encryption" }, consentGiven: true, givenAfterDisclosure: true })), JSON.stringify({ frame: "article-28", allowed: false, needsConsent: true, needsDisclosure: true, disclosureComplete: false }), "missing system description: disclosure incomplete, fails closed");
+check(JSON.stringify(classifyTransfer({ isPersonalData: true, toForeign: true, recipientUse: "exceeds-instructions", disclosure: { country: "United States", system: "sectoral/FTC patchwork", measures: "encryption" }, consentGiven: true, givenAfterDisclosure: false })), JSON.stringify({ frame: "article-28", allowed: false, needsConsent: true, needsDisclosure: true, disclosureComplete: true }), "processor exceeding instructions returns to Article 28; consent before disclosure is defective");
+@@hint
+Tier 1 - concept: the frame follows the recipient's actual use — a pure processor is entrustment, own-purpose or excess use is Article 28 — and disclosure completeness is judged field by field.
+Tier 2 - approach: check applicability, then entrustment, then the two consent-free routes, then build the Article 28 answer from a completeness check plus consent timing.
+Tier 3 - code: `const disclosureComplete = ["country","system","measures"].every((k) => typeof flow.disclosure?.[k] === "string" && flow.disclosure[k].trim().length > 0);` then `allowed: disclosureComplete && flow.consentGiven === true && flow.givenAfterDisclosure === true`.
+@@solution
+function classifyTransfer(flow) {
+  if (!flow.isPersonalData || !flow.toForeign) {
+    return { frame: "not-applicable", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false };
+  }
+  if (flow.recipientUse === "only-on-instructions") {
+    return { frame: "entrustment", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false };
+  }
+  if (flow.adequate === true) {
+    return { frame: "adequacy", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false };
+  }
+  if (flow.equivalentSystemConfirmed === true) {
+    return { frame: "equivalent-system", allowed: true, needsConsent: false, needsDisclosure: false, disclosureComplete: false };
+  }
+  const disclosureComplete = ["country", "system", "measures"].every(
+    (k) => typeof flow.disclosure?.[k] === "string" && flow.disclosure[k].trim().length > 0);
+  return {
+    frame: "article-28",
+    allowed: disclosureComplete && flow.consentGiven === true && flow.givenAfterDisclosure === true,
+    needsConsent: true,
+    needsDisclosure: true,
+    disclosureComplete,
+  };
+}
+
+@@text
+## Try it, then japan4
+
+Next: **japan4_anonymized_info** — processed-information forms that can move without Article 28 consent, if the Art. 43 conditions are actually met. Sandbox check (exploratory, not credited): in **🇯🇵 JP · Notice**, run the scan with a US analytics tag on; expected: GA fires (related information, notice lens), while a personal-data flow to the US would need the Article 28 consent + disclosure branch.
 
 @@text
 ## まとめ (Summary — 日本語)

@@ -8,6 +8,35 @@
 
 
 @@text
+## Prerequisites
+
+- Required: **japan1** (個人情報 vs. 個人関連情報, holder-relative 容易照合性, Article 27 provision) and **web1** (cookie vs. storage).
+- Optional: **eng1** (prior blocking — the EU pattern this lesson inverts).
+- Forward link: **japan3** adds Article 28 cross-border transfers on top of the lenses here.
+
+## Why it matters
+
+Copy an EU blocking banner into Japan by default and you commit two errors at once: you block storage the law does not block, while missing the two rules that *do* bite — Article 31 matching (consent, recipient-obtained) and the 外部送信規律 notice for external sends. A news/SNS site that fires GA with no Japanese, plain-language notice of content, recipient, and purpose is in violation even though nothing was "blocked"; an ad platform that matches your cookie data to its customer database needs consent even though the cookie itself was only related information. This lesson makes you judge scope and anticipation from facts, not copy a banner pattern.
+
+## Worked example: two sends, two different answers
+
+Run this trace. The gate below is the shape of the exercise — but note that the flags (`recipientMatches`, `isExternalThirdPartySend`) are *given* here. The second exercise makes you derive them from the recipient's actual purpose.
+
+```javascript
+function jpCookieGateWorked(c) {
+  return {
+    needsConsent: c.recipientMatches === true, // Art. 31: recipient obtains, you confirm
+    needsNotice: c.isExternalThirdPartySend === true && c.firstPartySelfReturn !== true && c.essential !== true, // 外部送信規律
+  };
+}
+console.log("GA to Google, no matching:", jpCookieGateWorked({ recipientMatches: false, isExternalThirdPartySend: true, firstPartySelfReturn: false, essential: false }));
+console.log("DMP matching:", jpCookieGateWorked({ recipientMatches: true, isExternalThirdPartySend: true, firstPartySelfReturn: false, essential: false }));
+console.log("first-party self-return:", jpCookieGateWorked({ recipientMatches: false, isExternalThirdPartySend: false, firstPartySelfReturn: true, essential: false }));
+```
+
+The second exercise changes the load-bearing fact: it tells you the recipient builds an audience graph from its own customer database, and you must infer that matching is anticipated.
+
+@@text
 Now the lesson that reframes everything an EU-trained engineer believes about banners: **Japan has no ePrivacy-style cookie-consent law.** There is no statute that says "non-essential cookies require prior opt-in." Instead, Japanese law regulates tracking through *two separate lenses*, and in the common case the answer is **notice, not consent**. If you copy an EU blocking banner into Japan by default, you are over-complying on storage and *under*-complying on the rules that actually bite (matching and cross-border). This lesson gives you the correct mental model.
 
 @@text
@@ -65,12 +94,12 @@ For a typical Japanese site running GA + a marketing pixel:
 - **First-party session cookie / strictly necessary** → exempt from both lenses → just run it.
 
 @@quiz
-A Japanese e-commerce site (selling its own goods) runs Google Analytics. Under 外部送信規律, the correct baseline response is…
+A Japanese **news site** (第三号事業 — in scope) runs Google Analytics. Under 外部送信規律, the correct baseline response is…
 * Publish a plain-Japanese notice describing the data sent, the recipient, and the purpose — GA is NOT exempt and NOT blocked by default
 - Block GA until an ePrivacy-style opt-in is given
 - GA is fully exempt because the cookie is first-party
 - File an opt-out 届出 with the PPC before GA loads
-? Japan chose notice/publication as the baseline (no blanket consent mandate). GA cookies go to Google's servers, so the first-party exemption does NOT apply — but notice (not blocking) is the legal baseline. (The site selling its own goods may fall outside 第三号事業 entirely, but publishing the notice is the safe, universal practice.)
+? Japan chose notice/publication as the baseline (no blanket consent mandate). GA cookies go to Google's servers, so the first-party exemption does NOT apply — but notice (not blocking) is the legal baseline. The opt-out filing route belongs to Article 27 data provision, not to 外部送信. (Scope is the first judgment: a site selling its own goods may fall outside 第三号事業 entirely — the second exercise makes you judge scope before notice.)
 
 @@quiz
 Under Article 31, when you provide cookie-derived 個人関連情報 to an ad platform that will match it to its own customer data…
@@ -78,7 +107,7 @@ Under Article 31, when you provide cookie-derived 個人関連情報 to an ad pl
 - You must obtain the user's consent yourself before sending
 - Nothing — related information is unregulated
 - You must block the transfer permanently
-? Article 31's twist: the RECIPIENT obtains consent (they're closest to the user); the SOURCE confirms it and records the confirmation (Art. 30 / guideline J.8.8.4). You rarely can obtain that consent yourself.
+? Article 31's twist: the RECIPIENT obtains consent (they're closest to the user); the SOURCE confirms it and records the confirmation (Art. 30 / guideline J.8.8.4). "You must obtain it yourself" reverses the structure — you rarely can, because the data is not yet personal data in your hands. "Unregulated" confuses related information's light default with the matching trigger, and a permanent block is over-compliance: consent, properly confirmed, allows the flow.
 
 @@quiz
 Which is TRUE about the 外部送信規律 exemptions?
@@ -86,7 +115,7 @@ Which is TRUE about the 外部送信規律 exemptions?
 - All first-party cookies are exempt
 - All analytics cookies are exempt
 - Only SNS services are covered; everyone else is exempt
-? The exemption covers the operator's own first-party identifier sent back to itself. Third-party cookies are not exempt, and GA (sent to Google's servers) is not exempt despite its first-party domain.
+? The exemption covers the operator's own first-party identifier sent back to itself. Third-party cookies are not exempt, and GA (sent to Google's servers) is not exempt despite its first-party *domain* — the test is where the data goes, not the cookie's domain. "All first-party cookies" and "all analytics cookies" each overgeneralise one half of the rule, and scope (SNS/search/news) is a separate question from exemption.
 
 @@quiz
 Can you avoid Article 31 by handing matching data to a processor as a "委託" (entrustment)?
@@ -94,20 +123,20 @@ Can you avoid Article 31 by handing matching data to a processor as a "委託" (
 - Yes — 委託 always removes the matching restriction
 - Yes — if you sign a DPA
 - Only if the processor is foreign
-? 委託 removes the *provision* restriction but not the *matching* prohibition: a processor cannot join your data with its own. The matching scheme still needs Article 31 consent.
+? 委託 removes the *provision* restriction but not the *matching* prohibition: a processor cannot join your data with its own (Q&A 7-41). A DPA does not change that, and foreignness is irrelevant — the prohibition follows the matching, not the geography. The matching scheme still needs Article 31 consent, recipient-obtained and source-confirmed.
 
 @@drill
 Name the three things that must appear in a 外部送信規律 notice/publication.
 = the content of the user information sent (送信される情報の内容)
 = the name of the recipient handling it (送信先の氏名・名称)
 = the purpose of use (利用目的)
-? Article 27-12 + 施行規則 22-2-29: content, recipient name, purpose of use — in Japanese, plain language, easily accessible.
+? Article 27-12 + 施行規則 22-2-29: content, recipient name, purpose of use — in Japanese, plain language, easily accessible. A notice that names only the recipient, or that is in English/jargon, fails two independent requirements; and listing the three items without the language/plain-language conditions misses half the rule.
 
 @@drill
 Give two situations where cookie data becomes 個人情報 rather than 個人関連情報.
 = it is held next to (easily collatable with) member/login data
 = the accumulated browsing/purchase history identifies a specific person
-? 容易照合性: linkage to member data, or aggregation that identifies the individual, flips related information into 個人情報 — and then Articles 27/28 apply in full.
+? 容易照合性: linkage to member data, or aggregation that identifies the individual, flips related information into 個人情報 — and then Articles 27/28 apply in full. The reverse error is the trap: a cookie ID that *looks* anonymous in a log is still related information until a holder can match it; classification follows matching ability, not how the string looks.
 
 @@flashcards
 個人関連情報 (related information) :: info about an individual that is neither 個人情報 nor 匿名/仮名加工情報 — e.g. a standalone cookie ID. Art. 31 governs when it's given to a party that will match it.
@@ -134,7 +163,9 @@ check(jpCookieGate({ recipientMatches: false, isExternalThirdPartySend: false, f
 check(jpCookieGate({ recipientMatches: false, isExternalThirdPartySend: true, firstPartySelfReturn: false, essential: true }), { needsConsent: false, needsNotice: false }, "essential external: exempt from notice");
 check(jpCookieGate({ recipientMatches: true, isExternalThirdPartySend: true, firstPartySelfReturn: true, essential: false }), { needsConsent: true, needsNotice: false }, "matching forces consent even with first-party return");
 @@hint
-Two independent booleans. `needsConsent` is just `c.recipientMatches === true`. `needsNotice` is a three-way AND: external third-party send AND NOT first-party-self-return AND NOT essential. Use `=== true` / `!== true` so missing flags behave.
+Tier 1 - concept: consent (Art. 31) and notice (外部送信) are independent triggers — matching decides one, external transmission decides the other.
+Tier 2 - approach: test consent from the matching flag alone; test notice as external-to-third-party, minus the first-party self-return and essential exemptions.
+Tier 3 - code: `needsNotice: c.isExternalThirdPartySend === true && c.firstPartySelfReturn !== true && c.essential !== true` — strict `=== true` / `!== true` so missing flags read as false.
 @@solution
 function jpCookieGate(c) {
   return {
@@ -143,6 +174,52 @@ function jpCookieGate(c) {
       c.isExternalThirdPartySend === true &&
       c.firstPartySelfReturn !== true &&
       c.essential !== true,
+  };
+}
+
+@@exercise Judge the send: scope first, anticipation second
+The gate above takes flags as given. Now derive them. Write `judgeExternalSend(flow)` where `flow` is:
+
+```javascript
+{ serviceType: 'sns-search-news'|'own-goods'|'homepage',
+  sendKind: 'first-party-self-return'|'necessary'|'ga-to-google'|'third-party',
+  recipientPurpose: 'audience-graph'|'aggregate-stats'|'none',
+  recipientHasOwnCustomerData: boolean }
+```
+
+Return `{ inScope, needsNotice, needsConsent, basis }`:
+- **Scope first.** Only `'sns-search-news'` (第三号事業) is in scope. Out of scope → all three flags `false`, `basis: 'out of scope'`.
+- In scope: **exempt sends** (`'first-party-self-return'` or `'necessary'`) need no notice. Other sends need notice (`needsNotice: true`).
+- **Anticipation second.** Matching is anticipated only when `recipientPurpose === 'audience-graph'` **and** `recipientHasOwnCustomerData === true` → `needsConsent: true` (Art. 31). Aggregate statistics alone, or an audience graph with no own customer data to match against, is not anticipated matching.
+- `basis`: `'art31-consent'` when `needsConsent`, else `'external-transmission-notice'` when `needsNotice`, else `'exempt'`.
+@@starter
+function judgeExternalSend(flow) {
+  throw new Error("TODO: implement judgeExternalSend");
+}
+@@tests
+check(JSON.stringify(judgeExternalSend({ serviceType: "own-goods", sendKind: "ga-to-google", recipientPurpose: "aggregate-stats", recipientHasOwnCustomerData: false })), JSON.stringify({ inScope: false, needsNotice: false, needsConsent: false, basis: "out of scope" }), "own-goods site: out of scope, GA notice is practice not duty");
+check(JSON.stringify(judgeExternalSend({ serviceType: "sns-search-news", sendKind: "ga-to-google", recipientPurpose: "aggregate-stats", recipientHasOwnCustomerData: false })), JSON.stringify({ inScope: true, needsNotice: true, needsConsent: false, basis: "external-transmission-notice" }), "news site GA: notice only, no matching anticipated");
+check(JSON.stringify(judgeExternalSend({ serviceType: "sns-search-news", sendKind: "third-party", recipientPurpose: "audience-graph", recipientHasOwnCustomerData: true })), JSON.stringify({ inScope: true, needsNotice: true, needsConsent: true, basis: "art31-consent" }), "recipient builds audience graph from own customer data: matching anticipated");
+check(JSON.stringify(judgeExternalSend({ serviceType: "sns-search-news", sendKind: "third-party", recipientPurpose: "audience-graph", recipientHasOwnCustomerData: false })), JSON.stringify({ inScope: true, needsNotice: true, needsConsent: false, basis: "external-transmission-notice" }), "audience-graph purpose without own customer data: no match possible, notice only");
+check(JSON.stringify(judgeExternalSend({ serviceType: "sns-search-news", sendKind: "first-party-self-return", recipientPurpose: "none", recipientHasOwnCustomerData: false })), JSON.stringify({ inScope: true, needsNotice: false, needsConsent: false, basis: "exempt" }), "first-party self-return is exempt");
+check(JSON.stringify(judgeExternalSend({ serviceType: "homepage", sendKind: "third-party", recipientPurpose: "audience-graph", recipientHasOwnCustomerData: true })), JSON.stringify({ inScope: false, needsNotice: false, needsConsent: false, basis: "out of scope" }), "scope is judged first — even a matching recipient does not import 外部送信 into a homepage");
+@@hint
+Tier 1 - concept: scope (第三号事業) decides whether 外部送信 applies at all, and anticipation decides Article 31 — both are judgments about the facts, not flags.
+Tier 2 - approach: return early for out-of-scope services; then split exempt sends from external sends; then derive matching from purpose *and* the recipient's own customer data.
+Tier 3 - code: `const matching = flow.recipientPurpose === "audience-graph" && flow.recipientHasOwnCustomerData === true;` then `needsConsent: matching` and notice from `sendKind` not being `'first-party-self-return'` or `'necessary'`.
+@@solution
+function judgeExternalSend(flow) {
+  if (flow.serviceType !== "sns-search-news") {
+    return { inScope: false, needsNotice: false, needsConsent: false, basis: "out of scope" };
+  }
+  const exempt = flow.sendKind === "first-party-self-return" || flow.sendKind === "necessary";
+  const matching = flow.recipientPurpose === "audience-graph" && flow.recipientHasOwnCustomerData === true;
+  const needsNotice = !exempt;
+  return {
+    inScope: true,
+    needsNotice,
+    needsConsent: matching,
+    basis: matching ? "art31-consent" : needsNotice ? "external-transmission-notice" : "exempt",
   };
 }
 
@@ -157,6 +234,11 @@ function jpCookieGate(c) {
 - **結論**：日本では「Cookieバナー必須」ではない。GA等は**公表で足りる**。同意が本当に必要なのは**第31条の突合**・**第28条の越境（個人データ）**・**要配慮個人情報**の場合。
 
 Next: the cross-border rule (第28条) — the one place Japan's regime is genuinely strict, and the reason your US cloud stack needs a consent flow.
+
+@@text
+## Try it, then japan3
+
+Next: **japan3_cross_border** adds the strict Article 28 frame — where the same send becomes personal-data transfer, not related information. Sandbox check (exploratory, not credited): in **🇯🇵 JP · Notice**, flip **Art. 31 matching** on; expected: only the marketing tag gets consent-gated while GA keeps firing — the two lenses, running as behaviour.
 
 @@text
 ## Sources & check date

@@ -8,6 +8,40 @@
 
 
 @@text
+## Prerequisites
+
+- Required: **japan1–japan4** (classification, Art. 31 / 外部送信, Art. 28, processed-information forms) and **eng1** (the `decide()` shape this lesson branches).
+- Optional: **audit1** (evidence discipline — the receipt/audit side of this lesson).
+- Forward link: **Lab 14** grades `decideJP(flow)` returning `{ mode, basis }` on seven scenarios plus a domestic-matching trap.
+
+## Why it matters
+
+The JP branch is where global CMPs most often fail in both directions at once: EU-style prior blocking over-blocks storage Japan does not block, while a "notice everything" shortcut under-handles the three real consent triggers (sensitive data, Art. 31 matching, Art. 28 cross-border personal data). Order is the whole lesson: sensitive first, then matching, then cross-border, then notice, then allow. Reordering — or collapsing consent and notice into one boolean — is how a GA notice accidentally becomes an Art. 31 consent, or a US personal-data flow escapes Article 28 entirely.
+
+## Worked example: five flows, five different modes
+
+Run this trace. Note that the GA flow and the matching flow both "send data externally" — only one is consent.
+
+```javascript
+function decideJPWorked(f) {
+  if (f.sensitive === true) return { mode: "consent", basis: "Art. 20" };
+  if (f.recipientMatches === true) return { mode: "consent", basis: "Art. 31" };
+  if (f.isPersonalData === true && f.toForeign === true && f.adequate !== true && f.equivalentSystem !== true) {
+    return { mode: "consent", basis: "Art. 28" };
+  }
+  if (f.externalSend === true && f.essential !== true && f.firstPartySelfReturn !== true) {
+    return { mode: "notice", basis: "外部送信規律" };
+  }
+  return { mode: "allow", basis: "essential / first-party" };
+}
+console.log("GA, no matching:", decideJPWorked({ externalSend: true }));
+console.log("ad platform matching:", decideJPWorked({ externalSend: true, recipientMatches: true }));
+console.log("session cookie:", decideJPWorked({ essential: true }));
+```
+
+The first exercise below is this table with the adequacy/equivalent-system and first-party-self-return facts made explicit — change a load-bearing fact and the mode must change with it.
+
+@@text
 Everything so far converges here. You have a `decide()` engine (from the Engineering track) that routes a visitor to a regime and returns whether each tracker may run. For EU traffic it blocks non-essential tags pending opt-in; for US traffic it runs them and honors GPC/opt-out. **Japan is a third branch — and it is NOT the EU branch.** The single most expensive mistake a global team makes is wiring `regime === 'JP'` to the same prior-blocking logic as `regime === 'EU'`. Japan over-blocks storage (unnecessary UX + wrong legal framing) and *under*-handles the two things that actually require consent (Article 31 matching, Article 28 cross-border) and the thing that actually requires publication (外部送信規律). This lesson gives you the correct Japan branch.
 
 @@text
@@ -70,7 +104,7 @@ A global CMP routes a Japanese visitor's GA (analytics cookie, no member-data ma
 - Block pending EU-style opt-in
 - Full Article 28 consent + disclosure, because Google is in the US
 - Refuse to run analytics entirely
-? GA cookies are 個人関連情報 (not 個人データ), so Article 28 (which governs *personal data* transfers) is not triggered by the cookie itself. 外部送信規律 applies → notice is the baseline. (If you later match GA data to members, or transfer personal data to Google, Art. 31/28 would engage.)
+? GA cookies are 個人関連情報 (not 個人データ), so Article 28 (which governs *personal data* transfers) is not triggered by the cookie itself. 外部送信規律 applies → notice is the baseline. "Block pending EU-style opt-in" imports the wrong regime; "full Article 28 consent + disclosure, because Google is in the US" confuses geography with the personal-data trigger; and refusing analytics entirely is over-compliance. (If you later match GA data to members, or transfer personal data to Google, Art. 31/28 would engage.)
 
 @@quiz
 Your Japan-aware `decide()` should return which shape for Japanese traffic?
@@ -78,7 +112,7 @@ Your Japan-aware `decide()` should return which shape for Japanese traffic?
 - A boolean block/not-block, same as the EU branch
 - A TCF vendor/purpose matrix
 - A GPP section list
-? Japan's posture inverts the EU: most trackers need *notice*, only Art. 31/28/sensitive triggers need *consent*, and blocking is rare. A mode (allow/notice/consent) captures that; a boolean does not.
+? Japan's posture inverts the EU: most trackers need *notice*, only Art. 31/28/sensitive triggers need *consent*, and blocking is rare. A mode (allow/notice/consent) captures that; a boolean does not. A TCF vendor/purpose matrix and a GPP section list are EU/US adtech encodings — neither encodes the Japanese trigger order.
 
 @@quiz
 Which is a REAL consent trigger in Japan (not satisfiable by notice/publication alone)?
@@ -86,7 +120,7 @@ Which is a REAL consent trigger in Japan (not satisfiable by notice/publication 
 - Running a first-party session cookie
 - Publishing a cookie policy for GA
 - Storing a strictly-necessary cart cookie
-? Article 31 matching requires the recipient to obtain consent (and you to confirm it) — publication does not substitute. First-party/essential/GA-notice are all notice-or-exempt, not consent triggers.
+? Article 31 matching requires the recipient to obtain consent (and you to confirm it) — publication does not substitute. First-party/essential/GA-notice are all notice-or-exempt, not consent triggers; and Article 28 would be the trigger for *personal data* going foreign, which these flows are not.
 
 @@quiz
 A Japanese site's privacy policy says data is used "to improve our services." An auditor flags this. Why?
@@ -94,7 +128,7 @@ A Japanese site's privacy policy says data is used "to improve our services." An
 - Policies must be in English
 - It should mention cookies only
 - It violates 外部送信規律
-? Article 17 requires a specific, publicized purpose. Vague purposes ("service improvement") don't satisfy it, and repurposing data beyond any declared purpose is an Article 18 violation regardless of consent.
+? Article 17 requires a specific, publicized purpose. Vague purposes ("service improvement") don't satisfy it, and repurposing data beyond any declared purpose is an Article 18 violation regardless of consent. The language distractor confuses notice language with purpose specificity; "mention cookies only" is a narrower version of the same vagueness; and 外部送信規律 governs external-send *publication*, not the purpose declaration itself.
 
 @@drill
 List the five questions (in order) your Japan `decide()` branch asks per tracker.
@@ -103,14 +137,14 @@ List the five questions (in order) your Japan `decide()` branch asks per tracker
 = Is it 個人データ going foreign without adequacy/基準適合体制 (Art. 28)? -> consent + disclosure
 = Is it non-essential data sent externally (外部送信規律)? -> notice (or consent/opt-out)
 = Otherwise (essential/first-party/server-side)? -> allow
-? The ordered gate: sensitive → matching → cross-border → external-transmission notice → allow. Consent is the exception; notice is the rule.
+? The ordered gate: sensitive → matching → cross-border → external-transmission notice → allow. Consent is the exception; notice is the rule. Reordering (e.g. notice before matching) lets an Art. 31 flow slip through as a publication; collapsing the first three into one "consent" answer loses which article and which disclosure each trigger needs.
 
 @@drill
 Name three records/logs a Japan-compliant CMP must keep.
 = 第三者提供記録 (Art. 29: date, recipient, items, method)
 = 個人関連情報確認記録 (Art. 30 / J.8.8.4: confirmed recipient consent for matching)
 = consent receipts naming the Japanese legal basis, versioned
-? Records are half of APPI compliance: provision records (Art. 29), related-info confirmation records (Art. 30), and versioned receipts naming the basis (Art. 27/28/31/外部送信/essential).
+? Records are half of APPI compliance: provision records (Art. 29), related-info confirmation records (Art. 30), and versioned receipts naming the basis (Art. 27/28/31/外部送信/essential). A log that records only *that* a decision happened, without the Japanese basis, cannot be audited against the trigger that produced it — the same failure as a finding without an artifact.
 
 @@flashcards
 Japan = notice-first :: 外部送信規律 makes PUBLICATION the baseline for external transmission; consent/opt-out are alternatives. Invert the EU engine: most JP trackers need notice, not blocking.
@@ -121,6 +155,45 @@ Article 28 flow :: personal data to a foreign party (no adequacy/基準適合体
 オプトアウト届出 :: data-provision route (publicize + file with PPC) instead of per-user consent — common in Japan, but NEVER for 要配慮個人情報 and never a matching shortcut.
 利用目的 specificity :: purpose must be SPECIFIC and publicized before collection (Art. 17); vague "service improvement" fails, and use beyond it violates Art. 18 — regardless of consent.
 P-MARK & enforcement :: PPC enforces 勧告→命令→penalties (strengthened 2020). P-MARK is a voluntary SME trust certification. Audits ask for purpose lists, records, processor contracts, receipts.
+
+@@exercise Build the Japan decide() branch
+Write `decideJP(flow)` returning `{ mode, basis }` where `mode` is `'consent' | 'notice' | 'allow'`. `flow` is `{ sensitive, recipientMatches, isPersonalData, toForeign, adequate, equivalentSystem, essential, firstPartySelfReturn, externalSend }` (booleans, missing → false). Apply the decision table **in order**:
+
+1. `sensitive === true` → `{ mode: 'consent', basis: 'Art. 20' }`.
+2. `recipientMatches === true` → `{ mode: 'consent', basis: 'Art. 31' }`.
+3. `isPersonalData === true && toForeign === true && adequate !== true && equivalentSystem !== true` → `{ mode: 'consent', basis: 'Art. 28' }`.
+4. `externalSend === true && essential !== true && firstPartySelfReturn !== true` → `{ mode: 'notice', basis: '外部送信規律' }`.
+5. Otherwise → `{ mode: 'allow', basis: 'essential / first-party / server-side' }`.
+@@starter
+function decideJP(flow) {
+  throw new Error("TODO: implement decideJP");
+}
+@@tests
+check(JSON.stringify(decideJP({ sensitive: true })), JSON.stringify({ mode: "consent", basis: "Art. 20" }), "sensitive data: consent first, before any other trigger");
+check(JSON.stringify(decideJP({ recipientMatches: true, externalSend: true })), JSON.stringify({ mode: "consent", basis: "Art. 31" }), "matching is consent even though the send is also external");
+check(JSON.stringify(decideJP({ isPersonalData: true, toForeign: true, externalSend: true })), JSON.stringify({ mode: "consent", basis: "Art. 28" }), "personal data to a foreign party without adequacy/equivalent system: Article 28 consent");
+check(JSON.stringify(decideJP({ isPersonalData: true, toForeign: true, adequate: true, externalSend: true })), JSON.stringify({ mode: "notice", basis: "外部送信規律" }), "adequate destination removes Article 28, but the external send still needs notice");
+check(JSON.stringify(decideJP({ isPersonalData: true, toForeign: true, equivalentSystem: true })), JSON.stringify({ mode: "allow", basis: "essential / first-party / server-side" }), "confirmed equivalent system, no external send: allow");
+check(JSON.stringify(decideJP({ externalSend: true })), JSON.stringify({ mode: "notice", basis: "外部送信規律" }), "plain GA-style external send: notice, not consent and not blocking");
+check(JSON.stringify(decideJP({ externalSend: true, firstPartySelfReturn: true })), JSON.stringify({ mode: "allow", basis: "essential / first-party / server-side" }), "first-party self-return is exempt from the notice row");
+check(JSON.stringify(decideJP({ externalSend: true, essential: true })), JSON.stringify({ mode: "allow", basis: "essential / first-party / server-side" }), "essential send: allow");
+check(JSON.stringify(decideJP({})), JSON.stringify({ mode: "allow", basis: "essential / first-party / server-side" }), "no facts: fall through to allow");
+@@hint
+Tier 1 - concept: the table is ordered — consent triggers (sensitive, matching, cross-border) outrank notice, and notice outranks allow.
+Tier 2 - approach: test the three consent rows in order with early returns, then the notice row, then the allow fall-through.
+Tier 3 - code: `if (flow.sensitive === true) return { mode: "consent", basis: "Art. 20" };` and `if (flow.isPersonalData === true && flow.toForeign === true && flow.adequate !== true && flow.equivalentSystem !== true) return { mode: "consent", basis: "Art. 28" };`.
+@@solution
+function decideJP(flow) {
+  if (flow.sensitive === true) return { mode: "consent", basis: "Art. 20" };
+  if (flow.recipientMatches === true) return { mode: "consent", basis: "Art. 31" };
+  if (flow.isPersonalData === true && flow.toForeign === true && flow.adequate !== true && flow.equivalentSystem !== true) {
+    return { mode: "consent", basis: "Art. 28" };
+  }
+  if (flow.externalSend === true && flow.essential !== true && flow.firstPartySelfReturn !== true) {
+    return { mode: "notice", basis: "外部送信規律" };
+  }
+  return { mode: "allow", basis: "essential / first-party / server-side" };
+}
 
 @@exercise The Japan compliance logger
 Write `jpAudit(flow)` — the compliance logger your Japan-aware CMP runs on each data flow. `flow` = `{ purposeSpecified, useWithinPurpose, providesToThirdParty, hasBasis, recordKept, sensitiveWithOptOut }` (booleans, missing → false). Return an **array of violation strings** (empty `[]` = compliant). Add a violation when:
@@ -142,7 +215,9 @@ check(jpAudit({ purposeSpecified: true, useWithinPurpose: true, providesToThirdP
 check(jpAudit({ purposeSpecified: true, useWithinPurpose: true, sensitiveWithOptOut: true }), ["要配慮情報のオプトアウト提供 (Art. 20/27(2))"], "sensitive via opt-out");
 check(jpAudit({ purposeSpecified: true, useWithinPurpose: true, providesToThirdParty: true, hasBasis: true, recordKept: true }), [], "fully compliant provision");
 @@hint
-Push each violation into an array with independent `if` checks (not else-if — a flow can violate several rules at once). Return the array. Use `=== false` / truthiness carefully so missing flags read as violations where appropriate.
+Tier 1 - concept: a flow can violate several rules at once, and the two provision rules need a provision to exist before they can fail.
+Tier 2 - approach: use independent `if` checks (not else-if) in the stated order, gating the Art. 27 and Art. 29 checks on `providesToThirdParty === true`.
+Tier 3 - code: `if (flow.purposeSpecified !== true) v.push("利用目的未特定 (Art. 17)");` and `if (flow.providesToThirdParty === true && flow.recordKept !== true) v.push("提供記録なし (Art. 29)");`.
 @@solution
 function jpAudit(flow) {
   const v = [];

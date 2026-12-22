@@ -7,6 +7,42 @@
 - Write DPAs you can enforce, including breach-notification hours and named sub-processors.
 
 @@text
+## Prerequisites
+
+- Required: **law2** (GDPR principles and the controller/processor split) and **audit1** (evidence vs. opinion — a `dpa: true` flag is a claim, not an artifact).
+- Optional: **eng2** (consent receipts — the evidence layer the DPA chain must feed).
+- Nothing here requires a live vendor; the forward link at the end names **audit3**, where documents meet incidents.
+
+## Why it matters
+
+A registry says `dpa: true` for a vendor whose breach clause names no hours, whose sub-processor list is blank, and whose deletion period is "when convenient". An auditor who ticks the box has approved a contract you cannot enforce when a breach consumes your 72-hour window (audit3) — the vendor's delay becomes your violation. Presence is triage; substance is what survives a dispute. This lesson teaches you to read past headings before the capstone exercise forces you to.
+
+## Worked example: a DPA that looks complete
+
+Run this trace. The contract has every Art. 28 heading — and three substance gaps the headings hide.
+
+```javascript
+const dpa = {
+  allClausesPresent: true,          // headings: yes, all eight
+  breachSlaHours: null,             // breach clause: "without undue delay" — no number
+  subProcessorList: "blank",        // list exists in the template, nobody filled it in
+  retentionPeriod: "when convenient",
+  legalReviewed: false,
+};
+function triage(d) {
+  const gaps = [];
+  if (typeof d.breachSlaHours !== "number" || d.breachSlaHours <= 0) gaps.push("no breach SLA hours");
+  if (d.subProcessorList !== "named") gaps.push("sub-processor list not named");
+  if (typeof d.retentionPeriod !== "string" || !d.retentionPeriod.trim() || d.retentionPeriod === "when convenient") gaps.push("no concrete retention period");
+  return gaps;
+}
+console.log("headings present:", dpa.allClausesPresent, "| substance gaps:", triage(dpa));
+console.log("verdict: route to legal/DPO review — presence is not sufficiency");
+```
+
+The first exercise below changes load-bearing facts (a real SLA, a named list) and the verdict must change with them; the capstone generalises the trace.
+
+@@text
 Auditors don't just test behavior — they read documents. The three artifacts every organization must be able to produce (and a CMP engineer must understand deeply) are the **DPA** (Data Processing Agreement), the **ROPA** (Record of Processing Activities), and the **DPIA** (Data Protection Impact Assessment).
 
 > **Legal-review guardrail — read before you tick any box.** The code in this lesson reduces documents to booleans (`dpa: true`, a clause heading present, a row exists) because booleans are teachable. Real documents are not boolean-reducible: a clause heading with no operative content, a blank sub-processor list, a breach clause with no hours, a ROPA row that says "retention: per policy", or a DPIA that was never signed or reviewed can all look complete in a registry and fail in an audit or a dispute. A green checklist is *triage*, not a legal determination. Every example here needs review by the DPO or qualified counsel for the actual facts — controller/processor roles, the data involved, and the destination countries — before it is relied on. Where this lesson says "unlawful", read it as "unlawful *where the vendor is acting as a processor on your behalf*": a vendor acting as an independent controller for its own purposes needs a different instrument, and a vendor handling no personal data needs no DPA at all.
@@ -113,12 +149,12 @@ A DPA audit walkthrough typically goes: ROPA → vendor list → DPAs → transf
 As the controller side: never sign a DPA with blank sub-processor lists; require change notification with a right to object; cap liability sensibly; require breach notification *without undue delay* (GDPR: 72h to the authority is the controller's duty — your contract must give you time to meet it). As a CMP vendor side: your DPA template IS a product feature — sales teams lose deals over missing DPAs.
 
 @@quiz
-A vendor sets cookies for your site but has no DPA with you. This is:
-* An unlawful processor relationship under GDPR Art. 28 — processing without a contract is a violation
+A vendor processes your users' personal data **on your behalf, as a processor**, but has no DPA with you. This is:
+* An unlawful processor relationship under GDPR Art. 28 — processing personal data on a controller's behalf without a written contract is a violation
 - Fine if the vendor is EU-based
 - Fine if the cookies are analytics
 - Only a problem if a breach occurs
-? Art. 28 requires a written contract for any processor. No DPA = unlawful processing, regardless of vendor location.
+? Where the vendor is acting as your processor, Art. 28 requires a written contract — the EU/EEA location of the vendor and the analytics purpose do not substitute for one, and the violation exists from the first processing, not only after a breach. The qualifier matters: an independent controller needs a different instrument, and a vendor handling no personal data needs no DPA at all (see the guardrail above) — so "no DPA, regardless of anything" overclaims in both directions.
 
 @@quiz
 Which document is the "map" of all processing activities?
@@ -126,7 +162,7 @@ Which document is the "map" of all processing activities?
 - DPIA
 - DPA
 - The privacy policy
-? The ROPA (Art. 30) is the register/map: purposes, bases, data categories, recipients, transfers, retention.
+? The ROPA (Art. 30) is the register/map of processing activities. A DPIA assesses risk for one high-risk processing; a DPA contracts one processor's obligations; a privacy policy is public-facing prose, not the register. Choosing DPIA/DPA confuses the risk assessment or the contract with the map they both depend on.
 
 @@quiz
 A DPIA is mandatory when:
@@ -134,7 +170,7 @@ A DPIA is mandatory when:
 - The site has more than 10 cookies
 - A DPA is signed
 - The company has employees
-? Art. 35(3): high-risk processing triggers a DPIA. Cookie count is not the trigger; risk is.
+? Art. 35(3) triggers on likely high risk — large-scale profiling, systematic monitoring, sensitive data. Cookie count (10 or 50) measures volume, not risk; a signed DPA and headcount are unrelated triggers. The common error is treating a count threshold as the rule because it is easier to check than a risk judgment.
 
 @@quiz
 A DPA lists all eight Art. 28 clause headings, but the breach clause names no notification hours, the sub-processor list is blank, and deletion is "when convenient". The registry shows `dpa: true`. What should happen?
@@ -142,13 +178,13 @@ A DPA lists all eight Art. 28 clause headings, but the breach clause names no no
 - Approve it: all required headings are present
 - Delete the vendor: a DPA with any gap is automatically void
 - Treat the registry flag as proof for auditors
-? A checklist can only prove headings exist. Usable breach hours, a named sub-processor list, and a concrete deletion period are what make the clauses enforceable — and whether the document works for these facts is a legal-review question, not a boolean one.
+? A checklist can only prove headings exist. Usable breach hours, a named sub-processor list, and a concrete deletion period are what make the clauses enforceable — approving on headings alone (or trusting the `dpa: true` flag) mistakes presence for sufficiency. Deleting the vendor is the opposite error: a gap routes the document to legal/DPO review, it does not void the vendor by itself. Whether the document works for these facts is a legal-review question, not a boolean one.
 
 @@drill
 Name the three documents in the "document triangle" and one thing each proves (map/contracts/risk).
 = ROPA proves what is processed, DPA proves vendor obligations, DPIA proves risk assessment
 = ROPA (map), DPA (contracts), DPIA (risk)
-? ROPA = the map, DPA = the contracts, DPIA = the risk assessment.
+? ROPA = the map (what is processed), DPA = the contracts (who else processes it, on what instructions), DPIA = the risk assessment (what could go wrong, mitigated how). A drill answer that swaps DPA and DPIA fails the same way a registry that conflates a signed heading with substance does: right documents, wrong job.
 
 @@flashcards
 DPA :: Art. 28 contract — processor acts only on documented controller instructions
@@ -162,39 +198,49 @@ DPA as product feature :: for CMP vendors, the DPA template is a sales asset
 Presence is not sufficiency :: a clause heading or registry flag proves presence only; substance needs legal/DPO review
 
 @@exercise Warm-up: Does this vendor need a DPA?
-Art. 28 requires a written contract whenever a vendor processes personal data on your behalf. Write `needsDpa(vendor)` that returns `true` only when `vendor.processesPersonalData` is truthy AND `vendor.dpa` is falsy — otherwise `false`.
+Art. 28 requires a written contract whenever a vendor processes personal data **on your behalf as a processor**. Role and data both matter: an independent controller needs a different instrument, and a vendor handling no personal data needs no DPA. Write `needsDpa(vendor)` where `vendor` is `{ processesPersonalData, dpa, role }` (`role` is `'processor' | 'controller' | 'none' | undefined`). Return `true` only when `processesPersonalData` is truthy, `role === 'processor'`, and `dpa` is falsy — otherwise `false`. Missing fields read as no.
 @@starter
 function needsDpa(vendor) {
   throw new Error("TODO: implement needsDpa");
 }
 @@tests
-check(needsDpa({ processesPersonalData: true, dpa: false }), true, "processes data, no DPA");
-check(needsDpa({ processesPersonalData: true, dpa: true }), false, "processes data, has DPA");
-check(needsDpa({ processesPersonalData: false, dpa: false }), false, "no personal data");
-check(needsDpa({ processesPersonalData: undefined, dpa: undefined }), false, "missing fields");
+check(needsDpa({ processesPersonalData: true, dpa: false, role: "processor" }), true, "processor handling data, no DPA");
+check(needsDpa({ processesPersonalData: true, dpa: true, role: "processor" }), false, "processor with a DPA");
+check(needsDpa({ processesPersonalData: true, dpa: false, role: "controller" }), false, "independent controller is not a DPA case — different instrument");
+check(needsDpa({ processesPersonalData: false, dpa: false, role: "processor" }), false, "no personal data, no DPA");
+check(needsDpa({ processesPersonalData: true, dpa: false }), false, "missing role: do not assume processor");
+check(needsDpa({}), false, "missing fields");
 @@hint
-`Boolean(vendor.processesPersonalData) && !vendor.dpa`.
+Tier 1 - concept: a DPA is a processor contract — both the data fact and the role fact must hold.
+Tier 2 - approach: require the data flag, require the exact role string, then require the DPA to be absent; anything else is false.
+Tier 3 - code: `Boolean(vendor.processesPersonalData) && vendor.role === "processor" && !vendor.dpa`.
 @@solution
 function needsDpa(vendor) {
-  return Boolean(vendor.processesPersonalData) && !vendor.dpa;
+  return Boolean(vendor.processesPersonalData) && vendor.role === "processor" && !vendor.dpa;
 }
-@@exercise Warm-up: Is the vendor named?
-The capstone flags unnamed vendors as `unknown vendor`. Write `hasName(vendor)` that returns `true` only when `vendor.name` is a string with at least one non-whitespace character — `false` for `""`, `"   "`, `null`, or a missing name.
+@@exercise Warm-up: Is this ROPA row a record or a placeholder?
+A row that says "retention: per policy" and names no recipients is not a record. Write `ropaRowSufficient(row)` where `row` is `{ purpose, retention, recipients }`. Return `true` only when `purpose` is a non-blank string, `retention` is a non-blank string that is not exactly `'per policy'` (case-insensitive), and `recipients` is a non-empty array of non-blank strings. Anything else → `false`.
 @@starter
-function hasName(vendor) {
-  throw new Error("TODO: implement hasName");
+function ropaRowSufficient(row) {
+  throw new Error("TODO: implement ropaRowSufficient");
 }
 @@tests
-check(hasName({ name: "AnalyticsCo" }), true, "named");
-check(hasName({ name: "  " }), false, "whitespace only");
-check(hasName({ name: "" }), false, "empty string");
-check(hasName({}), false, "missing name");
-check(hasName({ name: null }), false, "null name");
+check(ropaRowSufficient({ purpose: "analytics", retention: "13 months", recipients: ["AnalyticsCo"] }), true, "concrete purpose, period, recipient");
+check(ropaRowSufficient({ purpose: "analytics", retention: "per policy", recipients: ["AnalyticsCo"] }), false, "'per policy' retention is a placeholder, not a period");
+check(ropaRowSufficient({ purpose: "analytics", retention: "13 months", recipients: [] }), false, "no named recipients");
+check(ropaRowSufficient({ purpose: "  ", retention: "13 months", recipients: ["A"] }), false, "blank purpose");
+check(ropaRowSufficient({ purpose: "analytics", retention: "13 months", recipients: ["  "] }), false, "blank recipient name");
+check(ropaRowSufficient({}), false, "missing fields");
 @@hint
-`typeof vendor.name === "string" && vendor.name.trim().length > 0`.
+Tier 1 - concept: sufficiency means concrete values a stranger could act on, not a pointer to another document.
+Tier 2 - approach: check purpose, then retention (non-blank and not the 'per policy' placeholder), then that recipients is an array with at least one non-blank entry.
+Tier 3 - code: `typeof row.retention === "string" && row.retention.trim() && row.retention.trim().toLowerCase() !== "per policy" && Array.isArray(row.recipients) && row.recipients.some((r) => typeof r === "string" && r.trim())`.
 @@solution
-function hasName(vendor) {
-  return typeof vendor.name === "string" && vendor.name.trim().length > 0;
+function ropaRowSufficient(row) {
+  const nonBlank = (v) => typeof v === "string" && v.trim().length > 0;
+  if (!nonBlank(row.purpose)) return false;
+  if (!nonBlank(row.retention) || row.retention.trim().toLowerCase() === "per policy") return false;
+  return Array.isArray(row.recipients) && row.recipients.some(nonBlank);
 }
 @@exercise Write a vendor compliance checker
 Write `checkVendor(vendor)` returning `{ ok: boolean, issues: string[] }`. `vendor` = `{ name: string, dpa: boolean, subProcessorsApproved: boolean, transferMechanism: 'adequacy'|'sccs'|'bcrs'|'derogation'|'none'|null, processesPersonalData: boolean }`. Issues (exact strings): `'no DPA'` when `processesPersonalData && !dpa`; `'unapproved sub-processors'` when `processesPersonalData && !subProcessorsApproved`; `'no transfer mechanism'` when `processesPersonalData && (transferMechanism === 'none' || transferMechanism === null)`; `'unknown vendor'` when `!name || !name.trim()`. `ok` = issues empty. Vendors that don't process personal data only need the name check.
@@ -212,7 +258,9 @@ check(checkVendor({ ...good, transferMechanism: null }).issues.includes('no tran
 check(checkVendor({ name: "", dpa: false, subProcessorsApproved: false, transferMechanism: 'none', processesPersonalData: true }).issues.length, 4, "all four issues");
 check(checkVendor({ name: "NoPIPCo", dpa: false, subProcessorsApproved: false, transferMechanism: 'none', processesPersonalData: false }).ok, true, "non-PI vendor ok");
 @@hint
-Build issues conditionally; the name check applies to everyone, the rest only when processesPersonalData.
+Tier 1 - concept: this is triage over flags — name always, DPA/sub-processors/transfer only when personal data is actually processed.
+Tier 2 - approach: build the issues list in the stated order, gating the three data-dependent issues on `processesPersonalData`, then derive `ok` from emptiness.
+Tier 3 - code: `if (vendor.processesPersonalData) { if (!vendor.dpa) issues.push('no DPA'); ... }` and `return { ok: issues.length === 0, issues };`.
 @@solution
 function checkVendor(vendor) {
   const issues = [];
@@ -242,8 +290,13 @@ check(dpaNeedsReview(headingsOnly).needsReview, true, "headings-only DPA needs r
 check(dpaNeedsReview({ ...solid, breachSlaHours: 0 }).reasons.includes('no breach SLA hours'), true, "zero hours is not an SLA");
 check(dpaNeedsReview({ ...solid, retentionPeriod: '  ' }).reasons.includes('no concrete retention period'), true, "blank retention flagged");
 check(dpaNeedsReview({ ...solid, allClausesPresent: false }).reasons[0], 'missing clause', "missing clause first");
+check(dpaNeedsReview({ ...solid, breachSlaHours: "24" }).reasons.includes('no breach SLA hours'), true, "string hours are not a usable SLA");
+check(dpaNeedsReview({ ...solid, subProcessorList: 'general-uncapped' }).reasons.includes('sub-processor list not named'), true, "general uncapped authorization is not a named list");
+check(dpaNeedsReview({ ...solid, legalReviewed: "yes" }).reasons.includes('not legally reviewed'), true, "truthy string is not a human review");
 @@hint
-Collect reasons in the stated order, then set `needsReview` from whether any reason was collected. A positive-number check (`typeof === 'number' && > 0`) catches both `null` and `0`.
+Tier 1 - concept: the capstone judges substance — hours, named lists, concrete periods, and a human review — not whether headings exist.
+Tier 2 - approach: collect reasons in the stated order, using strict type checks (a string hour count or a truthy review flag does not count), then derive `needsReview` from whether any reason was collected.
+Tier 3 - code: `if (typeof dpa.breachSlaHours !== 'number' || dpa.breachSlaHours <= 0) reasons.push('no breach SLA hours');` — the `typeof` guard catches `null` and `'24'` together.
 @@solution
 function dpaNeedsReview(dpa) {
   const reasons = [];
@@ -254,3 +307,8 @@ function dpaNeedsReview(dpa) {
   if (dpa.legalReviewed !== true) reasons.push('not legally reviewed');
   return { needsReview: reasons.length > 0, reasons };
 }
+
+@@text
+## Try it, then audit3
+
+Next: **audit3_incidents** puts the documents under fire — breach clocks, DSAR deadlines, and cookie walls — and grades the breach-timeline and freely-given judgments this lesson's documents feed. Sandbox check (exploratory, not credited): switch the region to **US · Opt-out** and open the Audit Log; expected: marketing fires by default but the GPC opt-out blocks it — a live reminder that a DPA's breach SLA is a contract term, not a courtesy.
