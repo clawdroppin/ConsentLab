@@ -9,6 +9,24 @@
 @@text
 Consent is the visible tip; the rest of GDPR is the architecture underneath it. A CMP engineer who only understands banners fails audits — the auditor's checklist starts long before the cookie dialog.
 
+## Prerequisites
+- Required: **law1_consent_legality** (Art. 4(11)/7 consent validity, ePrivacy Art. 5(3) storage gate). This lesson assumes you can already separate a *processing* basis from a *storage* gate — the LIA trap depends on it.
+- Optional: web1–web5 (seeing what a tracker actually requests), and the sandbox's region lever, used in the forward link at the end.
+- Nothing is locked: continue without law1, but re-read its "five conditions" section before the LIA worked example.
+
+## Why it matters
+A CMP that records consent but keeps the receipts with names and emails, fires an analytics cookie on a "legitimate interests" argument, or sends EU data to a US endpoint with no transfer mechanism passes the banner test and fails the audit. The failure is invisible in the banner: it shows up in the audit log, the ROPA, and the transfer register — which is why this lesson teaches the paper trail, not just the pop-up.
+
+## Which rules apply, where, and to whom — scope first
+GDPR rules are scoped before they are applied. Chapter II principles and Art. 9 apply to processing *in scope* under Art. 3 (establishment or targeting the EU). Chapter V transfers are triggered by an EEA *origin*: data moving from the EEA to a third country. The same US vendor endpoint can therefore be a Chapter V transfer for a Berlin visitor and a UK-GDPR transfer question for a London visitor — same URL, different governing regime. Do not export an EEA answer across a border, and do not treat "the vendor is US-based" as a transfer by itself: the origin of the data decides.
+
+## Named misconceptions (corrected here, probed below)
+- **"Legitimate interests saves cookies."** LI is a GDPR *processing* basis (Art. 6(1)(f)). It does not touch ePrivacy Art. 5(3), which governs the storage/access act. A perfect LIA never creates a cookie exemption.
+- **"Consent covers transfers."** Consent is a lawful basis for processing; Chapter V separately requires adequacy, SCCs, BCRs or a derogation for EEA-origin data.
+- **"12 months, 13 months, and retention are one clock."** Three different rules: US opt-out re-ask (≥12 months, California), TCF TC-string cap (13 months, TCF 2.2 only), and purpose-specific evidence retention (no universal period).
+- **"Consent once = consent forever / Art. 9 is just another purpose."** Special-category data (health, religion, politics, and inferences from them) needs an Art. 9(2) condition — typically explicit consent. A vendor inferring health from browsing is not ordinary analytics.
+- **"A DPIA is triggered by cookie count."** Art. 35 triggers on likely high risk — large-scale systematic monitoring or profiling, sensitive data — not on how many cookies a site has.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -22,12 +40,13 @@ console.log("collect:", needed.join(", "));
 console.log("do NOT collect into the audit trail:", notNeeded.join(", "));
 ```
 
-**2. Purpose limitation:** each purpose toggle maps to distinct destinations. No repurposing:
+**2. Purpose limitation:** each purpose maps to distinct destinations, and a grant for one purpose does not authorize another:
 
 ```javascript
 const destinations = { analytics: "analytics.example", marketing: "adexchange.example" };
-function canRepurpose() { return false; } // purpose limitation is absolute
-console.log("feed analytics data into ad bidding?", canRepurpose());
+function canRepurpose(fromPurpose, toPurpose) { return fromPurpose === toPurpose; }
+console.log("analytics data for analytics?", canRepurpose("analytics", "analytics"));
+console.log("feed analytics data into ad bidding?", canRepurpose("analytics", "marketing"));
 ```
 
 **3. Transfers need a mechanism — consent is not one.** Consent is a lawful basis for *processing*; Chapter V governs *transfer*:
@@ -41,9 +60,11 @@ console.log("EU -> US endpoint with nothing:", transferOk("none"));
 **4. DPIA triggers on risk, not on cookie count:**
 
 ```javascript
-function needsDPIA(processing) { return processing.highRisk; }
-console.log("cross-site profiling:", needsDPIA({ highRisk: true }));
-console.log("'the site has 12 cookies':", needsDPIA({ highRisk: false }), "<- not the trigger");
+function needsDPIA(processing) {
+  return processing.systematicMonitoring || (processing.sensitiveData && processing.largeScaleProfiling);
+}
+console.log("cross-site profiling:", needsDPIA({ systematicMonitoring: true }));
+console.log("'the site has 12 cookies':", needsDPIA({ cookieCount: 12 }), "<- not the trigger");
 ```
 
 **5. Retention is a schedule, not a vibe.** `retentionMonths` comes from your purpose-specific policy/DPA schedule — there is no universal evidence-retention period, and it is a different clock from the US 12-month opt-out re-ask window and the 13-month TCF TC-string cap (see Storage limitation below):
@@ -60,12 +81,12 @@ console.log("record 13 months old, illustrative 12-month policy schedule:", expi
 - **Purpose limitation** → each purpose toggle must map to a distinct downstream destination; you cannot collect "for analytics" and then feed ad bidding.
 - **Data minimization** → the CMP itself must collect the minimum: a consent receipt needs categories, timestamp, version, and a pseudonymous id — not the user's name, email, or full IP unless legally required.
 - **Storage limitation** → retention schedules for consent records. There is **no universal consent-evidence retention period**: keep evidence as long as the decision may be challenged, per your policy/DPA, and delete it when the purpose dies. Do not confuse evidence retention with two different clocks: (a) the US **12-month opt-out re-ask** window — California opt-outs only; honor the opt-out for at least 12 months before re-asking, and it is *not* consent expiry; (b) the **13-month maximum validity of a TCF TC string** (TCF 2.2 only) — a TC string past 13 months is stale even if your own policy retention is longer. Neither duration — and no blanket multi-year period — sets how long you keep consent evidence.
-- **Integrity & confidentiality** → consent records must be tamper-evident (hash chains, signed receipts) — see Lab 's audit log.
+- **Integrity & confidentiality** → consent records must be tamper-evident (hash chains, signed receipts) — see Lab 4's audit log.
 - **Accountability (Art. 5(2), 24)** → *you* must be able to prove all of the above. This is the principle that turns engineering into evidence.
 
 ## ROPA (Art. 30) and DPIA (Art. 35)
 
-**ROPA** — the Record of Processing Activities — is a mandatory register for organizations ≥250 employees (and for risky processing at any size). A CMP touches ROPA directly: every cookie category is a processing activity with purpose, legal basis, retention, and recipients. Your Lab  tracker registry *is* a ROPA input.
+**ROPA** — the Record of Processing Activities — is a mandatory register for organizations ≥250 employees (and for risky processing at any size). A CMP touches ROPA directly: every cookie category is a processing activity with purpose, legal basis, retention, and recipients. Your own tracker registry *is* a ROPA input.
 
 **DPIA** — Data Protection Impact Assessment — is mandatory when processing is "high risk": large-scale profiling, systematic monitoring, sensitive data. A site-wide tracking stack with cross-site identifiers qualifies. The DPIA asks: necessity, proportionality, risks to data subjects, mitigations. A well-built CMP is the *mitigation* the DPIA points to — and the DPIA is the document that justifies your category structure.
 
@@ -97,7 +118,7 @@ A CMP stores the visitor's email address inside the consent receipt "for identif
 - Purpose limitation
 - Storage limitation
 - Integrity
-? Minimization: a consent receipt needs a pseudonymous id, not identity. Collecting PII into the audit trail creates a second, unconsented processing purpose.
+? Minimization is the first failure: a consent receipt needs a pseudonymous id, not identity. Purpose limitation would bite if the email were *used* for another purpose, storage limitation if it were kept too long, and integrity concerns tampering — none of those is what "we collected identity we didn't need" describes. Collecting PII into the audit trail creates a second, unconsented processing purpose.
 
 @@quiz
 When is a DPIA mandatory?
@@ -105,7 +126,7 @@ When is a DPIA mandatory?
 - Always, for any website with cookies
 - Only after a breach occurs
 - Only for government bodies
-? Art. 35(3): high-risk processing triggers a DPIA. A cross-site tracking stack typically qualifies as systematic monitoring.
+? Art. 35(3) triggers on high-risk processing: large-scale systematic monitoring or profiling, sensitive data, and similar named risks. "Always for any cookies" overstates it (a single first-party analytics cookie is not automatically high risk), a DPIA is prospective, not a post-breach remedy, and it binds controllers generally, not only government bodies.
 
 @@quiz
 EU visitor data sent to a US analytics endpoint without any transfer mechanism is:
@@ -113,7 +134,7 @@ EU visitor data sent to a US analytics endpoint without any transfer mechanism i
 - Fine, because consent covers transfers
 - Fine if the endpoint is HTTPS
 - Only a problem for governments
-? Consent is a lawful basis for processing, not a transfer mechanism. Transfers need SCCs/adequacy/derogations on top.
+? Consent is a lawful basis for processing, not a transfer mechanism — Chapter V requires SCCs, adequacy, BCRs or a derogation on top. HTTPS secures the channel, not the destination's legal regime, and Chapter V binds controllers generally. The trap is treating "consented + encrypted" as "transferable".
 
 @@quiz
 A vendor claims "our analytics cookies run on legitimate interest, so no consent is needed." The correct engineering response is…
@@ -121,7 +142,7 @@ A vendor claims "our analytics cookies run on legitimate interest, so no consent
 - Accept it — legitimate interest covers everything GDPR allows
 - Accept it, but only for EU-based vendors
 - Accept it if the LIA exists — an LIA converts LI into a storage exemption
-? Regulator position (EDPB/CNIL): the storage act requires consent or the narrow strictly-necessary exemption regardless of the processing basis. Even a perfect LIA does not create an ePrivacy exemption.
+? Regulator position (EDPB/CNIL): the storage act requires consent or the narrow strictly-necessary exemption regardless of the processing basis. "Covers everything GDPR allows" confuses one basis with the whole law; vendor location does not change the ePrivacy gate; and even a perfect LIA validates a *processing* basis only — it never mints a storage exemption.
 
 @@quiz
 Which pairing of durations to rules is correct?
@@ -129,19 +150,35 @@ Which pairing of durations to rules is correct?
 - Consent expires after 12 months everywhere, and evidence must be kept for a blanket multi-year period
 - A TCF TC string stays valid for 12 months, then US opt-outs expire after 13 months
 - Consent evidence is always kept for 13 months, and US opt-outs are never re-asked
-? Three different clocks: 12 months is a US opt-out re-ask window, 13 months caps TCF TC-string validity, and evidence retention has no universal period — it follows purpose and policy/DPA.
+? Three different clocks: 12 months is a US opt-out re-ask window, 13 months caps TCF TC-string validity, and evidence retention has no universal period — it follows purpose and policy/DPA. The wrong pairings swap the 12 and 13, turn an opt-out window into consent expiry, or invent a universal evidence period. Age alone does not expire EU/UK consent.
+
+@@quiz
+Jurisdiction selection: the same US analytics vendor receives data from a visitor in **Berlin** and from a visitor in **London**. Which regime governs the transfer question for each?
+* Berlin: GDPR Chapter V (EEA origin). London: UK GDPR transfer rules (UK is a third country for the GDPR) — not Chapter V
+- Both: GDPR Chapter V, because the vendor is US-based
+- Neither: consent from the visitor makes the transfer lawful in both places
+- Berlin: no rule (the vendor is a processor); London: Chapter V
+? Chapter V is triggered by an EEA origin, so the Berlin flow needs an adequacy decision, SCCs, BCRs or a derogation. London is outside the EEA, so the UK GDPR's own transfer regime applies there — importing Chapter V into the UK flow, or exporting the EEA analysis to London, is the jurisdiction error. Processor status never removes the transfer analysis, and consent alone is not a transfer mechanism in either place.
+
+@@quiz
+A vendor's profile claims to infer a visitor's health condition from browsing history, and offers to sell those segments. For an EEA visitor, the correct response is:
+* Block the inference — health is special-category data (Art. 9); ordinary consent/LI processing does not cover it, and Art. 9(2) conditions (typically explicit consent) plus purpose limitation bar this use
+- Allow it — profiling is ordinary personal data once the cookie is consented
+- Allow it if the vendor signs a DPA
+- Allow it for first-party data only
+? Special-category data needs an Art. 9(2) condition; inference from browsing does not escape that by being derived rather than collected. A consent for "analytics" is not explicit consent for health inference, a DPA allocates processor duties without creating an Art. 9 basis, and first-party status changes who sets the cookie, not what the data is. This is the Art. 9 trap law1's consent checklist does not catch on its own.
 
 @@drill
 Name the four transfer mechanisms a controller can rely on for sending EU personal data to a non-adequate country (hint: one is adequacy itself; the others come from Chapter V / the 2021 SCC package).
 = adequacy decision, standard contractual clauses, binding corporate rules, derogations
 = adequacy, SCCs, BCRs, derogations for specific situations
-? The four: an adequacy decision (e.g., EU-US DPF), SCCs, Binding Corporate Rules, or narrow derogations (Art. 49).
+? The four: an adequacy decision (e.g., EU-US DPF), SCCs, Binding Corporate Rules, or narrow derogations (Art. 49). A list with only SCCs + derogations misses that adequacy and BCRs are independent routes, and "consent" is not a fifth mechanism — it is a processing basis, not a transfer mechanism.
 
 @@drill
 Name the three parts of a Legitimate Interests Assessment (LIA), in order.
 = purpose test, necessity test, balancing test
 = purpose, necessity, balancing
-? Purpose (is there a real legitimate interest?), necessity (is this processing needed — any less intrusive alternative?), balancing (does the interest override data subjects' rights and reasonable expectations?). All three, documented, or the basis fails.
+? Purpose (is there a real legitimate interest?), necessity (is this processing needed — any less intrusive alternative?), balancing (does the interest override data subjects' rights and reasonable expectations?). All three, documented, or the basis fails. Reciting the three words without documentation, or running purpose + balancing while skipping necessity, is the common failure — an undocumented LIA is no LIA under accountability (Art. 5(2)).
 
 @@flashcards
 Data minimization :: collect the least data for the purpose — applies to the CMP's own receipts
@@ -157,7 +194,67 @@ LI ≠ storage bypass :: GDPR legitimate interest never overrides ePrivacy Art. 
 US 12-month rule :: opt-out re-ask window only (California) — honor opt-out ≥12 months before re-asking; not consent expiry
 TCF TC-string cap :: 13 months maximum validity (TCF 2.2 only) — stale after that, re-consent
 Consent evidence retention :: purpose-specific — no universal fixed period; keep while the decision may be challenged, per policy/DPA
+EEA-origin test :: Chapter V turns on data leaving the EEA, not on vendor headquarters — Berlin ≠ London
 
+@@text
+## Worked example — run one LIA before you code it
+Trace this case by hand; the first exercise changes the facts. A site wants a third-party analytics cookie justified on legitimate interests: "measuring traffic helps us improve the service." Purpose? Real enough. Necessity? A first-party, cookieless counter would measure the same traffic without a third-party cookie — a less intrusive alternative exists, so necessity fails. Balancing never gets reached: one failed part fails the basis. And even if the LIA passed, the cookie storage still needs consent under ePrivacy Art. 5(3).
+
+```javascript
+// Worked trace — facts as the auditor sees them:
+const analyticsCookie = {
+  purposeLegitimate: true,   // improving the service is a real interest
+  necessary: false,          // a first-party counter achieves the same goal
+  lessIntrusiveAlternative: true,
+  overridesRights: true,     // (never reached — necessity already failed)
+  documented: true,
+  storageAct: true,          // a cookie is a storage/access act
+};
+function liaTrace(f) {
+  const failing = [];
+  if (!f.purposeLegitimate) failing.push("purpose");
+  if (!f.necessary || f.lessIntrusiveAlternative) failing.push("necessity");
+  if (!f.overridesRights) failing.push("balancing");
+  if (!f.documented) failing.push("documentation");
+  if (f.storageAct) failing.push("eprivacy-storage"); // LIA never exempts storage
+  return { basisValid: failing.length === 0, failing };
+}
+console.log(liaTrace(analyticsCookie));
+// -> { basisValid: false, failing: ["necessity", "eprivacy-storage"] }
+console.log(liaTrace({ purposeLegitimate: true, necessary: true, lessIntrusiveAlternative: false, overridesRights: true, documented: true, storageAct: false }));
+// -> { basisValid: true, failing: [] }  — e.g. security logs, no cookie involved
+```
+
+The first exercise below uses the same shape but changes the load-bearing facts: a security log that passes necessity yet fails balancing, and a storage act whose LIA otherwise passes.
+
+@@exercise Run the legitimate-interests assessment
+Write `assessLIA(facts)` returning `{ basisValid: boolean, failing: string[] }`. `facts` is `{ purposeLegitimate, necessary, lessIntrusiveAlternative, overridesRights, documented, storageAct }`. Collect failing parts in this order: `"purpose"` when `!purposeLegitimate`; `"necessity"` when `!necessary || lessIntrusiveAlternative`; `"balancing"` when `!overridesRights`; `"documentation"` when `!documented`; and `"eprivacy-storage"` when `storageAct === true` (an LIA validates a *processing* basis only — it never exempts a storage/access act). `basisValid` is true only when `failing` is empty.
+@@starter
+function assessLIA(facts) {
+  throw new Error("TODO: implement assessLIA");
+}
+@@tests
+check(assessLIA({ purposeLegitimate: true, necessary: false, lessIntrusiveAlternative: true, overridesRights: true, documented: true, storageAct: true }), { basisValid: false, failing: ["necessity", "eprivacy-storage"] }, "analytics cookie: necessity fails and storage is not exempted");
+check(assessLIA({ purposeLegitimate: true, necessary: true, lessIntrusiveAlternative: false, overridesRights: true, documented: true, storageAct: false }).basisValid, true, "documented security-log LIA passes");
+check(assessLIA({ purposeLegitimate: true, necessary: true, lessIntrusiveAlternative: false, overridesRights: false, documented: true, storageAct: false }).failing, ["balancing"], "passing necessity but failing balancing still fails the basis");
+check(assessLIA({ purposeLegitimate: false, necessary: true, lessIntrusiveAlternative: false, overridesRights: true, documented: true, storageAct: false }).failing, ["purpose"], "no legitimate interest = purpose fails");
+check(assessLIA({ purposeLegitimate: true, necessary: true, lessIntrusiveAlternative: false, overridesRights: true, documented: false, storageAct: false }).failing, ["documentation"], "undocumented LIA is no LIA");
+check(assessLIA({ purposeLegitimate: true, necessary: true, lessIntrusiveAlternative: false, overridesRights: true, documented: true, storageAct: true }).failing, ["eprivacy-storage"], "even a passing LIA does not exempt a cookie storage act");
+check(assessLIA({ purposeLegitimate: false, necessary: false, lessIntrusiveAlternative: true, overridesRights: false, documented: false, storageAct: true }).failing, ["purpose", "necessity", "balancing", "documentation", "eprivacy-storage"], "all five failures collected in order, not stopped at the first");
+@@hint
+Tier 1 — concept: the LIA is a three-part test plus documentation, and it validates a processing basis only — a storage act is a separate ePrivacy question.
+Tier 2 — approach: evaluate each part independently and append its name when it fails, in purpose → necessity → balancing → documentation order, then handle the storage-act flag last; necessity fails on either a non-necessary processing or a less intrusive alternative.
+Tier 3 — code: push `"necessity"` when `!facts.necessary || facts.lessIntrusiveAlternative`; push `"eprivacy-storage"` when `facts.storageAct === true`; return `{ basisValid: failing.length === 0, failing }`.
+@@solution
+function assessLIA(facts) {
+  const failing = [];
+  if (!facts.purposeLegitimate) failing.push("purpose");
+  if (!facts.necessary || facts.lessIntrusiveAlternative) failing.push("necessity");
+  if (!facts.overridesRights) failing.push("balancing");
+  if (!facts.documented) failing.push("documentation");
+  if (facts.storageAct === true) failing.push("eprivacy-storage");
+  return { basisValid: failing.length === 0, failing };
+}
 @@exercise Warm-up: Allowlist a legal basis
 GDPR Art. 6 recognises exactly six lawful bases. Write `isAllowedBasis(basis)` that returns `true` only when `basis` is one of: `'consent'`, `'legitimate_interests'`, `'contract'`, `'legal_obligation'`, `'vital_interests'`, `'public_task'`.
 @@starter
@@ -170,47 +267,58 @@ check(isAllowedBasis("legitimate_interests"), true, "legitimate interests is a l
 check(isAllowedBasis("vibes"), false, "unknown basis rejected");
 check(isAllowedBasis(""), false, "empty string rejected");
 check(isAllowedBasis("Consent"), false, "case matters — the register is exact");
+check(isAllowedBasis("legitimate interest"), false, "singular form is not the Art. 6 term — exact strings only");
 @@hint
-An allowlist array plus `.includes(basis)`. The capstone validator uses this exact pattern for two fields.
+Tier 1 — concept: lawful bases are a closed list of six Art. 6 terms; anything else, however plausible-sounding, is not a basis.
+Tier 2 — approach: membership-test the input against the six exact strings, with no case folding or fuzzy matching.
+Tier 3 — code: an array of the six strings plus `.includes(basis)`.
 @@solution
 function isAllowedBasis(basis) {
   return ["consent", "legitimate_interests", "contract", "legal_obligation", "vital_interests", "public_task"].includes(basis);
 }
 @@exercise Warm-up: Is this transfer legal?
-Chapter V rule: a transfer mechanism must exist for non-EU regions, but `'none'` is only acceptable when the data stays in the EU. Write `transferOk(transfers)` where `transfers` is `{ mechanism, region }` — return `true` when the mechanism is one of `'adequacy'`, `'sccs'`, `'bcrs'`, `'derogation'`, OR when it is `'none'` and `region === 'EU'`.
+Chapter V rule: a transfer mechanism must exist for non-EEA regions, but `'none'` is only acceptable when the data stays in the EEA. Write `transferOk(transfers)` where `transfers` is `{ mechanism, region }` — return `true` when the mechanism is one of `'adequacy'`, `'sccs'`, `'bcrs'`, `'derogation'`, OR when it is `'none'` and `region` is `'EU'` or `'EEA'`.
 @@starter
 function transferOk(transfers) {
   throw new Error("TODO: implement transferOk");
 }
 @@tests
 check(transferOk({ mechanism: "sccs", region: "US" }), true, "SCCs cover US transfers");
-check(transferOk({ mechanism: "none", region: "EU" }), true, "no transfer needed within EU");
+check(transferOk({ mechanism: "none", region: "EU" }), true, "no transfer needed within the EEA (EU)");
+check(transferOk({ mechanism: "none", region: "EEA" }), true, "EEA tag counts as intra-EEA, not a third country");
 check(transferOk({ mechanism: "none", region: "US" }), false, "none + US is an unlawful transfer");
-check(transferOk({ mechanism: "vibes", region: "EU" }), false, "unknown mechanism rejected");
+check(transferOk({ mechanism: "vibes", region: "EU" }), false, "unknown mechanism rejected even intra-EEA");
 check(transferOk({ mechanism: "adequacy", region: "US" }), true, "adequacy (EU-US DPF) covers US");
 @@hint
-Two conditions ORed together: allowlisted mechanism, OR `mechanism === "none" && region === "EU"`.
+Tier 1 — concept: Chapter V is about data leaving the EEA; inside the EEA there is no transfer to mechanise, outside it a mechanism must exist.
+Tier 2 — approach: two independent ways to pass — a real mechanism, or no mechanism with an intra-EEA region. Unknown mechanisms pass neither.
+Tier 3 — code: `["adequacy","sccs","bcrs","derogation"].includes(mechanism) || (mechanism === "none" && (region === "EU" || region === "EEA"))`.
 @@solution
 function transferOk(transfers) {
   const mechs = ["adequacy", "sccs", "bcrs", "derogation"];
-  return mechs.includes(transfers.mechanism) || (transfers.mechanism === "none" && transfers.region === "EU");
+  return mechs.includes(transfers.mechanism) ||
+    (transfers.mechanism === "none" && (transfers.region === "EU" || transfers.region === "EEA"));
 }
 @@exercise Write a ROPA row validator
-Write `validateRopaRow(row)` returning `{ ok: boolean, missing: string[] }`. A valid ROPA row must have: `activity` (non-empty string), `purpose` (non-empty string), `legalBasis` (one of `'consent'`, `'legitimate_interests'`, `'contract'`, `'legal_obligation'`, `'vital_interests'`, `'public_task'`), `retention` (string describing duration), `recipients` (array, may be empty), `transfers` (object with `mechanism` being one of `'adequacy'`, `'sccs'`, `'bcrs'`, `'derogation'`, `'none'` — `'none'` is only allowed when `transfers.region === 'EU'`). Missing/invalid fields go into `missing` as the field names.
+Write `validateRopaRow(row)` returning `{ ok: boolean, missing: string[] }`. A valid ROPA row must have: `activity` (non-empty string), `purpose` (non-empty string), `legalBasis` (one of `'consent'`, `'legitimate_interests'`, `'contract'`, `'legal_obligation'`, `'vital_interests'`, `'public_task'`), `retention` (string describing the purpose-specific duration — a bare "13 months" copied from the TCF clock is a conflation, but the validator checks presence; the retention *basis* is a human judgment the row must carry), `recipients` (array, may be empty), `transfers` (object with `mechanism` being one of `'adequacy'`, `'sccs'`, `'bcrs'`, `'derogation'`, `'none'` — `'none'` is only allowed when `transfers.region === 'EU'` or `'EEA'`). Missing/invalid fields go into `missing` as the field names.
 @@starter
 function validateRopaRow(row) {
   throw new Error("TODO: validateRopaRow");
 }
 @@tests
-const good = { activity: "analytics cookies", purpose: "measure traffic", legalBasis: "consent", retention: "13 months", recipients: ["GA"], transfers: { mechanism: "sccs", region: "US" } };
+const good = { activity: "analytics cookies", purpose: "measure traffic", legalBasis: "consent", retention: "until purpose ends (policy/DPA schedule)", recipients: ["GA"], transfers: { mechanism: "sccs", region: "US" } };
 check(validateRopaRow(good).ok, true, "valid row");
 check(validateRopaRow({ ...good, legalBasis: "vibes" }).missing.includes("legalBasis"), true, "bad basis flagged");
 check(validateRopaRow({ ...good, retention: "" }).missing.includes("retention"), true, "empty retention flagged");
 check(validateRopaRow({ ...good, transfers: { mechanism: "none", region: "US" } }).missing.includes("transfers"), true, "none+US flagged");
 check(validateRopaRow({ ...good, transfers: { mechanism: "none", region: "EU" } }).ok, true, "none+EU ok");
-check(validateRopaRow({ activity: "", purpose: "x", legalBasis: "consent", retention: "1y", recipients: [], transfers: { mechanism: "none", region: "EU" } }).missing.includes("activity"), true, "empty activity flagged");
+check(validateRopaRow({ activity: "", purpose: "x", legalBasis: "consent", retention: "1y", recipients: [], transfers: { mechanism: "none", region: "EEA" } }).missing.includes("activity"), true, "empty activity flagged");
+check(validateRopaRow({ ...good, recipients: "GA" }).missing.includes("recipients"), true, "recipients must be an array");
+check(validateRopaRow({ ...good, purpose: "  " }).missing.includes("purpose"), true, "whitespace-only purpose flagged");
 @@hint
-Build the missing list field by field; legalBasis/transfers use allowlists. transfers is invalid as a whole when mechanism==='none' && region!=='EU'.
+Tier 1 — concept: a ROPA row is complete only when every Art. 30 field is present *and* the basis and transfer mechanism are from the closed lists.
+Tier 2 — approach: build the missing list field by field; treat `transfers` as one field that fails as a whole when the mechanism is unknown or when `'none'` points outside the EEA.
+Tier 3 — code: trim-check the string fields, `.includes` the two allowlists, and guard `row.transfers` for null before reading `mechanism`/`region`.
 @@solution
 function validateRopaRow(row) {
   const missing = [];
@@ -222,6 +330,40 @@ function validateRopaRow(row) {
   if (typeof row.retention !== 'string' || !row.retention.trim()) missing.push('retention');
   if (!Array.isArray(row.recipients)) missing.push('recipients');
   const t = row.transfers;
-  if (!t || !mechs.includes(t.mechanism) || (t.mechanism === 'none' && t.region !== 'EU')) missing.push('transfers');
+  if (!t || !mechs.includes(t.mechanism) || (t.mechanism === 'none' && t.region !== 'EU' && t.region !== 'EEA')) missing.push('transfers');
   return { ok: missing.length === 0, missing };
 }
+@@exercise Decide when a DPIA is mandatory
+The placeholder `needsDPIA({ highRisk: true })` in the opening block teaches nothing: `highRisk` is the conclusion, not the evidence. Write `needsDPIA(facts)` returning `true` only when a named Art. 35 trigger is present in `facts`: `systematicMonitoring === true`, or `sensitiveData === true && largeScaleProfiling === true`, or `otherHighRisk === true`. A bare `highRisk` flag, a cookie count, or a single ordinary analytics cookie does not trigger a DPIA.
+@@starter
+function needsDPIA(facts) {
+  throw new Error("TODO: implement needsDPIA");
+}
+@@tests
+check(needsDPIA({ systematicMonitoring: true }), true, "cross-site systematic monitoring triggers a DPIA");
+check(needsDPIA({ sensitiveData: true, largeScaleProfiling: true }), true, "sensitive data at large scale triggers a DPIA");
+check(needsDPIA({ sensitiveData: true, largeScaleProfiling: false }), false, "sensitive data alone, without large-scale profiling, is not the combined trigger");
+check(needsDPIA({ otherHighRisk: true }), true, "a named other high-risk case triggers a DPIA");
+check(needsDPIA({ highRisk: true }), false, "bare highRisk flag is a conclusion, not evidence — the placeholder this exercise replaces");
+check(needsDPIA({ cookieCount: 12 }), false, "cookie count is not a DPIA trigger");
+check(needsDPIA({}), false, "no triggers = no DPIA");
+@@hint
+Tier 1 — concept: Art. 35 triggers on likely high risk from named patterns — systematic monitoring, large-scale sensitive-data profiling — not on size or on a bare risk label.
+Tier 2 — approach: test each named trigger separately; the sensitive-data trigger needs both halves (sensitive *and* large-scale), and ignore any other fields the caller passes.
+Tier 3 — code: `return facts.systematicMonitoring === true || (facts.sensitiveData === true && facts.largeScaleProfiling === true) || facts.otherHighRisk === true;`
+@@solution
+function needsDPIA(facts) {
+  return facts.systematicMonitoring === true ||
+    (facts.sensitiveData === true && facts.largeScaleProfiling === true) ||
+    facts.otherHighRisk === true;
+}
+
+@@text
+## Try it, then Lab 2
+Next: **Lab 2 — Anti-Dark-Pattern UI & Choice Symmetry** applies law1's consent-validity checklist to real banner UI. After that, **Lab 4 — State Persistence, Versioning & Audit Logs** turns the Art. 7(1) demonstration duty into versioned receipts — the audit log this lesson's integrity principle points at.
+
+Sandbox check (exploratory, not credited): set the region to **EU**, leave consent unset, and open the Audit Log. Expected: the scan flags non-essential trackers firing before a decision and the receipt fields from opening block 1 are the ones an auditor can check. If the scan passes with pre-consent firing, re-read the Why-it-matters section — that is the failure this lesson exists to catch.
+
+## Sources & check date
+
+Checked **2026-12-21**. GDPR Arts. 5, 6, 9, 30, 35 and Chapter V; EDPB/CNIL positions on legitimate interests and ePrivacy storage as cited in the lesson. Fast-moving DPF and SCC guidance should be re-checked against the Commission and EDPB before asserting a current status.
