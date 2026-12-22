@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   CheckCircle2, XCircle, Eye, EyeOff, Play, RotateCcw, Lightbulb,
   ChevronLeft, ChevronRight, BookOpen, Zap, Layers, Sparkles,
@@ -6,7 +6,7 @@ import {
 import type { Lesson, Block } from '../content/lessonFormat'
 import { TRACK_META, quizKey, drillKey, exKey, flashKey } from '../content/lessonIndex'
 import { prevKey, nextKey, itemByKey } from '../content/curriculum'
-import { useStore } from '../store'
+import { readDrafts, useAudit, useNav, useProgress, useSetDraft } from '../store'
 import CodeEditor from './CodeEditor'
 
 /* ---------- tiny markdown renderer for @@text blocks ---------- */
@@ -45,7 +45,7 @@ function safeStr(a: unknown): string {
 }
 
 /** IT-Quest style "Try it": lesson-text code blocks that actually run, with captured console output. */
-function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
+const RunnableCodeBlock = memo(function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
   const codeId = useId()
   const [draft, setDraft] = useState(code)
   const [output, setOutput] = useState<{ text: string; isError: boolean }[] | null>(null)
@@ -100,9 +100,13 @@ function RunnableCodeBlock({ code, lang }: { code: string; lang: string }) {
       )}
     </div>
   )
-}
+})
 
-function MiniMarkdown({ md }: { md: string }) {
+/** Pure parse of a @@text block into nodes. Kept separate from the component
+ *  so it can be memoized on `md`: LessonRunner re-renders on progress changes
+ *  (quiz/drill/exercise answers), but the markdown text never changes, so
+ *  this parse must not re-run on every render. */
+function parseMiniMarkdown(md: string): React.ReactNode[] {
   const lines = md.split('\n')
   const out: React.ReactNode[] = []
   let i = 0
@@ -174,8 +178,13 @@ function MiniMarkdown({ md }: { md: string }) {
       </p>
     )
   }
-  return <div>{out}</div>
+  return out
 }
+
+const MiniMarkdown = memo(function MiniMarkdown({ md }: { md: string }) {
+  const nodes = useMemo(() => parseMiniMarkdown(md), [md])
+  return <div>{nodes}</div>
+})
 
 /* ---------- helpers ---------- */
 
@@ -234,8 +243,8 @@ function shuffleSeeded<T>(arr: T[], seed: string): T[] {
 
 /* ---------- block renderers ---------- */
 
-function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
-  lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'quiz' }>; onAnswered: (correct: boolean) => void
+const QuizBlockView = memo(function QuizBlockView({ lessonId, blockIdx, block, recordQuizAnswer }: {
+  lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'quiz' }>; recordQuizAnswer: (qid: string, correct: boolean) => void
 }) {
   const options = useMemo(() => shuffleSeeded(block.options, `${lessonId}:${blockIdx}:${block.question}`), [lessonId, blockIdx, block])
   const [picked, setPicked] = useState<number | null>(null)
@@ -244,7 +253,7 @@ function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
   const pick = (i: number) => {
     if (picked !== null) return // one answer per question — no trial-and-error clicking
     setPicked(i)
-    if (!answeredRef.current) { answeredRef.current = true; onAnswered(options[i].correct) }
+    if (!answeredRef.current) { answeredRef.current = true; recordQuizAnswer(quizKey(lessonId, blockIdx), options[i].correct) }
   }
 
   return (
@@ -292,10 +301,10 @@ function QuizBlockView({ lessonId, blockIdx, block, onAnswered }: {
       )}
     </section>
   )
-}
+})
 
-function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
-  lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'drill' }>; passed: boolean; onPass: () => void
+const DrillBlockView = memo(function DrillBlockView({ lessonId, blockIdx, block, passed, markDrillPass }: {
+  lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'drill' }>; passed: boolean; markDrillPass: (key: string) => void
 }) {
   const inputId = useId()
   const [value, setValue] = useState('')
@@ -305,7 +314,7 @@ function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
     const v = normalizeAnswer(value)
     const ok = block.answers.some((a) => normalizeAnswer(a) === v)
     setResult(ok ? 'ok' : 'bad')
-    if (ok) onPass()
+    if (ok) markDrillPass(drillKey(lessonId, blockIdx))
   }
 
   return (
@@ -341,10 +350,9 @@ function DrillBlockView({ lessonId, blockIdx, block, passed, onPass }: {
       )}
     </section>
   )
-}
+})
 
-function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'flashcards' }> }) {
-  const s = useStore()
+const FlashBlockView = memo(function FlashBlockView({ lessonId, blockIdx, block, gradeFlash }: { lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'flashcards' }>; gradeFlash: (cardId: string, known: boolean) => void }) {
   const [flipped, setFlipped] = useState<Record<number, boolean>>({})
   const [graded, setGraded] = useState<Record<number, boolean>>({})
 
@@ -369,7 +377,7 @@ function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; block
                     disabled={wasGraded !== undefined}
                     onClick={() => {
                       if (wasGraded !== undefined) return // grade once — repeat clicks would inflate the Leitner box
-                      setGraded((g) => ({ ...g, [i]: true })); s.gradeFlash(flashKey(lessonId, blockIdx * 100 + i), true)
+                      setGraded((g) => ({ ...g, [i]: true })); gradeFlash(flashKey(lessonId, blockIdx * 100 + i), true)
                     }}
                     className={`rounded px-2 py-1 text-[11px] font-semibold ${graded[i] === true ? 'bg-emerald-600/30 text-emerald-300' : wasGraded !== undefined ? 'bg-slate-800/50 text-slate-400' : 'bg-slate-800 text-slate-300 hover:bg-emerald-600/40'}`}
                   >
@@ -379,7 +387,7 @@ function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; block
                     disabled={wasGraded !== undefined}
                     onClick={() => {
                       if (wasGraded !== undefined) return
-                      setGraded((g) => ({ ...g, [i]: false })); s.gradeFlash(flashKey(lessonId, blockIdx * 100 + i), false)
+                      setGraded((g) => ({ ...g, [i]: false })); gradeFlash(flashKey(lessonId, blockIdx * 100 + i), false)
                     }}
                     className={`rounded px-2 py-1 text-[11px] font-semibold ${graded[i] === false ? 'bg-red-600/30 text-red-300' : wasGraded !== undefined ? 'bg-slate-800/50 text-slate-400' : 'bg-slate-800 text-slate-300 hover:bg-red-600/40'}`}
                   >
@@ -393,15 +401,18 @@ function FlashBlockView({ lessonId, blockIdx, block }: { lessonId: string; block
       </div>
     </section>
   )
-}
+})
 
-function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
-  lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'exercise' }>; passed: boolean; onPass: () => void
+const ExerciseBlockView = memo(function ExerciseBlockView({ lessonId, blockIdx, block, passed, markExercisePass }: {
+  lessonId: string; blockIdx: number; block: Extract<Block, { kind: 'exercise' }>; passed: boolean; markExercisePass: (key: string) => void
 }) {
-  const s = useStore()
+  const { addAudit } = useAudit()
+  const setDraft = useSetDraft()
   const draftKey = `ex:${exKey(lessonId, blockIdx)}`
   const sourceId = `ex:${lessonId}:${blockIdx}`
-  const [code, setCode] = useState(() => s.drafts[draftKey] ?? block.starter)
+  // Initial code read non-reactively: typing owns local state and persists
+  // via setDraft; subscribing here would re-render on every keystroke.
+  const [code, setCode] = useState(() => readDrafts()[draftKey] ?? block.starter)
   const [results, setResults] = useState<TestResult[] | null>(null)
   const [showHint, setShowHint] = useState(false)
   const hintId = useId()
@@ -413,14 +424,13 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
     setResults(rs)
     const allOk = rs.length > 0 && rs.every((r) => r.ok)
     if (allOk) {
-      onPass()
-      s.addAudit('PASS', `Exercise passed: "${block.title}" — all ${rs.length} automated check(s) green. ✓`)
+      markExercisePass(exKey(lessonId, blockIdx))
+      addAudit('PASS', `Exercise passed: "${block.title}" — all ${rs.length} automated check(s) green. ✓`)
     } else {
       const fails = rs.filter((r) => !r.ok).length
-      s.addAudit(fails === rs.length && rs.length > 0 ? 'FAIL' : 'WARN', `Exercise "${block.title}": ${fails}/${rs.length} check(s) failing.`)
+      addAudit(fails === rs.length && rs.length > 0 ? 'FAIL' : 'WARN', `Exercise "${block.title}": ${fails}/${rs.length} check(s) failing.`)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [block, lessonId])
+  }, [block, lessonId, blockIdx, markExercisePass, addAudit])
 
   // Ctrl+Enter / F5 inside THIS editor triggers verification — but only this
   // exercise: a lesson page hosts several editors, and an unscoped listener
@@ -448,7 +458,7 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
         </div>
       )}
       <div className="mt-3">
-        <CodeEditor value={code} onChange={(v) => { setCode(v); s.setDraft(draftKey, v) }} height={220} sourceId={sourceId} />
+        <CodeEditor value={code} onChange={(v) => { setCode(v); setDraft(draftKey, v) }} height={220} sourceId={sourceId} />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button onClick={run} className="rounded-lg bg-emerald-700 min-h-11 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-800">
@@ -460,13 +470,13 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
           </button>
         )}
         <button
-          onClick={() => { setCode(block.solution); s.setDraft(draftKey, block.solution); setResults(null) }}
+          onClick={() => { setCode(block.solution); setDraft(draftKey, block.solution); setResults(null) }}
           className="rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-400 hover:text-slate-200"
         >
           Load solution
         </button>
         <button
-          onClick={() => { setCode(block.starter); s.setDraft(draftKey, block.starter); setResults(null) }}
+          onClick={() => { setCode(block.starter); setDraft(draftKey, block.starter); setResults(null) }}
           className="flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-400 hover:text-slate-200"
         >
           <RotateCcw className="h-3.5 w-3.5" /> Reset
@@ -498,29 +508,34 @@ function ExerciseBlockView({ lessonId, blockIdx, block, passed, onPass }: {
       )}
     </section>
   )
-}
+})
 
 /* ---------- main runner ---------- */
 
 export default function LessonRunner({ lesson }: { lesson: Lesson }) {
-  const s = useStore()
+  const nav = useNav()
+  const p = useProgress()
   const track = TRACK_META.find((t) => t.id === lesson.track)
 
   // lesson progress: quizzes answered correctly + drills passed + exercises passed
-  const quizBlocks = lesson.blocks.filter((b) => b.kind === 'quiz')
-  const drillBlocks = lesson.blocks.filter((b) => b.kind === 'drill')
-  const exBlocks = lesson.blocks.filter((b) => b.kind === 'exercise')
-  const totalInteractive = quizBlocks.length + drillBlocks.length + exBlocks.length
-
-  const qStats = quizBlocks.map((b) => {
-    const realIdx = lesson.blocks.indexOf(b)
-    const st = s.quizStats[quizKey(lesson.id, realIdx)]
-    return (st?.correct ?? 0) > 0
-  })
-  const dStats = drillBlocks.map((b) => !!s.drillPass[drillKey(lesson.id, lesson.blocks.indexOf(b))])
-  const eStats = exBlocks.map((b) => !!s.exercisePass[exKey(lesson.id, lesson.blocks.indexOf(b))])
-  const passedCount = qStats.filter(Boolean).length + dStats.filter(Boolean).length + eStats.filter(Boolean).length
-  const pct = totalInteractive === 0 ? 0 : Math.round((passedCount / totalInteractive) * 100)
+  const { pct, passedByKey } = useMemo(() => {
+    let passed = 0
+    let total = 0
+    const byKey = new Map<string, boolean>()
+    lesson.blocks.forEach((b, i) => {
+      if (b.kind === 'quiz') {
+        const ok = (p.quizStats[quizKey(lesson.id, i)]?.correct ?? 0) > 0
+        byKey.set(`quiz:${i}`, ok); total++; if (ok) passed++
+      } else if (b.kind === 'drill') {
+        const ok = !!p.drillPass[drillKey(lesson.id, i)]
+        byKey.set(`drill:${i}`, ok); total++; if (ok) passed++
+      } else if (b.kind === 'exercise') {
+        const ok = !!p.exercisePass[exKey(lesson.id, i)]
+        byKey.set(`exercise:${i}`, ok); total++; if (ok) passed++
+      }
+    })
+    return { pct: total === 0 ? 0 : Math.round((passed / total) * 100), passedByKey: byKey }
+  }, [lesson, p.quizStats, p.drillPass, p.exercisePass])
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -560,43 +575,40 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
         {lesson.blocks.map((block, i) => {
           if (block.kind === 'text') return <MiniMarkdown key={i} md={block.md} />
           if (block.kind === 'quiz') {
-            const realIdx = lesson.blocks.indexOf(block)
             return (
               <QuizBlockView
                 key={i}
                 lessonId={lesson.id}
-                blockIdx={realIdx}
+                blockIdx={i}
                 block={block}
-                onAnswered={(correct) => s.recordQuizAnswer(quizKey(lesson.id, realIdx), correct)}
+                recordQuizAnswer={p.recordQuizAnswer}
               />
             )
           }
           if (block.kind === 'drill') {
-            const realIdx = lesson.blocks.indexOf(block)
             return (
               <DrillBlockView
                 key={i}
                 lessonId={lesson.id}
-                blockIdx={realIdx}
+                blockIdx={i}
                 block={block}
-                passed={!!s.drillPass[drillKey(lesson.id, realIdx)]}
-                onPass={() => s.markDrillPass(drillKey(lesson.id, realIdx))}
+                passed={!!passedByKey.get(`drill:${i}`)}
+                markDrillPass={p.markDrillPass}
               />
             )
           }
           if (block.kind === 'flashcards') {
-            return <FlashBlockView key={i} lessonId={lesson.id} blockIdx={i} block={block} />
+            return <FlashBlockView key={i} lessonId={lesson.id} blockIdx={i} block={block} gradeFlash={p.gradeFlash} />
           }
           if (block.kind === 'exercise') {
-            const realIdx = lesson.blocks.indexOf(block)
             return (
               <ExerciseBlockView
                 key={i}
                 lessonId={lesson.id}
-                blockIdx={realIdx}
+                blockIdx={i}
                 block={block}
-                passed={!!s.exercisePass[exKey(lesson.id, realIdx)]}
-                onPass={() => s.markExercisePass(exKey(lesson.id, realIdx))}
+                passed={!!passedByKey.get(`exercise:${i}`)}
+                markExercisePass={p.markExercisePass}
               />
             )
           }
@@ -612,7 +624,7 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
               if (!next) return null
               return (
                 <button
-                  onClick={() => s.openItem(next.key)}
+                  onClick={() => nav.openItem(next.key)}
                   className="mt-3 inline-flex items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
                 >
                   {next.kind === 'lesson' ? 'Continue to next lesson' : `Next: ${next.kindLabel} — ${next.title}`}
@@ -634,8 +646,8 @@ export default function LessonRunner({ lesson }: { lesson: Lesson }) {
  * lab, a lab's "Next" can be the next lesson. That's the learn→apply→build
  * spine made literal in the UI.
  */
-function LessonNav({ lesson }: { lesson: Lesson }) {
-  const s = useStore()
+const LessonNav = memo(function LessonNav({ lesson }: { lesson: Lesson }) {
+  const nav = useNav()
   const track = TRACK_META.find((t) => t.id === lesson.track)
   const key = `lesson:${lesson.id}`
   const prev = itemByKey(prevKey(key))
@@ -648,7 +660,7 @@ function LessonNav({ lesson }: { lesson: Lesson }) {
       <span className="flex shrink-0 items-center gap-2">
         {prev && (
           <button
-            onClick={() => s.openItem(prev.key)}
+            onClick={() => nav.openItem(prev.key)}
             className="flex items-center gap-1 rounded-md border border-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-300 hover:text-cyan-300"
             title={prev.title}
           >
@@ -657,7 +669,7 @@ function LessonNav({ lesson }: { lesson: Lesson }) {
         )}
         {next && (
           <button
-            onClick={() => s.openItem(next.key)}
+            onClick={() => nav.openItem(next.key)}
             className="flex max-w-[240px] items-center gap-1 rounded-md border border-cyan-700/60 bg-cyan-500/10 px-2 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/20"
             title={next.title}
           >
@@ -668,4 +680,4 @@ function LessonNav({ lesson }: { lesson: Lesson }) {
       </span>
     </div>
   )
-}
+})

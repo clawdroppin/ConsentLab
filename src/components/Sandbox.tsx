@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { useOverlay } from '../hooks/useOverlay'
 import { Globe, ShieldOff, Cookie, ShoppingCart, Star, RotateCcw, FileText } from 'lucide-react'
-import { useStore } from '../store'
+import { useDraft, useSandbox } from '../store'
 import { LABS } from '../content/labs'
 
 const PRODUCTS = [
@@ -11,7 +11,8 @@ const PRODUCTS = [
 ]
 
 export default function Sandbox() {
-  const s = useStore()
+  const s = useSandbox()
+  const lab2Draft = useDraft('lab2')
   const [prefsOpen, setPrefsOpen] = useState(false)
   const prefsRef = useOverlay<HTMLDivElement>(prefsOpen, () => setPrefsOpen(false))
 
@@ -20,10 +21,9 @@ export default function Sandbox() {
   // never changes which starter renders when Lab 2 exists.
   const lab2 = LABS.find((l) => l.index === 2) ?? LABS[0]
   const bannerHtml = useMemo(() => {
-    const draft = s.drafts['lab2']
-    if (draft && draft.trim()) return draft
+    if (lab2Draft && lab2Draft.trim()) return lab2Draft
     return lab2?.starter ?? ''
-  }, [s.drafts['lab2'], lab2?.starter])
+  }, [lab2Draft, lab2?.starter])
 
   const gpcHonored = s.gpc
 

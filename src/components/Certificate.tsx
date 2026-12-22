@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Award, Download, Lock } from 'lucide-react'
-import { useStore } from '../store'
+import { useProgress } from '../store'
 import { LABS } from '../content/labs'
 import { PROJECTS } from '../content/projects'
 
@@ -63,7 +63,7 @@ function drawCertificate(name: string, dateStr: string): string {
 }
 
 export default function Certificate() {
-  const s = useStore()
+  const s = useProgress()
   const allDone = s.labsDone.filter(Boolean).length === LABS.length && s.projectsDone.filter(Boolean).length === PROJECTS.length
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [downloaded, setDownloaded] = useState(false)

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RotateCcw, Check, X, Brain, ListChecks, Flame, CalendarClock, PenLine, Timer } from 'lucide-react'
-import { useStore } from '../store'
+import { useProgress } from '../store'
 import { FLASHCARDS, QUIZ } from '../content/review'
 import { conceptStatsFromLessons, lessonFlashcardItems, lessonQuizItems } from '../content/lessonIndex'
 
@@ -44,7 +44,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export default function ReviewView() {
-  const s = useStore()
+  const s = useProgress()
   const [mode, setMode] = useState<Mode>('cards')
   const [topic, setTopic] = useState<string>('All')
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -127,7 +127,7 @@ export default function ReviewView() {
 /* ------------------------------------------------------------------ */
 
 function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) => void }) {
-  const s = useStore()
+  const s = useProgress()
   const [idx, setIdx] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [session, setSession] = useState<string[] | null>(null) // active due-session card ids
@@ -310,7 +310,7 @@ function drillMatch(input: string, expected: string): boolean {
 type DrillItem = { id: string; topic: string; prompt: string; answer: string; why?: string; kind: 'quiz' | 'card' }
 
 function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string) => void }) {
-  const s = useStore()
+  const s = useProgress()
   const inputId = useId()
   const [deck, setDeck] = useState<DrillItem[]>(() => buildDrillDeck('All', s.visitedLessons))
   const [idx, setIdx] = useState(0)
@@ -459,7 +459,7 @@ function buildExamPool(): ExamQ[] {
 }
 
 function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
-  const s = useStore()
+  const s = useProgress()
   const [phase, setPhase] = useState<'setup' | 'running' | 'done'>('setup')
   const [qs, setQs] = useState<ExamQ[]>([])
   const [answers, setAnswers] = useState<(number | null)[]>([])
@@ -642,7 +642,7 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
 /* ------------------------------------------------------------------ */
 
 function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
-  const s = useStore()
+  const s = useProgress()
   const [idx, setIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState(0)

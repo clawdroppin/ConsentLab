@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { CheckCircle2, XCircle, Brain } from 'lucide-react'
-import { useStore } from '../store'
+import { useProgress } from '../store'
 
 /* ------------------------------------------------------------------ */
 /* Inline checkpoint — it-quest style retrieval practice interleaved     */
@@ -16,7 +16,7 @@ export interface CheckpointQ {
 }
 
 export default function Checkpoint({ labId, topic, questions }: { labId: string; topic: string; questions: CheckpointQ[] }) {
-  const s = useStore()
+  const s = useProgress()
   const [idx, setIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState(0)

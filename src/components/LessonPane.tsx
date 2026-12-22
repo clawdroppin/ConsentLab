@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import type { CheckResult, LabDef, ProjectDef, TaskProps } from '../types'
 import CodeEditor from './CodeEditor'
-import { useStore } from '../store'
+import { useDraft, useNav, useProgress, useSetDraft } from '../store'
 import { LABS } from '../content/labs'
 import { PROJECTS, _ProjectTaskComponents } from '../content/projects'
 import { prevKey, nextKey, itemByKey } from '../content/curriculum'
@@ -16,10 +16,14 @@ interface Props {
 }
 
 export default function LessonPane({ kind, def }: Props) {
-  const s = useStore()
+  const nav = useNav()
+  const p = useProgress()
+  const setDraft = useSetDraft()
   const id = def.id
-  const done = kind === 'lab' ? s.labsDone[def.index - 1] : s.projectsDone[def.index - 1]
-  const draft = s.drafts[id] ?? def.starter
+  const done = kind === 'lab' ? p.labsDone[def.index - 1] : p.projectsDone[def.index - 1]
+  // Only this lab/project's draft re-renders this pane; typing in another
+  // editor (or in a lesson exercise) leaves it alone.
+  const draft = useDraft(id) ?? def.starter
   const myKey = `${kind}:${def.index}`
   const prevItem = itemByKey(prevKey(myKey))
   const nextItem = itemByKey(nextKey(myKey))
@@ -64,8 +68,8 @@ export default function LessonPane({ kind, def }: Props) {
     setResults(r)
     const allOk = r.length > 0 && r.every((c) => c.ok)
     if (allOk) {
-      if (kind === 'lab') s.completeLab(def.index)
-      else s.completeProject(def.index)
+      if (kind === 'lab') p.completeLab(def.index)
+      else p.completeProject(def.index)
       setJustCompleted(true)
     }
   }
@@ -102,7 +106,7 @@ export default function LessonPane({ kind, def }: Props) {
         <span className="ml-auto flex items-center gap-2">
           {prevItem && (
             <button
-              onClick={() => s.openItem(prevItem.key)}
+              onClick={() => nav.openItem(prevItem.key)}
               className="flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-[11.5px] font-semibold text-slate-400 hover:text-cyan-300"
               title={prevItem.title}
             >
@@ -111,7 +115,7 @@ export default function LessonPane({ kind, def }: Props) {
           )}
           {nextItem && (
             <button
-              onClick={() => s.openItem(nextItem.key)}
+              onClick={() => nav.openItem(nextItem.key)}
               className="flex max-w-[45vw] items-center gap-1 rounded-md bg-slate-800 px-3 py-1.5 text-[12px] font-semibold text-slate-200 hover:bg-slate-700 sm:max-w-[320px]"
               title={nextItem.title}
             >
@@ -149,8 +153,8 @@ export default function LessonPane({ kind, def }: Props) {
           <PlayCircle className="h-4 w-4 text-cyan-400" />
           <h2 className="text-[13px] font-bold uppercase tracking-wider text-slate-300">Interactive task</h2>
         </div>
-        {TaskComponent ? <TaskComponent draft={draft} setDraft={(v) => s.setDraft(id, v)} /> : (
-          <CodeEditor value={draft} onChange={(v) => s.setDraft(id, v)} height={300} />
+        {TaskComponent ? <TaskComponent draft={draft} setDraft={(v) => setDraft(id, v)} /> : (
+          <CodeEditor value={draft} onChange={(v) => setDraft(id, v)} height={300} />
         )}
       </section>
 
@@ -172,14 +176,14 @@ export default function LessonPane({ kind, def }: Props) {
           <Lightbulb className="h-4 w-4" /> {hintTier > 0 ? 'Hide Hint' : 'Show Hint'}
         </button>
         <button
-          onClick={() => { s.setDraft(id, def.starter); setResults(null) }}
+          onClick={() => { setDraft(id, def.starter); setResults(null) }}
           className="flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-[13px] font-semibold text-slate-300 hover:border-slate-500"
         >
           <RotateCcw className="h-4 w-4" /> Reset
         </button>
         {done && (
           <button
-            onClick={() => { s.setDraft(id, def.solution); setResults(null) }}
+            onClick={() => { setDraft(id, def.solution); setResults(null) }}
             className="flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-[13px] font-semibold text-slate-400 hover:border-cyan-500/50 hover:text-cyan-300"
           >
             <Sparkles className="h-4 w-4" /> Load reference solution
@@ -255,7 +259,7 @@ export default function LessonPane({ kind, def }: Props) {
           </div>
           {nextItem && (
             <button
-              onClick={() => s.openItem(nextItem.key)}
+              onClick={() => nav.openItem(nextItem.key)}
               className="mt-3 inline-flex max-w-full items-center gap-1 rounded-md bg-emerald-700 min-h-11 px-4 py-1.5 text-[13px] font-bold text-white hover:bg-emerald-800"
             >
               <span className="min-w-0 truncate">{nextItem.kind === 'lesson' ? 'Continue to lesson' : `Continue to ${nextItem.kindLabel}`} — {nextItem.title}</span> <ChevronRight className="h-4 w-4 shrink-0" />
