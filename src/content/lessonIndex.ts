@@ -4,6 +4,19 @@ import { parseLesson, type Lesson, type Track } from './lessonFormat'
  * Lesson index — every .md under src/content/lessons/<track>/ is imported
  * raw at build time and parsed into structured blocks. Adding a lesson is
  * literally dropping a new MD file in the right folder.
+ *
+ * EAGER on purpose (P5-02 decision, measured 2026-12-22): the 31 lessons
+ * (507,361 bytes raw) are parsed synchronously at load because many
+ * consumers need the whole corpus at render time, not just the lesson on
+ * screen — Sidebar/Home progress and completion, curriculum validation,
+ * store totals (TOTAL_EXERCISES/QUIZZES/DRILLS), and the review bridges
+ * (lessonQuizItems / lessonFlashcardItems) all aggregate over every
+ * lesson. Navigation is state-based (no router), so per-lesson lazy
+ * loading would buy a smaller first paint only by adding loading states
+ * and async guards to all of those, while progress denominators still
+ * need the full set. The lever that actually cut initial load is
+ * deferring CodeMirror (see vite.config.ts); lesson content stays eager
+ * so the app works offline from file:// with zero fetch failures.
  */
 const rawFiles = import.meta.glob('./lessons/**/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
