@@ -9,6 +9,15 @@
 @@text
 The banner you built works on a static page. Now make it survive the three production realities that break naive implementations: client-side routing, page-weight budgets, and users who cannot see or click your beautiful banner.
 
+## Prerequisites
+- Required: eng1 (promotion and the fired-set) and eng2 (persisted consent state).
+- Optional: eng3 (Consent Mode, for the Google half of an SPA's route-change hits).
+
+## Why it matters
+In a naive SPA the banner component is mounted on route A; navigate to `/checkout` and a fresh component re-reads (or resets) consent, so a denied analytics tracker fires on the new route even though the user never granted it. The same class of bug lets a CMP that fails to load leave trackers unblocked, and a banner a keyboard user cannot operate produces consent that was never validly given. All three failures are invisible until you navigate, break the script, or tab through the banner.
+
+**Named misconceptions.** "A route change is a reload, so state resets" — wrong: client-side navigation keeps the store; only the DOM re-renders. "Fail-closed means the site breaks" — wrong: the site stays usable, only non-essential tracking is silent. "A close X and a big font make it accessible" — wrong: without focus trapping, labelled toggles and AA contrast, the choice is not an unambiguous action by that user.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -109,7 +118,7 @@ In an SPA, a user consents to analytics on route A, then navigates to route B. W
 - Consent resets on every route change
 - The banner reappears on B
 - Analytics cookies are route-scoped
-? Consent lives in app state, not the DOM. Route changes are virtual pageviews gated by the persisted consent object.
+? The consent store persists across routes, and a virtual pageview on B fires only because analytics consent is granted. "Consent resets on every route change" describes the naive DOM-stored implementation — the bug this lesson fixes. "The banner reappears on B" would be a re-prompt loop, not state persistence. "Analytics cookies are route-scoped" confuses cookie scope with consent scope: consent is global to the store, not per-route.
 
 @@quiz
 Why should a CMP fail closed when its own script fails to load?
@@ -117,7 +126,7 @@ Why should a CMP fail closed when its own script fails to load?
 - Because the browser will block the page anyway
 - To save bandwidth
 - Because CSP requires it
-? Fail-closed = absence of consent defaults to blocking everything. Usability of the site itself is preserved; tracking is silent.
+? With no consent, nothing non-essential may fire, while the site itself stays usable. "The browser will block the page anyway" is false — without your fail-closed default, trackers load. "To save bandwidth" reverses the priority: bandwidth is a side effect, not the reason. "Because CSP requires it" invents a CSP mandate; fail-closed is a consent-state decision, not a header rule.
 
 @@quiz
 Which a11y failure simultaneously breaks consent validity?
@@ -125,13 +134,13 @@ Which a11y failure simultaneously breaks consent validity?
 - The banner uses 20px font
 - The banner has a close X button
 - The banner is bottom-anchored
-? If the user cannot express an unambiguous affirmative action, the consent is not validly obtained — a11y failure IS a legal failure.
+? A screen-reader user who cannot operate the toggle-based banner cannot give an unambiguous affirmative action, so the consent itself is invalid — an a11y failure is a legal failure. "The banner uses 20px font" mistakes font size for operability; large text can still be untrappable. "The banner has a close X button" is not a failure by itself; the question is whether choices are operable and announced. "The banner is bottom-anchored" confuses placement with accessibility.
 
 @@drill
 List the three Core Web Vitals metrics a consent banner can damage (hint: the big three of 2026).
 = LCP, CLS, INP
 = largest contentful paint, cumulative layout shift, interaction to next paint
-? LCP (render-blocking CMP), CLS (overlay shifts layout), INP (heavy JS on interaction).
+? The big three are LCP (a render-blocking CMP delays the largest paint), CLS (a late-popping overlay shifts layout), and INP (heavy consent JS delays the next paint after an interaction). Naming only two, or substituting FID or TTI for INP, fails the stem: those are retired/superseded metrics, and the banner's damage runs through exactly these three.
 
 @@flashcards
 Fail-closed :: CMP script failed → nothing non-essential fires; site stays usable
@@ -142,6 +151,30 @@ CLS :: layout shift from a late-popping overlay — reserve space or fixed bar
 prefers-reduced-motion :: honor it for banner slide-ins
 Hydration flash :: banner visible to already-consented users — read state pre-paint
 Test matrix :: region × GPC × visit-type × a11y = the production QA plan
+
+@@text
+## Worked example — audit a banner that fails exactly two checks
+
+Trace the capstone audit on a banner that looks fine in a mouse test. The first exercise isolates only the contrast boundary; the worked example shows why one passing check never proves the banner.
+
+```javascript
+function auditBannerA11y(banner) {
+  const issues = [];
+  if (!banner.focusTrapped) issues.push("focus not trapped");
+  if (!banner.focusRestored) issues.push("focus not restored");
+  if (!banner.rejectIsButton) issues.push("reject not a button");
+  if (!banner.togglesLabeled) issues.push("unlabeled toggle");
+  if (banner.contrastRatio < 4.5) issues.push("low contrast");
+  if (banner.autoFocusAccept) issues.push("auto-focus on accept");
+  return { pass: issues.length === 0, issues };
+}
+const banner = { focusTrapped: true, focusRestored: true, rejectIsButton: true, togglesLabeled: true, contrastRatio: 3.9, autoFocusAccept: true };
+console.log(auditBannerA11y(banner));
+// Trace: four checks pass silently. Two fail -> { pass: false, issues: ["low contrast", "auto-focus on accept"] }.
+// 3.9 is below the 4.5 AA floor; auto-focus on Accept announces the choice after steering the user to it.
+```
+
+Consequence: `pass` is true only when `issues` is empty — a single failure fails the audit. The final exercise below adds the SPA race this static audit cannot see: consent changing mid-navigation.
 
 @@exercise Warm-up: Does this contrast pass AA?
 WCAG AA requires a contrast ratio of at least 4.5:1 for normal text. Write `meetsAA(ratio)` that returns `true` when `ratio >= 4.5`, `false` otherwise.
@@ -155,7 +188,9 @@ check(meetsAA(4.5), true, "exactly 4.5 passes (boundary is inclusive)");
 check(meetsAA(4.49), false, "4.49 fails");
 check(meetsAA(1), false, "1:1 (invisible text) fails");
 @@hint
-One comparison: `ratio >= 4.5`. The boundary case (exactly 4.5) is a classic off-by-one trap.
+Tier 1 — concept: AA is a floor, not a target — text at or above the floor passes, text below it does not.
+Tier 2 — approach: decide whether the ratio reaches the floor, treating a ratio exactly on the floor as reaching it.
+Tier 3 — code: `return ratio >= 4.5;` — the boundary test (exactly 4.5) is what catches a `>`.
 @@solution
 function meetsAA(ratio) {
   return ratio >= 4.5;
@@ -171,7 +206,9 @@ check(passes([]), true, "no issues = pass");
 check(passes(["low contrast"]), false, "one issue = fail");
 check(passes(["a", "b", "c"]), false, "many issues = fail");
 @@hint
-`issues.length === 0`. The capstone applies this exact reduction after collecting six possible issues.
+Tier 1 — concept: an audit passes only when nothing was found wrong; any issue at all fails it.
+Tier 2 — approach: reduce the collected issue list to a single pass/fail decision by checking whether it holds anything.
+Tier 3 — code: `return issues.length === 0;` — the capstone applies this exact reduction after collecting six possible issues.
 @@solution
 function passes(issues) {
   return issues.length === 0;
@@ -194,7 +231,9 @@ check(res.issues.includes('low contrast'), true, "contrast issue");
 check(res.issues.includes('auto-focus on accept'), true, "autofocus issue");
 check(auditBannerA11y({ ...good, contrastRatio: 4.5 }).pass, true, "4.5 passes (AA boundary)");
 @@hint
-Push exact strings conditionally; pass = issues.length === 0. Contrast boundary is >= 4.5.
+Tier 1 — concept: each checklist item is independent — a banner can fail one check and pass the rest, and any single failure fails the audit.
+Tier 2 — approach: walk the six properties in the order given, record the exact issue string for each failing one, and only then decide pass/fail from whether anything was recorded; treat the contrast floor as inclusive.
+Tier 3 — code: push the exact strings conditionally, e.g. `if (!banner.focusTrapped) issues.push('focus not trapped');`, `if (banner.contrastRatio < 4.5) issues.push('low contrast');`, then `return { pass: issues.length === 0, issues };`.
 @@solution
 function auditBannerA11y(banner) {
   const issues = [];
@@ -206,3 +245,49 @@ function auditBannerA11y(banner) {
   if (banner.autoFocusAccept) issues.push('auto-focus on accept');
   return { pass: issues.length === 0, issues };
 }
+
+@@exercise Debug the SPA route-change race
+A naive SPA bridge reads consent from the banner component on every render, so re-rendering the same route re-fires the pageview, and a route change during the Accept click reads stale consent. Write `processRouteChange(session, route)` where `session` is `{ analytics: boolean, lastRoute: string | null, fired: string[] }` and the result is `{ emit: boolean, session: <new session> }`. Rules: `emit` is true only when `session.analytics === true` (strict) and `route !== session.lastRoute`; the returned session always records `lastRoute: route` and appends `route` to `fired` only when emitting. Never mutate the input session or its `fired` array.
+@@starter
+function processRouteChange(session, route) {
+  throw new Error("TODO: processRouteChange");
+}
+@@tests
+const denied = { analytics: false, lastRoute: null, fired: [] };
+const r1 = processRouteChange(denied, "/cart");
+check(r1.emit, false, "denied analytics: no pageview on first navigation");
+check(r1.session.lastRoute, "/cart", "route is recorded even when denied, so a later grant on the same route does not retro-fire");
+check(r1.session.fired, [], "nothing fired while denied");
+const granted = { analytics: true, lastRoute: "/cart", fired: [] };
+check(processRouteChange(granted, "/cart").emit, false, "re-render of the same route does not double-count");
+const r3 = processRouteChange({ analytics: true, lastRoute: "/cart", fired: [] }, "/checkout");
+check(r3.emit, true, "new route with consent emits");
+check(r3.session.fired, ["/checkout"], "fired history records the emitted route");
+check(processRouteChange({ analytics: "yes", lastRoute: null, fired: [] }, "/x").emit, false, "truthy string is not consent");
+check(granted.fired, [], "input session not mutated");
+check(granted.lastRoute, "/cart", "input lastRoute not mutated");
+@@hint
+Tier 1 — concept: a route change is an event that happens once, and consent is a property of the session, not of the component that happens to be mounted.
+Tier 2 — approach: decide emission from two independent facts — whether analytics is explicitly consented and whether this route is genuinely new compared with the last recorded route — then always record the route, appending to the history only when emitting, and build a fresh session.
+Tier 3 — code: `const emit = session.analytics === true && route !== session.lastRoute; return { emit, session: { analytics: session.analytics, lastRoute: route, fired: emit ? [...session.fired, route] : [...session.fired] } };`.
+@@solution
+function processRouteChange(session, route) {
+  const emit = session.analytics === true && route !== session.lastRoute;
+  return {
+    emit,
+    session: {
+      analytics: session.analytics,
+      lastRoute: route,
+      fired: emit ? [...session.fired, route] : [...session.fired],
+    },
+  };
+}
+
+
+@@text
+## Try it, then eng5 and Lab 12
+
+There is no lab immediately after this lesson. Next is **eng5 (GTM integration)**, then **Lab 12 — CMP Architecture & Performance**, which grades the SPA-awareness, CLS-reservation and cleanup properties this lesson names.
+
+Sandbox check (exploratory, not credited): set the region to **US · Opt-out** and toggle **GPC = true**. Expected: marketing tags flip to BLOCKED and the "GPC Signal Honored" badge appears — consent state outliving a UI change, in miniature. Keyboard-check the banner itself: focus should move into the dialog, trap, and return to the trigger on close.
+

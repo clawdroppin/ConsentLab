@@ -9,6 +9,15 @@
 @@text
 Consent Mode v2 is Google's protocol for making Google tags (gtag.js, Google Ads, GA4, Floodlight) respect consent *without* blocking the script download. It is a signal layer, not a legal requirement in itself: whether a given Google property must use it is a Google-policy question (check the current Google documentation for your property), and this course teaches the default-denied baseline for EEA/UK traffic as its house convention. With the signals set, denied tags fall back to cookieless pings and modeled conversions rather than firing with storage.
 
+## Prerequisites
+- Required: eng1 (prior blocking for non-Google tags) and eng2 (the consent receipt this dispatcher translates).
+- Optional: law1 (why EEA/UK traffic defaults to denied). Google's current Consent Mode documentation is the external authority — see the Sources footer.
+
+## Why it matters
+If no `default` is dispatched before gtag.js loads, Google tags fall back to browser-default behaviour and can set cookies before any consent. In Lab 7's sandbox wiring that leak is visible as Google traffic in the Audit Log with no preceding default. The default-denied line is load-bearing because it is the only thing standing between page load and pre-consent cookie writes.
+
+**Named misconceptions.** "Consent Mode replaces prior blocking" — wrong: it governs Google's *signals*; non-Google trackers still need eng1's blocking, and even Google tags are safer behind it. "`ad_user_data` follows `marketing`" — wrong: sending user-provided data to Google is its own decision in this lesson's mapping. "Revocation means deleting the cookie" — wrong: revocation is a fresh `update` back to denied through the same code path, plus local cleanup.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -36,7 +45,7 @@ console.log(Object.keys(defaultDenied).length, "signals, all denied");
 **3. Partial consent maps category booleans onto four signals — with `ad_user_data` kept distinct.** In this scenario, `ad_storage` and `ad_personalization` follow `marketing`, `analytics_storage` follows `analytics`, and `ad_user_data` follows its own `adUserData` choice (sending user-provided data such as an email for enhanced conversions is a separate purpose, not implied by a marketing toggle). This two-plus-one shorthand is a *teaching convention for this scenario only* — real CMPs map each signal from its own purpose decision, and a site may grant `marketing` while denying `ad_user_data`:
 
 ```javascript
-const map = (b) => (b ? "granted" : "denied");
+const map = (b) => (b === true ? "granted" : "denied");
 const partial = { analytics: true, marketing: false, adUserData: false };
 const payload = {
   ad_storage: map(partial.marketing),
@@ -124,7 +133,7 @@ If you never set a default, tags may fire with browser-default behavior — whic
 
 ## Revocation is a first-class event
 
-Withdrawing consent is not "delete cookies" — it is an `update` back to `denied` plus local state cleanup. Google tags then stop setting cookies and (for GA4) fall back to cookieless pings / modeled data. Your persistent preferences trigger (Lab 's floating icon) must dispatch the same `update` path as the banner, so there is exactly **one** code path that mutates consent — the single-source-of-truth rule.
+Withdrawing consent is not "delete cookies" — it is an `update` back to `denied` plus local state cleanup. Google tags then stop setting cookies and (for GA4) fall back to cookieless pings / modeled data. Your persistent preferences trigger (Lab 7's floating icon) must dispatch the same `update` path as the banner, so there is exactly **one** code path that mutates consent — the single-source-of-truth rule.
 
 ## Interaction with your blocking layer
 
@@ -132,7 +141,7 @@ Consent Mode does NOT replace prior blocking for *non-Google* trackers. The full
 1. Banner state → consent object (your schema).
 2. Your loader promotes non-Google tags (text/plain pattern).
 3. Consent Mode `update` handles Google properties.
-4. GPC check (Lab ) can force everything to denied regardless of UI.
+4. GPC check (Lab 6) can force everything to denied regardless of UI.
 5. Audit log records every transition with timestamps.
 
 ## Testing Consent Mode without Google
@@ -145,7 +154,7 @@ What is the required default consent state for Google tags before any user actio
 - All four granted
 - Only ad_storage denied
 - No default needed if the banner blocks the script
-? Default-denied is the load-bearing line of Consent Mode v2; without it Google tags may set cookies pre-consent.
+? All four must be denied before any tag loads, or Google tags may set cookies pre-consent. "All four granted" inverts the opt-in baseline. "Only ad_storage denied" leaves analytics and user-data signals open — a partial default is not a default. "No default needed if the banner blocks the script" confuses eng1 blocking (code) with the Consent Mode signal layer; the two are complementary, not substitutes.
 
 @@quiz
 What does wait_for_update: 500 do?
@@ -153,7 +162,7 @@ What does wait_for_update: 500 do?
 - Delays page load by 500ms
 - Sets a cookie expiry
 - Throttles gtag calls
-? It's a grace window for returning users whose persisted consent arrives slightly after tag initialization.
+? `wait_for_update` buys the banner time to read persisted consent and fire an `update` before tags act. "Delays page load by 500ms" mistakes a tag-initialisation grace window for a page-load delay. "Sets a cookie expiry" confuses it with `Max-Age`. "Throttles gtag calls" invents a rate-limit role it does not have.
 
 @@quiz
 A user revokes consent after having granted it. The correct engineering response is:
@@ -161,13 +170,13 @@ A user revokes consent after having granted it. The correct engineering response
 - Only delete the cookie
 - Only hide the banner
 - Reload the page and hope
-? Revocation is a state transition like any other: one code path, logged, dispatched to Google and to your loader.
+? Revocation is an `update` back to denied through the same single code path as granting, plus local state cleanup. "Only delete the cookie" leaves the signal granted, so Google keeps treating the user as opted in. "Only hide the banner" changes the UI, not the consent state. "Reload the page and hope" is not a mechanism — state must be dispatched, not wished away.
 
 @@drill
 Write the gtag call (object form) that sets all four Consent Mode v2 signals to denied as the page default.
 = gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
 = gtag('consent','default',{ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'})
-? The four signals, all denied, via the 'default' consent command.
+? The default command sets all four signals to denied before any tag fires. Omitting one signal leaves it at browser default (the failure this drill tests); using `update` instead of `default` is the wrong command for the pre-action baseline; granting any signal in a default is the inverted baseline. The two accepted answers differ only in whitespace.
 
 @@flashcards
 ad_storage :: Consent Mode signal — advertising cookies (Ads/DoubleClick)
@@ -178,6 +187,26 @@ default denied :: the pre-consent baseline; set before any tag fires
 wait_for_update :: ms grace window for persisted-consent updates on return visits
 update command :: gtag('consent','update',{...}) — the grant/revoke dispatch
 Cookieless ping :: GA4 fallback when analytics_storage is denied — modeled, not identified
+
+@@text
+## Worked example — a split decision that must stay split
+
+The load-bearing fact changed from runnable block 3: the user grants `marketing` but *withholds* `adUserData`. A dispatcher that copies the marketing flag onto every ad signal would send user data Google was never told it may receive.
+
+```javascript
+const toSignal = (b) => (b === true ? "granted" : "denied");
+const decision = { analytics: true, marketing: true, adUserData: false };
+const payload = {
+  ad_storage: toSignal(decision.marketing),           // granted
+  analytics_storage: toSignal(decision.analytics),    // granted
+  ad_personalization: toSignal(decision.marketing),   // granted
+  ad_user_data: toSignal(decision.adUserData),        // denied — NOT copied from marketing
+};
+console.log(payload);
+// Trace: three grants, one denial. The denial is the decision the user actually made.
+```
+
+Consequence: the first exercise isolates just the boolean-to-string mapping. The capstone exercise keeps `ad_user_data` on its own input; the final exercise below audits *ordering* — a correct payload dispatched after a tag load still leaks.
 
 @@exercise Warm-up: Map a boolean to a signal
 Consent Mode signals are the strings `'granted'` and `'denied'` — never booleans. Write `toSignal(granted)` that returns `'granted'` when the input is exactly `true`, and `'denied'` otherwise.
@@ -191,7 +220,9 @@ check(toSignal(false), "denied", "false maps to denied");
 check(toSignal(undefined), "denied", "missing consent denies (fail-closed)");
 check(toSignal(0), "denied", "falsy denies");
 @@hint
-`granted === true ? "granted" : "denied"` — or a ternary on `granted === true`. Fail-closed means anything not-true is denied.
+Tier 1 — concept: Google's wire format is strings, not booleans, and anything that is not an explicit approval must fail closed.
+Tier 2 — approach: split on whether the input is exactly an approval; every other value (denial, missing, falsy, truthy-but-not-an-approval) takes the same denied branch.
+Tier 3 — code: `return granted === true ? "granted" : "denied";` — the strict test is what makes the fail-closed branch cover `undefined` and `0`.
 @@solution
 function toSignal(granted) {
   return granted === true ? "granted" : "denied";
@@ -210,7 +241,9 @@ check(p.ad_user_data, "denied", "ad_user_data denied");
 check(p.ad_personalization, "denied", "ad_personalization denied");
 check(Object.keys(p).length, 4, "exactly four signals");
 @@hint
-Return an object literal with all four keys set to the string `'denied'`. The capstone reuses this shape for every action.
+Tier 1 — concept: the pre-consent baseline must deny every signal Google can act on, not just the ones you remember.
+Tier 2 — approach: enumerate the four signals from the lesson and give each the same denied state, then count the keys to catch a forgotten one.
+Tier 3 — code: `return { ad_storage: "denied", analytics_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" };` — the capstone reuses this shape for every action.
 @@solution
 function defaultDeniedPayload() {
   return { ad_storage: "denied", analytics_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" };
@@ -239,10 +272,12 @@ const split = consentModeUpdate({ analytics: false, marketing: true, adUserData:
 check(split[2].ad_storage, 'granted', "split marketing granted");
 check(split[2].ad_user_data, 'denied', "split ad_user_data distinct from marketing");
 @@hint
-Build a payload object with a helper that maps boolean → 'granted'/'denied', then return the triple.
+Tier 1 — concept: one dispatcher must serve accept, reject, partial and revocation actions without inventing a second code path.
+Tier 2 — approach: split on the action shape first — the two all-or-nothing actions, then the per-category object — and map each decision onto its own signal(s), keeping `ad_user_data` on its own input rather than copying the marketing decision.
+Tier 3 — code: build `payload` per branch with a `map = (b) => (b === true ? 'granted' : 'denied')` helper, then `return ['consent', 'update', payload];`.
 @@solution
 function consentModeUpdate(action) {
-  const map = (b) => (b ? 'granted' : 'denied');
+  const map = (b) => (b === true ? 'granted' : 'denied');
   let payload;
   if (action === 'accept-all') {
     payload = { ad_storage: 'granted', analytics_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted' };
@@ -258,6 +293,45 @@ function consentModeUpdate(action) {
   }
   return ['consent', 'update', payload];
 }
+
+@@exercise Debug the dispatch order
+A correct payload dispatched in the wrong order still leaks: if a Google tag loads before the `default` is dispatched, it falls back to browser defaults, and an `update` before any `default` has no baseline to update. Write `auditDispatch(sequence)` where `sequence` is an array of `{ kind: "default" | "load" | "update" }` in dispatch order. Return an array of violation strings, in the order encountered: `"default-after-load"` when a load occurs before the first default; `"update-before-default"` when an update occurs before the first default; `"double-default"` when a second default occurs. A well-formed sequence (default, then loads and updates, including a revocation update) returns `[]`.
+@@starter
+function auditDispatch(sequence) {
+  throw new Error("TODO: auditDispatch");
+}
+@@tests
+check(auditDispatch([{ kind: "default" }, { kind: "load" }, { kind: "update" }, { kind: "update" }]), [], "default first, then loads and a revocation update: no violations");
+check(auditDispatch([{ kind: "load" }, { kind: "default" }]), ["default-after-load"], "load before default leaks pre-consent — the default must be first");
+check(auditDispatch([{ kind: "update" }, { kind: "default" }]), ["update-before-default"], "update with no baseline to update");
+check(auditDispatch([{ kind: "default" }, { kind: "default" }]), ["double-default"], "a second default resets the baseline");
+check(auditDispatch([{ kind: "load" }, { kind: "update" }, { kind: "default" }]), ["default-after-load", "update-before-default"], "violations reported in encounter order");
+@@hint
+Tier 1 — concept: Consent Mode is a sequence, not a set of payloads — the baseline must exist before anything that acts on it.
+Tier 2 — approach: walk the sequence once, remembering whether a default has been seen yet; judge each load and update against that fact, and flag a default that repeats.
+Tier 3 — code: track `let seenDefault = false;` and push the matching string when `kind === "load" && !seenDefault`, `kind === "update" && !seenDefault`, or `kind === "default" && seenDefault` (otherwise set `seenDefault = true`).
+@@solution
+function auditDispatch(sequence) {
+  const violations = [];
+  let seenDefault = false;
+  for (const step of sequence) {
+    if (step.kind === "load" && !seenDefault) violations.push("default-after-load");
+    else if (step.kind === "update" && !seenDefault) violations.push("update-before-default");
+    else if (step.kind === "default") {
+      if (seenDefault) violations.push("double-default");
+      else seenDefault = true;
+    }
+  }
+  return violations;
+}
+
+
+@@text
+## Try it, then Lab 7
+
+Next: **Lab 7 — Google Consent Mode v2 & Revocation** wires a dispatcher like this lesson's capstone into the sandbox's Accept/Reject buttons and asserts the Audit Log traffic.
+
+Sandbox check (exploratory, not credited): set the region to **EU/EEA · Opt-in** and open the Audit Log before deciding. Expected: the baseline is denied (cookieless behaviour) until you accept; revoking dispatches denied again through the same path — a dispatch-order audit like the final exercise would flag any load before the default.
 
 @@text
 ## Sources & check date
