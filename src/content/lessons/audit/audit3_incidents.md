@@ -7,6 +7,40 @@
 - Analyse cookie walls under the freely-given test, flagging the EDPB/CNIL parity formulation as unverified where this lesson says so.
 
 @@text
+## Prerequisites
+
+- Required: **audit2** (DPA breach SLAs and the ROPA/DPIA you assess from) and **law2** (Arts. 33–34 thresholds and the DSAR clock).
+- Optional: **audit1** (evidence discipline — a breach decision without a record fails the same way a finding without a HAR does).
+- Forward link: **audit4** turns incident evidence into a portfolio artifact; **Project 4** caps the track.
+
+## Why it matters
+
+A rogue tag exfiltrates data at 09:00 and your team learns at 11:00. "Still investigating" does not stop the 72-hour clock — it runs from awareness — and waiting for certainty before notifying the authority is how a containable incident becomes a late-notification finding. Likewise, a free site that hard-blocks content until consent has not offered a choice; it has priced refusal at the whole service. Both failures are judgment failures dressed as process: the exercises below make you derive *who* must be told and *whether* consent is freely given from facts, not from a lookup table.
+
+## Worked example: one breach, two different clocks
+
+Run this trace. The same breach produces different duties for the authority and for data subjects, and phased notification is what makes the deadline survivable while facts are still emerging.
+
+```javascript
+const breach = { awareAt: 1_726_400_000_000, risk: "high", factsKnown: false };
+function breachPlan(b) {
+  const notifyAuthority = b.risk !== "unlikely";      // Art. 33 default
+  const notifySubjects = b.risk === "high";           // Art. 34, higher threshold
+  return {
+    notifyAuthority,
+    notifySubjects,
+    deadlineHours: notifyAuthority ? 72 : null,       // from awareness, not discovery of the cause
+    phased: notifyAuthority && b.factsKnown !== true, // notify what you know, then supplement
+    recordDecision: true,                             // even a no-notify call is documented
+  };
+}
+console.log(JSON.stringify(breachPlan(breach)));
+// -> {"notifyAuthority":true,"notifySubjects":true,"deadlineHours":72,"phased":true,"recordDecision":true}
+```
+
+The first exercise below changes `risk` to `"unlikely"` and `factsKnown` to `true` — the authority and phased flags must change with them, while `recordDecision` must not.
+
+@@text
 Compliance isn't a launch checklist — it's an operating discipline. This lesson covers the three situations where a CMP engineer gets pulled into legal fire drills: data breaches, data subject requests, and cookie walls.
 
 ## Learn it by running it
@@ -149,8 +183,8 @@ Objection (Art 21) :: legitimate-interests processing must honor objection ≈ o
 Incident drill :: quarterly simulate-breach runbook — hours vs weeks response
 Retention enforcement :: delete on schedule — makes DSAR a query, not investigation
 
-@@exercise Warm-up: SLA hours by region
-EU GDPR gives 30 days (720 hours) to answer a DSAR; CCPA gives 45 days (1080 hours). This is a routing simplification: the real EU rule is one month, extendable by two months for complex or numerous requests with timely notice, and verification must be proportionate. Write `slaHours(region)` that returns `720` when `region === 'EU'` and `1080` for anything else (including `'US'` and unknown regions).
+@@exercise Warm-up: SLA hours by region — and unknown regions fail closed
+EU GDPR gives 30 days (720 hours) to answer a DSAR; CCPA gives 45 days (1080 hours). This is a routing simplification: the real EU rule is one month, extendable by two months for complex or numerous requests with timely notice, and verification must be proportionate. Write `slaHours(region)` that returns `720` for `'EU'`, `1080` for `'US'`, and `null` for **any other value** — an unknown region must be flagged for legal review, never silently given a US clock.
 @@starter
 function slaHours(region) {
   throw new Error("TODO: implement slaHours");
@@ -158,41 +192,54 @@ function slaHours(region) {
 @@tests
 check(slaHours('EU'), 720, "EU 720h");
 check(slaHours('US'), 1080, "US 1080h");
-check(slaHours('XX'), 1080, "unknown region falls back");
-check(slaHours(undefined), 1080, "missing region falls back");
+check(slaHours('XX'), null, "unknown region fails closed, not a silent US fallback");
+check(slaHours(undefined), null, "missing region fails closed");
+check(slaHours('eu'), null, "lowercase 'eu' is not the EU code — do not coerce");
 @@hint
-A ternary: `region === 'EU' ? 720 : 1080`.
+Tier 1 - concept: a deadline you cannot justify is worse than no deadline — unknown input should surface, not default.
+Tier 2 - approach: test the two known codes explicitly and return null for everything else.
+Tier 3 - code: `if (region === "EU") return 720; if (region === "US") return 1080; return null;`
 @@solution
 function slaHours(region) {
-  return region === "EU" ? 720 : 1080;
+  if (region === "EU") return 720;
+  if (region === "US") return 1080;
+  return null;
 }
-@@exercise Warm-up: Routes for a request type
-The DSAR router maps request types to step lists. Write `routesForType(type)` that returns the step array for `'access'`, `'erase'`, `'optout'`, or `'complaint'` (use the exact routes from the capstone description) and an empty array `[]` for unknown/missing types — never throw.
+@@exercise Plan a breach: authority vs. subjects, phased or not?
+Write `breachPlan(breach)` where `breach` is `{ risk: 'high'|'risk'|'unlikely', factsKnown: boolean }` (missing → treat as not known). Return `{ notifyAuthority, notifySubjects, deadlineHours, phased, recordDecision }`:
+- `notifyAuthority` is `true` unless `risk === 'unlikely'` (Art. 33 default; the exception is a documented risk judgment, not a default).
+- `notifySubjects` is `true` only when `risk === 'high'` (Art. 34, the higher threshold).
+- `deadlineHours` is `72` when notifying the authority, else `null`. The clock runs from awareness, not from finishing the investigation.
+- `phased` is `true` only when notifying the authority and `factsKnown !== true` (Art. 33(3): notify what you know, then supplement).
+- `recordDecision` is always `true` — even a decision *not* to notify is documented.
 @@starter
-function routesForType(type) {
-  throw new Error("TODO: implement routesForType");
+function breachPlan(breach) {
+  throw new Error("TODO: breachPlan");
 }
 @@tests
-check(JSON.stringify(routesForType('access')), JSON.stringify(['identity-verify', 'consent-export', 'ropa-lookup']), "access routes");
-check(JSON.stringify(routesForType('erase')), JSON.stringify(['identity-verify', 'delete-records', 'notify-vendors']), "erase routes");
-check(JSON.stringify(routesForType('optout')), JSON.stringify(['apply-12-month', 'block-marketing']), "optout routes");
-check(JSON.stringify(routesForType('complaint')), JSON.stringify(['legal-review', 'dpa-check']), "complaint routes");
-check(JSON.stringify(routesForType('nonsense')), JSON.stringify([]), "unknown type");
-check(JSON.stringify(routesForType(undefined)), JSON.stringify([]), "missing type");
+check(JSON.stringify(breachPlan({ risk: "high", factsKnown: false })), JSON.stringify({ notifyAuthority: true, notifySubjects: true, deadlineHours: 72, phased: true, recordDecision: true }), "high risk, facts emerging: both duties, phased 72h");
+check(JSON.stringify(breachPlan({ risk: "high", factsKnown: true })), JSON.stringify({ notifyAuthority: true, notifySubjects: true, deadlineHours: 72, phased: false, recordDecision: true }), "high risk, facts known: not phased");
+check(JSON.stringify(breachPlan({ risk: "risk", factsKnown: true })), JSON.stringify({ notifyAuthority: true, notifySubjects: false, deadlineHours: 72, phased: false, recordDecision: true }), "risk but not high: authority only");
+check(JSON.stringify(breachPlan({ risk: "unlikely", factsKnown: true })), JSON.stringify({ notifyAuthority: false, notifySubjects: false, deadlineHours: null, phased: false, recordDecision: true }), "unlikely risk: no notification, but decision still recorded");
+check(JSON.stringify(breachPlan({})), JSON.stringify({ notifyAuthority: true, notifySubjects: false, deadlineHours: 72, phased: true, recordDecision: true }), "missing facts fail toward notifying, phased");
 @@hint
-A lookup object plus `routesByType[type] || []`.
+Tier 1 - concept: the two notifications have different thresholds, and the clock starts at awareness.
+Tier 2 - approach: derive authority and subjects from risk first, then deadline and phased from those results plus factsKnown.
+Tier 3 - code: `const notifyAuthority = b.risk !== "unlikely";` then `phased: notifyAuthority && b.factsKnown !== true`.
 @@solution
-function routesForType(type) {
-  const routesByType = {
-    access: ["identity-verify", "consent-export", "ropa-lookup"],
-    erase: ["identity-verify", "delete-records", "notify-vendors"],
-    optout: ["apply-12-month", "block-marketing"],
-    complaint: ["legal-review", "dpa-check"],
+function breachPlan(breach) {
+  const notifyAuthority = breach.risk !== "unlikely";
+  const notifySubjects = breach.risk === "high";
+  return {
+    notifyAuthority,
+    notifySubjects,
+    deadlineHours: notifyAuthority ? 72 : null,
+    phased: notifyAuthority && breach.factsKnown !== true,
+    recordDecision: true,
   };
-  return routesByType[type] || [];
 }
 @@exercise Write a DSAR router
-Write `routeDsar(request)` returning `{ route: string[], slaHours: number }`. `request` = `{ type: 'access'|'erase'|'optout'|'complaint', region: 'EU'|'US' }`. Routes: `access` → `['identity-verify', 'consent-export', 'ropa-lookup']`; `erase` → `['identity-verify', 'delete-records', 'notify-vendors']`; `optout` → `['apply-12-month', 'block-marketing']`; `complaint` → `['legal-review', 'dpa-check']`. SLA hours: EU requests → 30 days = 720 hours; US (CCPA) → 45 days = 1080 hours. Complaints always add 'legal-review' first regardless of region.
+Write `routeDsar(request)` returning `{ route: string[], slaHours: number|null }`. `request` = `{ type: 'access'|'erase'|'optout'|'complaint', region: 'EU'|'US' }`. Routes: `access` → `['identity-verify', 'consent-export', 'ropa-lookup']`; `erase` → `['identity-verify', 'delete-records', 'notify-vendors']`; `optout` → `['apply-12-month', 'block-marketing']`; `complaint` → `['legal-review', 'dpa-check']`. SLA hours: EU → 720; US → 1080; any other region → `null` (route `[]`, needs legal review). Complaints always start with `'legal-review'`. Unknown types route `[]`.
 @@starter
 function routeDsar(request) {
   throw new Error("TODO: routeDsar");
@@ -202,12 +249,16 @@ const acc = routeDsar({ type: 'access', region: 'EU' });
 check(acc.route[0], 'identity-verify', "access starts with verify");
 check(acc.slaHours, 720, "EU 720h");
 check(routeDsar({ type: 'erase', region: 'US' }).slaHours, 1080, "US 1080h");
-check(routeDsar({ type: 'optout', region: 'US' }).route.includes('apply-12-month'), true, "optout 12-month");
+check(routeDsar({ type: 'optout', region: 'US' }).route.includes('apply-12-month'), true, "optout 12-month re-ask window, not consent expiry");
 const comp = routeDsar({ type: 'complaint', region: 'EU' });
 check(comp.route[0], 'legal-review', "complaint legal first");
 check(comp.route.includes('dpa-check'), true, "complaint dpa-check");
+check(JSON.stringify(routeDsar({ type: 'access', region: 'XX' })), JSON.stringify({ route: [], slaHours: null }), "unknown region fails closed");
+check(JSON.stringify(routeDsar({ type: 'nonsense', region: 'EU' })), JSON.stringify({ route: [], slaHours: 720 }), "unknown type: no route, but the regional clock is still known");
 @@hint
-Map type → routes, region → slaHours; prepend legal-review for complaints.
+Tier 1 - concept: routing is a lookup plus a deadline, and unknown input must fail closed in both halves.
+Tier 2 - approach: map type to routes (empty for unknown), map region to hours (null for unknown), and keep the complaint's legal-review-first shape.
+Tier 3 - code: reuse the `slaHours` shape above: `if (request.region === "EU") 720 else if ("US") 1080 else null`, then `routesByType[request.type] || []`.
 @@solution
 function routeDsar(request) {
   const routesByType = {
@@ -216,10 +267,45 @@ function routeDsar(request) {
     optout: ['apply-12-month', 'block-marketing'],
     complaint: ['legal-review', 'dpa-check'],
   };
-  const slaHours = request.region === 'EU' ? 720 : 1080;
-  const route = routesByType[request.type] || [];
-  return { route, slaHours };
+  const slaHours = request.region === 'EU' ? 720 : request.region === 'US' ? 1080 : null;
+  if (slaHours === null) return { route: [], slaHours: null };
+  return { route: routesByType[request.type] || [], slaHours };
 }
+@@exercise Is consent on this wall freely given?
+A wall is freely given only if refusal is genuinely free. Write `freelyGiven(wall)` where `wall` is `{ blocksContent: boolean, hasAlternative: boolean, alternativeCost: 'free'|'proportionate'|'extortionate', hiddenReject: boolean }` and return `{ freelyGiven: boolean, reason: string }`. Rules:
+- If `hiddenReject` is `true` → not freely given, reason `'reject hidden'`.
+- If `blocksContent` is `true`, consent is freely given only when there is a genuine alternative: `hasAlternative === true` and `alternativeCost !== 'extortionate'`. No alternative → reason `'refusal costs the service'`; an extortionate price → reason `'alternative not genuine'`.
+- If content is not blocked (soft wall) and reject is not hidden → freely given, reason `'refusal is free'`.
+@@starter
+function freelyGiven(wall) {
+  throw new Error("TODO: freelyGiven");
+}
+@@tests
+check(JSON.stringify(freelyGiven({ blocksContent: true, hasAlternative: false, alternativeCost: "free", hiddenReject: false })), JSON.stringify({ freelyGiven: false, reason: "refusal costs the service" }), "hard wall, no alternative: refusal costs the service");
+check(JSON.stringify(freelyGiven({ blocksContent: true, hasAlternative: true, alternativeCost: "proportionate", hiddenReject: false })), JSON.stringify({ freelyGiven: true, reason: "refusal is free" }), "consent-or-pay with a proportionate price: genuine alternative");
+check(JSON.stringify(freelyGiven({ blocksContent: true, hasAlternative: true, alternativeCost: "extortionate", hiddenReject: false })), JSON.stringify({ freelyGiven: false, reason: "alternative not genuine" }), "extortionate price is not a genuine alternative");
+check(JSON.stringify(freelyGiven({ blocksContent: false, hasAlternative: false, alternativeCost: "free", hiddenReject: true })), JSON.stringify({ freelyGiven: false, reason: "reject hidden" }), "hidden reject fails even on a soft wall");
+check(JSON.stringify(freelyGiven({ blocksContent: false, hasAlternative: false, alternativeCost: "free", hiddenReject: false })), JSON.stringify({ freelyGiven: true, reason: "refusal is free" }), "soft wall with visible reject: freely given");
+@@hint
+Tier 1 - concept: the test is what refusal costs the user, not whether a button technically exists.
+Tier 2 - approach: check the hidden-reject failure first, then judge hard walls by whether the alternative is genuine, then fall through to the soft-wall case.
+Tier 3 - code: `if (wall.hiddenReject === true) return { freelyGiven: false, reason: "reject hidden" };` then `if (wall.blocksContent === true && !(wall.hasAlternative === true && wall.alternativeCost !== "extortionate")) ...`
+@@solution
+function freelyGiven(wall) {
+  if (wall.hiddenReject === true) return { freelyGiven: false, reason: "reject hidden" };
+  if (wall.blocksContent === true) {
+    if (wall.hasAlternative === true && wall.alternativeCost !== "extortionate") {
+      return { freelyGiven: true, reason: "refusal is free" };
+    }
+    return { freelyGiven: false, reason: wall.hasAlternative === true ? "alternative not genuine" : "refusal costs the service" };
+  }
+  return { freelyGiven: true, reason: "refusal is free" };
+}
+
+@@text
+## Try it, then audit4
+
+Next: **audit4_career** turns exactly this incident-and-DSAR evidence into a portfolio audit report — the artifact interviewers grade. Sandbox check (exploratory, not credited): set the region to **EU/EEA · Opt-in**, then toggle **GPC on**; expected: GPC changes nothing in the EU branch — a reminder that the 72-hour and DSAR clocks are EU duties, while GPC is a US signal.
 
 @@text
 ## Sources & check date

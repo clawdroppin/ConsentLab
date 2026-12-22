@@ -8,6 +8,36 @@
 
 
 @@text
+## Prerequisites
+
+- Required: **japan1** (個人情報 classification and purpose limits) and **japan2** (when a cookie ID is related information vs. personal data).
+- Optional: **japan3** (why moving *personal* data abroad needs consent — this lesson is the processed-form escape hatch).
+- Forward link: **japan5** slots these forms into the `decide()` branch; **Lab 14** grades it.
+
+## Why it matters
+
+Masking a name column feels like anonymisation. It is not: if the handler kept the deletion key and can re-join the rows, the dataset is 仮名加工情報 at best — internal use only, and selling it is an Article 41 violation. The reverse error is just as common: treating every pseudonymized dataset as raw personal data and re-consenting everyone for an internal purpose change that 仮名加工情報 permits by publicisation alone. Both mistakes come from judging the *label* ("anonymous", "pseudonymized") instead of the processing facts and the conditions. The exercises below grade the facts.
+
+## Worked example: same rows, two processing intents
+
+Run this trace. The only difference between the two datasets is *how* they were processed and what was protected afterwards.
+
+```javascript
+function assessWorked(d) {
+  const processedProperly =
+    d.intent === "create-anonymized" &&
+    d.deletedIdentifiers && d.deletedIdCodes && d.deletedLinkingCodes && d.deletedUnusualValues;
+  const canProvide =
+    processedProperly && d.securityControlOverDeleted && d.itemsPublicized && d.provisionDisclosure;
+  return { processedProperly, canProvide, reason: canProvide ? "Art. 43 conditions met" : "conditions unmet — internal only or reprocess" };
+}
+console.log("masked name only:", assessWorked({ intent: "security-mask", deletedIdentifiers: true, deletedIdCodes: false, deletedLinkingCodes: false, deletedUnusualValues: false, securityControlOverDeleted: false, itemsPublicized: false, provisionDisclosure: false }));
+console.log("rule-34 processing:", assessWorked({ intent: "create-anonymized", deletedIdentifiers: true, deletedIdCodes: true, deletedLinkingCodes: true, deletedUnusualValues: true, securityControlOverDeleted: true, itemsPublicized: true, provisionDisclosure: true }));
+```
+
+The second exercise generalises this: it adds the handler bans (re-identification, acquiring the deleted data) on top of the processing and provision conditions.
+
+@@text
 Japan's 2020 rewrite added two special "processed information" categories that solve a real business problem: *how do we use and share user data without re-asking consent for everything?* They are **匿名加工情報** (anonymously processed information) and **仮名加工情報** (pseudonymously processed information). They are easy to confuse and the difference decides what you can ship externally versus what must stay inside. Get this right and you unlock data reuse; get it wrong and you either over-block your data team or commit an Article 41/43 violation.
 
 @@text
@@ -64,7 +94,7 @@ A company wants to SELL a customer-behavior dataset to a third party. Which form
 - 仮名加工情報 (pseudonymously processed information)
 - Raw 個人情報 with a privacy-policy update
 - Any form, as long as names are removed
-? Article 41(6)/42(1) forbid providing 仮名加工情報 to third parties for their own use (委託/共同利用/事業承継 excepted). For processed-form data, only 匿名加工情報 (Art. 43) can move externally — and only with item publication + explicit disclosure to the recipient. Raw 個人情報 can also move externally, but only with consent or another Art. 27 exception.
+? Article 41(6)/42(1) forbid providing 仮名加工情報 to third parties for their own use (委託/共同利用/事業承継 excepted). For processed-form data, only 匿名加工情報 (Art. 43) can move externally — and only with item publication + explicit disclosure to the recipient. 仮名加工情報 is the internal form, however well masked; raw 個人情報 with a privacy-policy update alone has no basis (it needs consent or another Art. 27 exception); and "names removed" describes masking, not rule-34 anonymisation.
 
 @@quiz
 What does 仮名加工情報 uniquely unlock that raw 個人情報 does not?
@@ -72,7 +102,7 @@ What does 仮名加工情報 uniquely unlock that raw 個人情報 does not?
 - Free third-party provision
 - Contacting users by phone for marketing
 - Avoiding all security obligations
-? Art. 41 lifts the purpose-change restriction for internal use — publicize the new purpose, no re-consent. The 41(4)/(9) paragraph split was unverified in the 2026-12-21 re-check, so cite Art. 41 generally until confirmed against the PPC consolidated text. That is the trade: internal flexibility in exchange for no external provision + no re-identification + no contacting the individual.
+? Art. 41 lifts the purpose-change restriction for internal use — publicize the new purpose, no re-consent. The 41(4)/(9) paragraph split was unverified in the 2026-12-21 re-check, so cite Art. 41 generally until confirmed against the PPC consolidated text. "Free third-party provision" inverts the trade; "contacting users" and "avoiding all security obligations" name prohibitions and surviving duties — the freedom is internal repurposing only, bought with no external provision, no re-identification, and no contacting the individual.
 
 @@quiz
 A team "anonymized" a dataset by masking the name column as a security measure. Is it 匿名加工情報?
@@ -80,7 +110,7 @@ A team "anonymized" a dataset by masking the name column as a security measure. 
 - Yes — any masking makes it anonymous
 - Yes — as long as names are gone
 - Only if the data is also encrypted
-? PPC Q&A: 匿名加工情報 requires deliberate processing per the standards (delete identifiers, 個人識別符号, linking codes, unusual values). Masking for security ≠ 匿名加工情報.
+? PPC Q&A: 匿名加工情報 requires deliberate processing per the standards (delete identifiers, 個人識別符号, linking codes, unusual values). Masking for security ≠ 匿名加工情報 — "any masking" and "names gone" describe the same shortcut, and encryption protects data in transit/at rest; it does not delete identifiers or make the original unrestorable.
 
 @@quiz
 Under 仮名加工情報 rules, which action is FORBIDDEN?
@@ -88,7 +118,7 @@ Under 仮名加工情報 rules, which action is FORBIDDEN?
 - Internal analysis
 - Publicizing the new purpose of use
 - Deleting the data when no longer needed
-? 仮名加工情報 forbids third-party provision, re-identification, and contacting the individual. Internal analysis (with publicized purpose) is exactly what it permits.
+? 仮名加工情報 forbids third-party provision, re-identification, and contacting the individual. Internal analysis (with publicized purpose) is exactly what it permits — so are publicizing the new purpose and deleting data no longer needed. The correct option lists all three prohibitions; an option naming only one of them understates the price of the internal freedom.
 
 @@drill
 List the obligations attached to handling 匿名加工情報.
@@ -97,7 +127,7 @@ List the obligations attached to handling 匿名加工情報.
 = publish the items contained (Art. 43(3))
 = on provision, publicize items/method and tell the recipient it is 匿名加工情報 (Art. 43(4))
 = no re-identification (Art. 43(5)/45)
-? Any four of these. The core: process properly, protect the key, publicize items, disclose on provision, never re-identify.
+? Any four of these. The core: process properly, protect the key, publicize items, disclose on provision, never re-identify. Naming only the definition (irreversible, non-identifying) misses the *conditions* that make external provision lawful — a dataset can be non-identifying in practice and still not be provision-ready.
 
 @@drill
 State the trade-off of 仮名加工情報 (one freedom, three prohibitions).
@@ -105,7 +135,7 @@ State the trade-off of 仮名加工情報 (one freedom, three prohibitions).
 = Prohibition 1: no third-party provision (except 委託/共同利用/事業承継)
 = Prohibition 2: no re-identification
 = Prohibition 3: no contacting the individual
-? Internal flexibility (purpose change) is bought with external silence (no provision, no re-ID, no contact). "外に出すなら匿名加工、社内だけなら仮名加工."
+? Internal flexibility (purpose change) is bought with external silence (no provision, no re-ID, no contact). "外に出すなら匿名加工、社内だけなら仮名加工." A drill answer that lists only the freedom, or that treats consent as curing a provision, misses the point: the bans are absolute except the 委託/共同利用/事業承継 carve-outs, and consent does not reopen them.
 
 @@flashcards
 匿名加工情報 (anonymously processed info) :: info processed so individuals CANNOT be identified AND the original CANNOT be restored (Art. 2(6)). Not 個人情報 → can be provided/sold WITHOUT consent, with conditions (Arts. 43–46).
@@ -134,8 +164,13 @@ check(routeData({ goal: "external", data: "raw" }).allowed, false, "raw external
 check(routeData({ goal: "internal", data: "raw", purposeChange: true }).allowed, false, "raw internal with purpose change blocked (Art. 17(2))");
 check(routeData({ goal: "internal", data: "pseudonymized", purposeChange: true }).allowed, true, "pseudonymized internal with purpose change OK (Art. 41(9))");
 check(routeData({ goal: "internal", data: "raw" }).allowed, true, "raw internal within original purpose OK");
+check(routeData({ goal: "external", data: "anonymized" }).basis.includes("Art. 43(4)"), true, "anonymized external basis cites the Art. 43(4) publication/disclosure duty");
+check(routeData({ goal: "external", data: "pseudonymized" }).basis.includes("Art. 41(6)"), true, "pseudonymized external basis cites the Art. 41(6) prohibition");
+check(routeData({ goal: "internal", data: "pseudonymized", purposeChange: true }).basis.includes("Art. 41"), true, "pseudonymized internal basis cites Art. 41");
 @@hint
-Branch on `goal` first. External: anonymized=true, pseudonymized=false, raw=hasConsent. Internal: raw depends on `!purposeChange`, pseudonymized/anonymized always true. Return `{ allowed, basis }` — the test only reads `.allowed`, so put your reasoning in `basis`.
+Tier 1 - concept: the form decides the route — anonymized may move out, pseudonymized may only be repurposed inside, raw needs consent to leave and purpose discipline inside.
+Tier 2 - approach: branch on `goal` first; external tests data form (raw needs `hasConsent`), internal tests purpose change only for raw.
+Tier 3 - code: `if (intent.goal === "external") { if (intent.data === "anonymized") return { allowed: true, basis: "...(Art. 43(4))" }; if (intent.data === "pseudonymized") return { allowed: false, basis: "...(Art. 41(6))" }; ... }`
 @@solution
 function routeData(intent) {
   if (intent.goal === "external") {
@@ -154,6 +189,59 @@ function routeData(intent) {
   if (intent.data === "pseudonymized") return { allowed: true, basis: "仮名加工情報: ideal for internal analysis, purpose change by publicizing (Art. 41(9))" };
   return { allowed: true, basis: "匿名加工情報: fine internally too" };
 }
+
+@@exercise Is this dataset actually 匿名加工情報 — and may it be provided?
+`routeData` trusted the form label. Now grade the facts. Write `assessAnonymized(d)` where `d` is:
+
+```javascript
+{ intent: 'create-anonymized'|'security-mask'|'other',
+  deletedIdentifiers, deletedIdCodes, deletedLinkingCodes, deletedUnusualValues,
+  securityControlOverDeleted, itemsPublicized, provisionDisclosure,
+  reidentificationAttempted, acquiredDeletedInfo, providing: boolean }
+```
+
+(booleans, missing → false.) Return `{ qualifies, canProvide, reasons }`:
+- `qualifies` is true only when `intent === 'create-anonymized'` **and** all four deletions are true. Otherwise `qualifies` is false and `reasons` includes `'not processed as 匿名加工情報'`.
+- `canProvide` is true only when `qualifies` **and** `securityControlOverDeleted` **and** `itemsPublicized` **and** (`!providing` **or** `provisionDisclosure`) **and** `!reidentificationAttempted` **and** `!acquiredDeletedInfo`. Each unmet condition adds one reason: `'deleted information not security-controlled'`, `'items not publicized'`, `'provision disclosure missing'`, `'re-identification attempted'`, or `'deleted information acquired'`.
+- `reasons` is `[]` only when `canProvide` is true. Order: processing first, then security, publication, provision disclosure, re-identification, acquisition.
+@@starter
+function assessAnonymized(d) {
+  throw new Error("TODO: implement assessAnonymized");
+}
+@@tests
+const ready = { intent: "create-anonymized", deletedIdentifiers: true, deletedIdCodes: true, deletedLinkingCodes: true, deletedUnusualValues: true, securityControlOverDeleted: true, itemsPublicized: true, provisionDisclosure: true, reidentificationAttempted: false, acquiredDeletedInfo: false, providing: true };
+check(JSON.stringify(assessAnonymized(ready)), JSON.stringify({ qualifies: true, canProvide: true, reasons: [] }), "all Art. 43 conditions met: may be provided");
+check(JSON.stringify(assessAnonymized({ ...ready, intent: "security-mask" })), JSON.stringify({ qualifies: false, canProvide: false, reasons: ["not processed as 匿名加工情報"] }), "masking for security is not anonymisation, however complete the deletions");
+check(JSON.stringify(assessAnonymized({ ...ready, deletedUnusualValues: false })), JSON.stringify({ qualifies: false, canProvide: false, reasons: ["not processed as 匿名加工情報"] }), "unusual values retained: not rule-34 processing");
+check(JSON.stringify(assessAnonymized({ ...ready, securityControlOverDeleted: false })), JSON.stringify({ qualifies: true, canProvide: false, reasons: ["deleted information not security-controlled"] }), "qualifies as a form, but provision is unsafe without key security");
+check(JSON.stringify(assessAnonymized({ ...ready, provisionDisclosure: false })), JSON.stringify({ qualifies: true, canProvide: false, reasons: ["provision disclosure missing"] }), "providing without telling the recipient it is 匿名加工情報 fails Art. 43(4)");
+check(JSON.stringify(assessAnonymized({ ...ready, reidentificationAttempted: true })), JSON.stringify({ qualifies: true, canProvide: false, reasons: ["re-identification attempted"] }), "re-identification attempt bars provision");
+check(JSON.stringify(assessAnonymized({ ...ready, providing: false, provisionDisclosure: false })), JSON.stringify({ qualifies: true, canProvide: true, reasons: [] }), "internal handling needs no Art. 43(4) provision disclosure");
+@@hint
+Tier 1 - concept: qualifying (rule-34 processing) and being provision-ready (security, publication, disclosure, no re-identification) are separate judgments.
+Tier 2 - approach: test the intent plus four deletions first; then collect provision reasons in order, gating the disclosure reason on `providing`.
+Tier 3 - code: `const qualifies = d.intent === "create-anonymized" && d.deletedIdentifiers && d.deletedIdCodes && d.deletedLinkingCodes && d.deletedUnusualValues;` then push reasons with `if (providing && !d.provisionDisclosure) reasons.push("provision disclosure missing");`.
+@@solution
+function assessAnonymized(d) {
+  const reasons = [];
+  const qualifies = d.intent === "create-anonymized" &&
+    d.deletedIdentifiers === true && d.deletedIdCodes === true &&
+    d.deletedLinkingCodes === true && d.deletedUnusualValues === true;
+  if (!qualifies) reasons.push("not processed as 匿名加工情報");
+  if (qualifies) {
+    if (d.securityControlOverDeleted !== true) reasons.push("deleted information not security-controlled");
+    if (d.itemsPublicized !== true) reasons.push("items not publicized");
+    if (d.providing === true && d.provisionDisclosure !== true) reasons.push("provision disclosure missing");
+    if (d.reidentificationAttempted === true) reasons.push("re-identification attempted");
+    if (d.acquiredDeletedInfo === true) reasons.push("deleted information acquired");
+  }
+  return { qualifies, canProvide: reasons.length === 0, reasons };
+}
+
+@@text
+## Try it, then japan5
+
+Next: **japan5_japan_aware_cmp** puts the 5-row decision table (sensitive → matching → cross-border → external send → allow) into `decide()` — where the form judgments above become branches. Sandbox check (exploratory, not credited): in **🇯🇵 JP · Notice**, enable **Art. 31 matching**; expected: the marketing tag consent-gates while GA keeps firing under notice — form and trigger, not a blanket block.
 
 @@text
 ## まとめ (Summary — 日本語)
