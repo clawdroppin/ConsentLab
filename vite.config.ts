@@ -15,15 +15,21 @@ export default defineConfig({
     watch: { ignored: ['**/release/**', '**/dist/**'] },
   },
   build: {
-    // The app chunk (~759kB, measured 2026-12-21 Windows/CRLF build)
-    // intentionally carries ALL curriculum content
-    // (31 lessons as ?raw imports, labs, projects, review bank) — eager so
-    // progress denominators resolve at load and the app works offline.
+    // Bundle strategy, decided P5-02 (measured 2026-12-22, Windows/CRLF):
+    // the index chunk (845.59 kB / 264.25 kB gzip, up from 843.28 / 263.43
+    // before) intentionally carries ALL curriculum content (31 lessons as
+    // ?raw imports, labs, projects, review bank) — eager, see the rationale
+    // in src/content/lessonIndex.ts. CodeMirror is the one lazy lever: it is
+    // dynamically imported by CodeEditor only when an editor first mounts,
+    // so its 516.57 kB / 173.84 kB gzip chunk is no longer modulepreload-ed
+    // on initial load. Initial JS is therefore 1,015.53 kB / 318.00 kB gzip
+    // (was 1,517.41 / 487.62 — down 501.88 kB / 169.62 kB gzip, -33%).
     // Vendor families are split below; this limit just silences the
-    // informational warning for the content chunk (760: the bundle
-    // measures ~10kB larger with CRLF line endings in the raw-imported
-    // lesson markdown — e.g. local Windows builds vs the LF checkout in CI).
-    chunkSizeWarningLimit: 760,
+    // informational warning for the content chunk. 860 sits just above the
+    // measured 845.59 kB index chunk (CRLF builds measure ~10 kB larger
+    // than the LF checkout CI builds); re-measure and raise it only when
+    // the index chunk genuinely grows past it.
+    chunkSizeWarningLimit: 860,
     rollupOptions: {
       output: {
         // Split the heavy vendor families out of the app chunk so the initial
