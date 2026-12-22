@@ -36,6 +36,11 @@ jobs:
         run: |
           npm run build
           npx electron-builder ${{ matrix.args }} --publish never
+      # P6-03: dist/index.html must use ./-relative asset paths (file://
+      # and Pages subpath safe). `npm run build` already runs this check;
+      # keep the explicit step so a build-script change cannot drop it.
+      - name: Check dist/index.html relative asset paths
+        run: npm run check:dist
       - name: Attach artifacts to the release
         uses: softprops/action-gh-release@v2
         with:

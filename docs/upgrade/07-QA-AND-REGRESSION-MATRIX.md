@@ -11,7 +11,7 @@ Lab 14 solution 8/8, starter 0/8 with the expected failure modes.
 
 | Gate | Command / procedure | Proves |
 |---|---|---|
-| G0 Build | `npm run build` (`tsc --noEmit` + `vite build`) | Typecheck + bundle; chunk warning state |
+| G0 Build | `npm run build` (`tsc --noEmit` + `vite build` + `scripts/check-dist-relative-paths.mjs`) | Typecheck + bundle; chunk warning state; `dist/index.html` asset paths all `./`-relative (P6-03, also `npm run check:dist` in both CI workflows) |
 | G1 Contract | `npm run verify` (`verify-all-lessons.mjs` + `verify-lab14.mjs`) | Grammar, one `* ` option per quiz, explanations, starters fail, solutions pass, curriculum↔disk both directions |
 | G2 Manual app pass | `npm run dev` → open a touched lesson, run its exercise; toggle sandbox region buttons; watch Audit Log | Grading, region behaviour, scan honesty |
 | G3 Desktop smoke | `npm run desktop` (or `npm run dist:win` before release) | Electron loads `dist/`; portable `ConsentLab-data` persistence |
@@ -94,7 +94,7 @@ reachability.
 | Keystroke render cost | Typing in one editor does not re-render Sidebar/Home/Sandbox/DevTools — render evidence recorded (P5-01) |
 | Bundle measured | `npm run build` chunk sizes recorded before and after; `chunkSizeWarningLimit` comment matches measurement (P5-02) |
 | Offline `file://` | `dist/index.html` opened from `file://` navigates lessons/labs with no 404s — required if lazy loading adopted (P5-02) |
-| Pages subpath | Preview served under a subpath; assets load relative to `base: './'` |
+| Pages subpath | Preview served under a subpath; assets load relative to `base: './'` — enforced for the built HTML by P6-03 (`npm run check:dist`) |
 | Desktop | `npm run desktop` smoke passes; portable data folder persists progress |
 
 ## 6. Tooling regression fixtures (Phase 6)
@@ -107,7 +107,7 @@ Deliberate-break tests, run in a scratch checkout (never the shared install):
 | Lesson missing `@@objectives` | `npm run verify` fails (P2-12) |
 | Fail-closed `trackerStatus` regression | Scan negative test N3 fails (P3-01/P6-02) |
 | Lab 14 drift between app and verifier (if diff-guard fallback) | CI check fails (P6-02) |
-| Built `dist/index.html` with absolute `/src/` paths | P6-03 check fails |
+| Built `dist/index.html` with absolute `/assets/` (or `/src/`) paths, absolute URLs, or a missing referenced file | `npm run check:dist` fails (also fails `npm run build`, which runs the check) |
 
 ## 7. Release gate (Phase 7)
 
@@ -126,7 +126,7 @@ Do not push or deploy anything outside this gate.
 - EU–UK adequacy extension duration; EDPB/CNIL reject-parity detail; CPPA
   GPC wording; live GVL names; GPP 1.1 sections — unverified, G1.
 - `web/` and `audit/` track legal accuracy — not researched by #5.
-- `dist/index.html` asset rewriting — assumed from Vite, unconfirmed until P6-03.
+- `dist/index.html` asset rewriting — confirmed and enforced by P6-03: `scripts/check-dist-relative-paths.mjs` asserts every `src`/`href`/`srcset` in the built entry point is `./`-relative and resolves to a file under `dist/`, and that `vite.config.ts` keeps `base: './'`. It runs inside `npm run build` and as an explicit step in `deploy.yml` and `release.yml`.
 - Runtime timings (LCP/INP), axe results, contrast measurements — none existed
   at audit time; Phases 4–5 produce them.
 - Whether the sandbox banner persisting after a consent decision is intended
