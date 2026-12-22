@@ -11,6 +11,15 @@ Cookies are the polite, documented way browsers store state. The rude way is **f
 
 Under ePrivacy Art. 5(3), consent is required not just for *storing* information but for *any access to information stored on, or written to, the user's terminal equipment*. A fingerprinting script reads your GPU without writing a single byte — and it still needs consent. A CMP that blocks cookies but lets a fingerprinting script run has failed the law, not just the banner test.
 
+## Prerequisites
+- Required: **web1 — Cookie Anatomy** and **web3 — Tracking Techniques** (cookies, fingerprinting, CNAME cloaking).
+- Optional: **web2 — Storage APIs** (partitioning and CHIPS context).
+
+## Why it matters
+A first-party cookie looks safe — it is set by the site you are on — yet under ITP 2.1 Safari caps persistent `document.cookie` at 7 days for first-party and third-party cookies alike, so a "permanent" first-party consent cookie silently expires. And a fingerprinting script needs no cookie at all: it reads the GPU and screen and sends the hash. A CMP that only manages cookies fails both cases before any banner appears.
+
+**Common misconception — "First-party cookies are exempt from ITP's 7-day cap."** They are not. The 7-day cap in ITP 2.1 applies to *all* persistent `document.cookie`, first-party included; the party distinction matters for partitioning and correlation, not for that cap. The related overclaim is "ITP caps localStorage/IndexedDB at 7 days" — the WebKit announcements cited in this lesson do not evidence a general 7-day cap for those APIs, and this lesson does not assert one.
+
 ## Learn it by running it
 
 **1. Fingerprinting is an entropy game.** Each signal you collect narrows the crowd. Sum the bits and you have your tracking power:
@@ -89,7 +98,7 @@ A script never writes a cookie, localStorage entry or any other storage — it j
 - No — consent is only required when something is written to the device
 - Only if the data is shared with a third party
 - Only in Safari, because Chrome doesn't enforce fingerprinting rules
-? The article says "storage OR access to information" — reading the device is enough. This is why fingerprinting scripts must sit behind the CMP like any other tracker.
+? Art. 5(3) covers storage *or access* to information on the terminal equipment, so reading the GPU and screen is enough — no write is needed. "Only when something is written" reads only half the article. "Only if shared with a third party" adds a condition the provision does not contain. "Only in Safari" confuses a browser's enforcement with the ePrivacy duty, which is browser-independent.
 
 @@quiz
 Under ITP 2.1, the 7-day cap on persistent `document.cookie` applies to:
@@ -97,22 +106,30 @@ Under ITP 2.1, the 7-day cap on persistent `document.cookie` applies to:
 - Only third-party cookies; first-party cookies are exempt
 - Only third-party cookies set before any user interaction; interaction lifts the cap
 - Only cookies set by domains classified as trackers
-? ITP 2.1 (2019) capped ALL persistent document.cookie at 7 days, regardless of party. The 30-day purge applied to classified domains under ITP 1.0, and ITP 2.2 tightens the cap to 1 day after a cross-site-tracker navigation with a query string or fragment.
+? ITP 2.1 (2019) capped *all* persistent `document.cookie` at 7 days, first-party included — party is not the variable. "Only third-party" and "interaction lifts the cap" both import the ITP 1.0 classified-domain purge (30 days without interaction) into the wrong version. "Only domains classified as trackers" is that same 1.0 rule; 2.2's 1-day tightening is about a cross-site-tracker navigation, not classification.
 
 @@quiz
-What does the `Partitioned` attribute on a cookie do?
-* Keys the cookie per top-level site, so the same cookie jar can't be read across different sites
-- Encrypts the cookie so only the setting domain can read it
-- Makes the cookie first-party so browsers stop blocking it
-- Limits the cookie's lifetime to 7 days
-? CHIPS partitioning means `ads.example` gets a *separate* cookie when reached from site-a.com vs site-b.com — no cross-site profile, which is exactly what regulators demanded. It requires `Secure` and `SameSite=None`.
+Scenario: `ads.example` sets `uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned` while the user is on `shopdemo.example`. The user then opens the same ad on `other.example`. What happens to the cookie?
+* `ads.example` gets a separate partitioned cookie per top-level site, so the `shopdemo.example` value is not read on `other.example` — no cross-site profile
+- The same `uid=xyz` cookie is shared, because it is encrypted and only `ads.example` can read it
+- The cookie becomes first-party, so browsers stop blocking it on `other.example`
+- It expires after 7 days, because `Partitioned` sets an ITP lifetime
+? Partitioning keys storage by top-level site; it does not encrypt the value, does not change the cookie's third-party status, and says nothing about expiry — the 7-day figure belongs to ITP `document.cookie` rules, not to the `Partitioned` attribute. The valid header in the stem also shows the required trio together: `Secure` + `SameSite=None` + `Partitioned`.
+
+@@quiz
+Scenario: an embedded third-party widget on a consent-gated page wants its blocked storage back, so your code calls `requestStorageAccess()`. The visitor has never interacted with the widget's domain, and marketing consent has not been given. What is the correct call?
+* Do not call it: the CMP gate decides whether storage access is requested, and the browser will not even prompt without prior interaction with that domain
+- Call it: the browser grants access automatically to embedded content that asks
+- Call it: prior interaction with the domain counts as consent, so the prompt is the consent
+- Call it and block the widget: the API itself is consent, so no CMP decision is needed
+? `requestStorageAccess()` is a mechanism, not consent: the browser only prompts after prior interaction, and your CMP must decide *whether* to call it based on the consent state. Treating the prompt as consent, or assuming automatic grant, reverses that gate.
 
 @@drill
 Write the complete `Set-Cookie` attribute string (name=value included, no "Set-Cookie:" prefix) for a cookie named `uid` with value `xyz` that lasts one year, is sent cross-site, and is partitioned per top-level site per CHIPS.
 = uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned
 = uid=xyz; Max-Age=31536000; SameSite=None; Secure; Partitioned
 = uid=xyz; Path=/; Max-Age=31536000; Secure; SameSite=None; Partitioned
-? Partitioned requires SameSite=None, which requires Secure. Attribute order doesn't matter. Max-Age=31536000 is 365 days.
+? `Partitioned` requires `SameSite=None`, which requires `Secure` — dropping either makes the cookie rejected, not merely less partitioned. Attribute order does not matter, and `Max-Age=31536000` is 365 days. An answer with `SameSite=Lax` or without `Secure` fails the stem even if the name, value and lifetime are right.
 
 @@flashcards
 fingerprinting :: identifying a device by combining browser/hardware signals (GPU, fonts, screen) instead of storing a cookie
@@ -126,6 +143,22 @@ Partitioned :: cookie attribute keying storage per top-level site; requires Secu
 Storage Access API :: Safari's mechanism for embedded third-party content to request access to its own blocked storage — after prior user interaction
 entropy :: the tracking power of a fingerprint — bits of uniqueness; 20+ bits identifies ~1 in a million devices
 
+@@text
+## Worked example — score a fingerprint by adding bits
+Trace this before coding; the first exercise asks you to score a list you have not seen.
+
+```javascript
+const signals = [
+  { name: "screen resolution", bits: 8 },
+  { name: "installed fonts", bits: 12 },
+  { name: "WebGL renderer", bits: 10 },
+];
+const total = signals.reduce((n, s) => n + s.bits, 0); // 8 + 12 + 10 = 30
+console.log(total >= 25 ? "high" : total >= 15 ? "moderate" : "low"); // high
+```
+
+Reasoning trace: uniqueness is additive across signals, and the boundaries are inclusive at the top — exactly 15 is `"moderate"`, exactly 25 is `"high"`. The first exercise changes the load-bearing facts: unseen signal lists, an empty list, and those two boundary totals.
+
 @@exercise Warm-up: How unique is this fingerprint?
 A fingerprinting script collects a list of signals, each with an entropy estimate in bits. Write `fingerprintScore(signals)` that returns `"low"` for total < 15 bits, `"moderate"` for 15–24 bits, and `"high"` for 25+ bits.
 @@starter
@@ -138,7 +171,9 @@ check(fingerprintScore([{ name: "fonts", bits: 12 }, { name: "screen", bits: 8 }
 check(fingerprintScore([{ name: "webgl", bits: 10 }, { name: "audio", bits: 8 }, { name: "fonts", bits: 12 }]), "high", "30 bits = high");
 check(fingerprintScore([]), "low", "no signals = low");
 @@hint
-Sum the `bits` fields with reduce, then compare against the two thresholds (15 and 25). Watch the boundary: exactly 15 is "moderate", exactly 25 is "high".
+Tier 1 — concept: uniqueness adds up across signals, and the category boundaries are inclusive at their lower edge.
+Tier 2 — approach: total the signal weights first, then classify the total against the two cut-offs.
+Tier 3 — code: `signals.reduce((n, s) => n + s.bits, 0)`, then `total < 15 ? "low" : total < 25 ? "moderate" : "high"`.
 @@solution
 function fingerprintScore(signals) {
   const total = signals.reduce((n, s) => n + s.bits, 0);
@@ -147,7 +182,7 @@ function fingerprintScore(signals) {
   return "high";
 }
 @@exercise The ITP cookie-cap engine
-Safari ITP caps persistent `document.cookie` by version — not by party or interaction. Write `itpCookieCap({ version, firstParty, crossSiteTrackerNav })` returning `"1-day"`, `"7-days"` or `"no-general-cap"`: ITP 1.0 has no general 7-day cap; ITP 2.1 and 2.2 cap persistent cookies at 7 days whether first- or third-party; under ITP 2.2, a cookie set after a cross-site-tracker navigation with a query string or fragment is capped at 1 day (`crossSiteTrackerNav: true` marks that case).
+Debug this cap engine: two plausible versions pass the happy path and fail real cases. One checks `crossSiteTrackerNav` before the version, so an ITP 1.0 or 2.1 navigation wrongly gets 1 day; the other returns early on `firstParty`, so first-party cookies escape the 2.1 cap. Write `itpCookieCap({ version, firstParty, crossSiteTrackerNav })` returning `"1-day"`, `"7-days"` or `"no-general-cap"`: ITP 1.0 has no general 7-day cap; ITP 2.1 and 2.2 cap persistent cookies at 7 days whether first- or third-party; under ITP 2.2, a cookie set after a cross-site-tracker navigation with a query string or fragment is capped at 1 day (`crossSiteTrackerNav: true` marks that case).
 @@starter
 function itpCookieCap(ctx) {
   throw new Error("TODO: implement itpCookieCap");
@@ -158,8 +193,13 @@ check(itpCookieCap({ version: "2.1", firstParty: true, crossSiteTrackerNav: fals
 check(itpCookieCap({ version: "2.1", firstParty: false, crossSiteTrackerNav: false }), "7-days", "2.1 caps third-party cookies");
 check(itpCookieCap({ version: "2.2", firstParty: true, crossSiteTrackerNav: false }), "7-days", "2.2 ordinary persistent cookie = 7 days");
 check(itpCookieCap({ version: "2.2", firstParty: true, crossSiteTrackerNav: true }), "1-day", "2.2 after cross-site-tracker navigation = 1 day");
+check(itpCookieCap({ version: "2.1", firstParty: false, crossSiteTrackerNav: true }), "7-days", "tracker navigation tightens the cap only under 2.2, not 2.1");
+check(itpCookieCap({ version: "2.2", firstParty: false, crossSiteTrackerNav: true }), "1-day", "2.2 tracker navigation caps third-party cookies too");
+check(itpCookieCap({ version: "1.0", firstParty: false, crossSiteTrackerNav: true }), "no-general-cap", "1.0 tracker navigation creates no general cap");
 @@hint
-Check the 2.2 tracker-navigation case first (it overrides the 7-day cap), then any 2.1/2.2 version returns "7-days" — `firstParty` never lifts the cap. Anything else is ITP 1.0.
+Tier 1 — concept: the tightest cap is version-specific, and party never changes any cap.
+Tier 2 — approach: handle the single narrowest case first, then the version-level rule, then the fallback — in that order.
+Tier 3 — code: `if (ctx.version === "2.2" && ctx.crossSiteTrackerNav) return "1-day";` then `if (ctx.version === "2.1" || ctx.version === "2.2") return "7-days";` then `"no-general-cap"`.
 @@solution
 function itpCookieCap(ctx) {
   if (ctx.version === "2.2" && ctx.crossSiteTrackerNav) return "1-day";
@@ -176,8 +216,14 @@ function buildPartitionedCookie(name, value) {
 check(buildPartitionedCookie("uid", "xyz"), "uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned", "exact string");
 check(buildPartitionedCookie("_ga", "GA1.2.3"), "_ga=GA1.2.3; Max-Age=31536000; Secure; SameSite=None; Partitioned", "another cookie");
 @@hint
-Template literal: `${name}=${value}; Max-Age=31536000; Secure; SameSite=None; Partitioned`. Order of attributes matters for this test — match the contract exactly.
+Tier 1 — concept: CHIPS needs the full trio together — cross-site sending, HTTPS, and partitioning — or the browser rejects it.
+Tier 2 — approach: build the one-year, cross-site, partitioned header in the exact attribute order the contract specifies.
+Tier 3 — code: a template literal `${name}=${value}; Max-Age=31536000; Secure; SameSite=None; Partitioned` — order matters for this test, so match the contract exactly.
 @@solution
 function buildPartitionedCookie(name, value) {
   return `${name}=${value}; Max-Age=31536000; Secure; SameSite=None; Partitioned`;
 }
+
+@@text
+## Try it, then Lab 1
+**Lab 1 — Cookie Taxonomy & Auditing** is next: it classifies cookie headers and tracker evidence using the taxonomy and ITP rules from this track. The sandbox itself does not simulate Safari ITP caps or CHIPS partitioning — do not read sandbox behaviour as ITP evidence. Exploratory check (not credited): set the region to EU and leave consent unset, then inspect the Application panel; the classification questions Lab 1 asks start from exactly what you see there.

@@ -10,6 +10,15 @@
 @@text
 Every consent decision you will ever engineer is, at the bottom, a fight over one HTTP header: `Set-Cookie`. Before you can design a CMP you need to know exactly what a cookie is made of and what each attribute does — because a banner that "blocks cookies" without understanding attributes blocks nothing.
 
+## Prerequisites
+- Required: none — this is the first lesson. Only basic HTTP (a server sends a response; the browser sends requests back) is assumed.
+- Optional: DevTools Application-panel familiarity, so you can check the jar you are about to learn about.
+
+## Why it matters
+A banner that claims to "block cookies" but lets a tracker set a `Secure; SameSite=None` cookie over HTTPS before consent has blocked nothing. Worse, if that cookie is `HttpOnly`, `document.cookie` will not show it, so a quick JS audit misses it while the Network tab and the Application panel show it being sent on every request. See it yourself: open DevTools → Application → Cookies, load a page, and compare what the jar holds with what `document.cookie` reports.
+
+**Common misconception — "Session cookies die when you close a tab."** Wrong. A session cookie has no `Max-Age`/`Expires`, so the browser discards it when the *browser session* ends — typically when the browser closes, not when one tab closes. Closing a tab and reopening the page can leave the same session cookie in place. The related trap is "if `document.cookie` does not show it, it is not there": `HttpOnly` cookies are real, are sent on requests, and are simply hidden from JavaScript.
+
 ## Learn it by running it
 
 Every block below is runnable — edit it, hit Run, and watch the console. Each block teaches one piece of the concept that the prose sections explain.
@@ -102,15 +111,15 @@ A tracker sets `Set-Cookie: uid=123` with NO Max-Age, NO Expires, NO SameSite, N
 - A persistent cookie that lasts 2 years by default
 - The browser rejects it because SameSite is required
 - It is stored but never sent back to the server
-? No Max-Age/Expires means session-scoped. Modern browsers default SameSite to Lax when unset; Secure is not required for non-None SameSite.
+? No `Max-Age`/`Expires` means session-scoped, and modern Chrome defaults an unset `SameSite` to Lax. The 2-year option invents a default lifetime that does not exist. "The browser rejects it because SameSite is required" confuses a default with a requirement — SameSite may be omitted. "Stored but never sent back" is backwards: a session cookie is sent on matching requests for the rest of the session; it is only discarded when the browser session ends.
 
 @@quiz
-Why can `document.cookie` show fewer cookies than the DevTools Application panel?
-* HttpOnly cookies are invisible to JavaScript but visible in DevTools
-- DevTools shows cookies from all sites, document.cookie only from this one
-- HttpOnly cookies are encrypted and can't be decoded
-- document.cookie only reads session cookies
-? HttpOnly exists precisely to keep JS away from cookies like session tokens — and it applies to analytics cookies too.
+Scenario: an auditor opens DevTools → Application and sees `_ga` on `shopdemo.example`, but a console check of `document.cookie` on the same page does not list it, and the analytics script cannot read it either. The cookie is persistent, not a session cookie. What explains the gap?
+* `_ga` is `HttpOnly`: sent on requests and visible in DevTools, but hidden from JavaScript and `document.cookie`
+- DevTools aggregates cookies from every site, so it is showing a cookie from elsewhere
+- `_ga` is encrypted, so `document.cookie` cannot decode it
+- `document.cookie` only reads session cookies, so a persistent cookie is filtered out
+? `HttpOnly` is a visibility rule for script, not an encryption or expiry rule. The "all sites" option mistakes a per-origin panel for a global list, the "encrypted" option mistakes hiding from JS for cryptography, and the "session only" option is falsified by the stem: persistent `HttpOnly` cookies are hidden too.
 
 @@quiz
 You store the full consent receipt (categories + 600-char TCF string + audit hash) in a single cookie. What breaks?
@@ -118,14 +127,14 @@ You store the full consent receipt (categories + 600-char TCF string + audit has
 - Cookies cannot hold JSON
 - The browser encrypts cookies over 1KB
 - localStorage would be faster
-? Big payloads belong in localStorage/IndexedDB; cookies should carry a minimal pointer or summary.
+? The failure is size, not syntax: a cookie is capped at roughly 4096 bytes, so an over-long receipt is truncated or refused and consent state is silently lost. "Cookies cannot hold JSON" is false — JSON fits fine when it is small enough. "The browser encrypts cookies over 1KB" invents a size-triggered encryption step that does not exist. "localStorage would be faster" may be true in places, but speed is not what breaks here; the cap is.
 
 @@drill
 Write the Set-Cookie value (header value only, no "Set-Cookie:" prefix) that sets a cookie named `consent` with value `v2`, scoped to `shopdemo.example`, lasting 365 days, HTTPS-only, readable by JS, and never sent cross-site.
 = consent=v2; Domain=shopdemo.example; Max-Age=31536000; Secure; SameSite=Strict
 = consent=v2; Domain=shopdemo.example; Max-Age=31536000; Secure; SameSite=Strict; Path=/
 = consent=v2; Path=/; Domain=shopdemo.example; Max-Age=31536000; Secure; SameSite=Strict
-? Order of attributes doesn't matter to browsers. SameSite=Strict is the only value that is *never* sent cross-site; Secure is mandatory when SameSite=None but good practice always.
+? Order of attributes does not matter, and `SameSite=Strict` is the only value never sent cross-site — `Lax` still allows top-level navigations. A partial answer missing `Secure`, or one using `SameSite=None`, fails the stem: `None` is always sent cross-site and requires `Secure`. Adding `HttpOnly` would also fail, because the stem requires the cookie to be readable by JS. The three accepted answers differ only in attribute order.
 
 @@flashcards
 Set-Cookie :: the response header that creates a cookie; the atom of tracking
@@ -136,6 +145,25 @@ SameSite=Strict :: never sent on cross-site requests
 SameSite=None :: always sent cross-site; requires Secure
 Max-Age vs Expires :: relative seconds (clock-robust) vs absolute date
 4KB cookie cap :: per-cookie size limit ~4096 bytes; big payloads go in localStorage
+
+@@text
+## Worked example — pull one value out of a messy jar (before you code it)
+Trace this by hand first; the first exercise changes the jar and asks for a missing name.
+
+```javascript
+const jar = "theme=dark; pref=dark%3Dblue; uid=abc";
+const parts = jar.split("; ");
+// 1. Split on "; " -> ["theme=dark", "pref=dark%3Dblue", "uid=abc"]
+// 2. For each part, split on the FIRST "=" only.
+//    "pref=dark%3Dblue" -> name "pref", value "dark%3Dblue" (the %3D stays data).
+// 3. Keep the value whose name matches; stop there.
+for (const part of parts) {
+  const eq = part.indexOf("=");
+  console.log(part.slice(0, eq), "->", part.slice(eq + 1));
+}
+```
+
+Why step 2 matters: splitting on *every* `=` and taking element 1 would still work here, but a value such as `token=a=b=c` would come back as just `a`. The first exercise uses exactly that shape, and also asks for a cookie that is not in the jar — so returning the first part, or `undefined` for a miss, fails.
 
 @@exercise Warm-up: Read one cookie from the jar
 `document.cookie` is a single `; `-joined string, not an object. Write `getCookie(jar, name)` that pulls one value out of that string and returns `null` when the cookie is missing.
@@ -149,7 +177,9 @@ check(getCookie("uid=abc; theme=dark", "uid"), "abc", "finds the first cookie");
 check(getCookie("uid=abc", "missing"), null, "null when the cookie is absent");
 check(getCookie("token=a=b=c", "token"), "a=b=c", "values containing = survive");
 @@hint
-Split on `;`, trim each part, then split on the FIRST `=` only — the value itself may contain `=`.
+Tier 1 — concept: `document.cookie` is one flat string, not an object, so you must find the right `name=value` pair inside it.
+Tier 2 — approach: scan the parts one by one, compare the name portion of each part, and return only the value portion; a miss is a defined return, not an exception.
+Tier 3 — code: split on `;`, `trim()` each part, use `indexOf("=")` to separate name from value (first `=` only), and `return null` after the loop.
 @@solution
 function getCookie(jar, name) {
   for (const part of jar.split(";")) {
@@ -171,14 +201,16 @@ check(cookieKind("uid=abc; Max-Age=60"), "persistent", "Max-Age makes it persist
 check(cookieKind("uid=abc; expires=Wed, 09 Jun 2027 10:18:14 GMT"), "persistent", "Expires makes it persistent (lowercase)");
 check(cookieKind("uid=abc; Secure; HttpOnly"), "session", "flags do not affect persistence");
 @@hint
-Lowercase the whole header first, then look for `max-age=` / `expires=`.
+Tier 1 — concept: persistence is decided by whether a lifetime attribute is present at all, not by any other flag.
+Tier 2 — approach: make the comparison case-insensitive, then test for the presence of the two lifetime attributes.
+Tier 3 — code: `header.toLowerCase()`, then `h.includes("max-age=") || h.includes("expires=")` decides `"persistent"` vs `"session"`.
 @@solution
 function cookieKind(header) {
   const h = header.toLowerCase();
   return (h.includes("max-age=") || h.includes("expires=")) ? "persistent" : "session";
 }
 @@exercise Parse a Set-Cookie header
-Write `parseCookie(header)` that takes a raw `Set-Cookie` header value string (e.g. `"uid=abc; Max-Age=60; Secure; HttpOnly; SameSite=Lax"`) and returns an object `{ name, value, maxAge, secure, httpOnly, sameSite, session }`. Flagless attributes (`Secure`, `HttpOnly`) map to `true`; `maxAge` is a number or `null`; `session` is `true` when no Max-Age/Expires was present.
+Debug this parser: two naive versions pass the happy path above and fail real headers. One splits the whole header on `=` and breaks values that contain `=`; the other treats `session` as `!maxAge`, so `Max-Age=0` and an `Expires`-only header both misclassify. Write `parseCookie(header)` that takes a raw `Set-Cookie` header value string (e.g. `"uid=abc; Max-Age=60; Secure; HttpOnly; SameSite=Lax"`) and returns `{ name, value, maxAge, secure, httpOnly, sameSite, session }`. Flagless attributes (`Secure`, `HttpOnly`) map to `true`; `maxAge` is a number or `null`; `session` is `true` when no Max-Age/Expires was present. Attribute names are case-insensitive; the `SameSite` value keeps its case.
 @@starter
 function parseCookie(header) {
   throw new Error("TODO: implement parseCookie");
@@ -192,11 +224,20 @@ check(c.secure, true, "Secure flag");
 check(c.httpOnly, true, "HttpOnly flag");
 check(c.sameSite, "Lax", "SameSite");
 check(c.session, false, "not a session cookie");
+const e = parseCookie("sid=xyz; Expires=Wed, 09 Jun 2027 10:18:14 GMT");
+check(e.session, false, "Expires alone ends session status (lifetime is Max-Age OR Expires)");
+check(e.maxAge, null, "Expires gives no numeric Max-Age");
+check(parseCookie("pref=dark%3Dblue; MAX-AGE=60; SECURE").value, "dark%3Dblue", "value with = survives; attribute names case-insensitive");
+check(parseCookie("pref=dark%3Dblue; MAX-AGE=60; SECURE").maxAge, 60, "uppercase MAX-AGE counts");
+check(parseCookie("flag=1; Max-Age=0").session, false, "Max-Age=0 is an explicit lifetime, not a session cookie");
+check(parseCookie("uid=abc; SameSite=None").sameSite, "None", "SameSite value case preserved");
 const s = parseCookie("sid=xyz; Path=/");
 check(s.session, true, "session cookie when no Max-Age");
 check(s.maxAge, null, "maxAge null for session cookie");
 @@hint
-Split on `;`, first piece is name=value, the rest are attributes — some `key=value`, some flag-only. Use parseInt for Max-Age and treat NaN as null.
+Tier 1 — concept: a header is one name/value pair followed by attributes; only Max-Age and Expires decide `session`, and presence matters more than the number.
+Tier 2 — approach: split the pair from the attributes first, then walk each attribute, splitting each on its first `=` so flag-only and valued attributes both work.
+Tier 3 — code: lowercase each attribute key before comparing, `parseInt(v, 10)` with NaN -> `null` for `max-age`, and set `session = false` on either `max-age` or `expires` — even `Max-Age=0`.
 @@solution
 function parseCookie(header) {
   const parts = header.split(";").map((p) => p.trim()).filter(Boolean);
@@ -217,3 +258,9 @@ function parseCookie(header) {
   }
   return out;
 }
+
+@@text
+## Try it, then Lab 1
+Next: **web2 — Storage APIs Beyond Cookies** (what survives a rejection when storage is not just cookies). After web5, **Lab 1 — Cookie Taxonomy & Auditing** classifies real cookie headers the way this lesson parses them.
+
+Sandbox check (exploratory, not credited): set the region to EU and leave consent unset, then open DevTools → Application → Cookies and the Network tab. Expected: non-essential cookies do not appear before a decision, and any cookie that does appear is visible in the panel even when `document.cookie` hides it. If a cookie appears pre-consent, that is exactly the failure Lab 1 trains you to catch.

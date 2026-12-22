@@ -9,6 +9,15 @@
 @@text
 A consent banner that only knows about "cookies" fails against half the tracking ecosystem. To audit or block anything, you must be able to **name the technique**. This lesson is the taxonomy of how visitors are actually identified.
 
+## Prerequisites
+- Required: **web1 — Cookie Anatomy** and **web2 — Storage APIs Beyond Cookies** (cookies, localStorage/IndexedDB, partitioning).
+- Optional: DevTools Network and Application panels, for the audit section below.
+
+## Why it matters
+A banner that blocks cookies but loads a fingerprinting script still identifies the visitor: the script reads canvas, fonts and screen geometry and hashes them into an ID without writing any storage. In DevTools you will see the script request and the outbound beacon, but the Application panel shows no new cookie to delete. Blocking at the wrong layer — clearing storage after the fact — is the failure this lesson prevents.
+
+**Common misconception — "Clearing cookies (or storage) stops tracking."** It does not. Fingerprinting needs no storage at all, and state-flushing trackers mirror an ID across cookie + localStorage + IndexedDB, so deleting one copy lets the others resurrect it. The defense is at a different layer: do not execute the identifying script, and clear *all* stores on rejection.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -101,7 +110,7 @@ A user clears all cookies and localStorage, but the advertiser still recognizes 
 - The cookie was cached in the DNS
 - localStorage cannot be cleared
 - The banner failed to write a rejection cookie
-? Fingerprinting derives identity from the environment (canvas, fonts, screen, timezone) — clearing storage changes nothing.
+? Fingerprinting derives identity from the environment (canvas, fonts, screen, timezone), so clearing storage changes nothing. "The cookie was cached in the DNS" invents a DNS cache for cookie values. "localStorage cannot be cleared" is false — it can be, and in this scenario it was. "The banner failed to write a rejection cookie" assumes a cookie is what stops the tracker; a fingerprinting script never needed one.
 
 @@quiz
 Why does "block all cookies until consent" fail to stop a fingerprinting SDK?
@@ -109,21 +118,21 @@ Why does "block all cookies until consent" fail to stop a fingerprinting SDK?
 - Cookies are not required for fingerprinting, but blocking cookies stops it anyway
 - Fingerprinting only works with third-party cookies
 - It fails because HttpOnly cookies are still sent
-? The right layer of defense is script blocking (type=text/plain, consent-gated loaders), not storage clearing.
+? Fingerprinting computes an ID in JS from environment signals without writing storage, so a storage-level block never touches it — the script itself must not execute. "Blocking cookies stops it anyway" contradicts the no-storage mechanism. "Only works with third-party cookies" mistakes fingerprinting for cookie syncing. "HttpOnly cookies are still sent" is a cookie-visibility fact with no bearing on a script that reads signals in memory.
 
 @@quiz
-CNAME cloaking defeats a banner's domain blocklist because…
-* the tracker's requests appear to come from a first-party-looking domain you didn't blocklist
-- CNAME records encrypt the tracker traffic
-- CNAME cloaking blocks the banner from rendering
-- it forces SameSite=None cookies
-? Cloaking maps a first-party-looking name to the tracker's infrastructure via DNS, so domain-based rules see "first party" and allow it.
+Scenario: your audit inventory shows a request to `pixels.shopdemo.example` — a host under your own domain that your blocklist therefore allows. DNS resolution shows it is a CNAME for `tracker.network`, and the request carries a user ID. What is the correct classification and action?
+* Treat it as a third-party tracker: the first-party-looking host is a DNS alias, so block the script/request and resolve hosts, not just string-match them
+- Allow it: a subdomain of your own domain is first-party by definition
+- Block the whole banner: cloaking prevents the banner from rendering
+- Require `SameSite=None` cookies: cloaking forces cross-site cookies, so fix the cookie attributes
+? The host *string* looks first-party, but DNS decides where the request actually goes — string-matching the host is exactly the defeat. "Encrypt" would be a TLS fact, not a CNAME fact; cloaking does not block banner rendering; and `SameSite` governs cookie sending, not DNS aliasing.
 
 @@drill
 List (comma-separated, in this order) the four DevTools surfaces you check to inventory trackers: the tab that shows every fetched URL, the panel that shows per-origin storage, the API call that lists resource timing entries, and the header that creates cookies.
 = network, application, performance.getEntriesByType, set-cookie
 = network panel, application panel, performance.getentriesbytype("resource"), set-cookie
-? Network tab (requests), Application panel (storage), performance.getEntriesByType("resource") (scripted audit), Set-Cookie (response header).
+? The four surfaces are complementary: Network shows requests, Application shows per-origin storage, `performance.getEntriesByType("resource")` gives a scripted URL inventory, and `Set-Cookie` is the header that creates cookies. Listing only the Network tab and Application panel misses the scripted inventory and the header that creates the state; reciting them in a different order without the API call is incomplete.
 
 @@flashcards
 fingerprinting :: stable ID derived from environment (canvas, fonts, screen) — no storage needed
@@ -134,6 +143,24 @@ state flushing :: ID mirrored across cookie+storage+IndexedDB; rejection must cl
 server-side tracking :: browser never sees the tracker; consent must gate data sent server-side
 performance.getEntriesByType("resource") :: scripted inventory of every URL the page fetched
 block the script, not the cookie :: the golden rule — unexecuted SDKs can't fingerprint
+
+@@text
+## Worked example — spot the analytics call in a list of URLs
+Trace this before coding; the first exercise turns it into a reusable predicate for a URL you have not seen.
+
+```javascript
+const urls = [
+  "https://www.google-analytics.com/collect?v=2",
+  "https://shopdemo.example/cart",
+  "https://ANALYTICS.example/beacon",
+];
+for (const url of urls) {
+  const u = url.toLowerCase(); // case first: "ANALYTICS" must match "analytics"
+  console.log(url, "->", u.includes("analytics") || u.includes("collect"));
+}
+```
+
+Reasoning trace: normalize case once, then ask whether *either* marker appears anywhere in the URL. The first exercise changes the load-bearing fact — you get one unseen URL at a time and must return a boolean, not print a list.
 
 @@exercise Warm-up: Spot analytics URLs
 Write `isAnalyticsUrl(url)` that returns `true` when the URL contains `analytics` or `collect` (case-insensitive), `false` otherwise.
@@ -146,7 +173,9 @@ check(isAnalyticsUrl("https://www.google-analytics.com/collect?v=2"), true, "ana
 check(isAnalyticsUrl("https://ANALYTICS.example/beacon"), true, "case-insensitive");
 check(isAnalyticsUrl("https://shopdemo.example/cart"), false, "shop URL is not analytics");
 @@hint
-Lowercase the URL once, then test both substrings with `includes`.
+Tier 1 — concept: marker matching must not depend on how the URL happened to be cased.
+Tier 2 — approach: normalize once, then test whether either of the two markers appears anywhere in the string.
+Tier 3 — code: `const u = url.toLowerCase(); return u.includes("analytics") || u.includes("collect");`.
 @@solution
 function isAnalyticsUrl(url) {
   const u = url.toLowerCase();
@@ -163,13 +192,15 @@ check(storageRisk({ hasStorage: true, firstParty: false }), "risky", "third-part
 check(storageRisk({ hasStorage: true, firstParty: true }), "ok", "first-party storage is fine");
 check(storageRisk({ hasStorage: false, firstParty: false }), "ok", "no storage, no risk");
 @@hint
-One boolean expression decides it: `entry.hasStorage && !entry.firstParty`.
+Tier 1 — concept: risk here is the combination of storage and third-party status, not either fact alone.
+Tier 2 — approach: require both conditions to hold before calling it risky; any other combination is fine.
+Tier 3 — code: `entry.hasStorage && !entry.firstParty ? "risky" : "ok"`.
 @@solution
 function storageRisk(entry) {
   return entry.hasStorage && !entry.firstParty ? "risky" : "ok";
 }
 @@exercise Build a tracker classifier
-Write `classifyTracker(entry)` where `entry` is `{ url, hasStorage: boolean, firstParty: boolean }` and it returns one of `"essential"`, `"functional"`, `"analytics"`, `"marketing"`, or `"fingerprint-risk"`. Rules: URLs containing `analytics` or `collect` are `"analytics"`; URLs containing `ads`, `doubleclick`, or `facebook` are `"marketing"`; anything with `hasStorage: true` AND `firstParty: false` is `"fingerprint-risk"` UNLESS it was already classified analytics/marketing above; everything else first-party with no storage is `"essential"`, first-party with storage is `"functional"`. Check classification in the priority order given.
+Debug this classifier: checking storage before URL patterns passes the simple cases but labels an analytics endpoint that happens to store data as `"fingerprint-risk"`, and case-sensitive matching misses `ADS.example`. Write `classifyTracker(entry)` where `entry` is `{ url, hasStorage: boolean, firstParty: boolean }` and it returns one of `"essential"`, `"functional"`, `"analytics"`, `"marketing"`, or `"fingerprint-risk"`. Rules: URLs containing `analytics` or `collect` are `"analytics"`; URLs containing `ads`, `doubleclick`, or `facebook` are `"marketing"`; anything with `hasStorage: true` AND `firstParty: false` is `"fingerprint-risk"` UNLESS already classified analytics/marketing above; everything else first-party with no storage is `"essential"`, first-party with storage is `"functional"`. Check classification in the priority order given, case-insensitively.
 @@starter
 function classifyTracker(entry) {
   throw new Error("TODO: implement classifyTracker");
@@ -180,8 +211,13 @@ check(classifyTracker({ url: "https://shopdemo.example/locale", hasStorage: true
 check(classifyTracker({ url: "https://www.google-analytics.com/collect?v=2", hasStorage: false, firstParty: false }), "analytics", "analytics endpoint");
 check(classifyTracker({ url: "https://doubleclick.net/id", hasStorage: false, firstParty: false }), "marketing", "ad domain");
 check(classifyTracker({ url: "https://fp.example/sync", hasStorage: true, firstParty: false }), "fingerprint-risk", "3rd-party storage");
+check(classifyTracker({ url: "https://WWW.GOOGLE-ANALYTICS.COM/COLLECT?v=2", hasStorage: true, firstParty: false }), "analytics", "uppercase analytics URL wins over storage heuristic (priority + case)");
+check(classifyTracker({ url: "https://ADS.example/banner", hasStorage: true, firstParty: false }), "marketing", "pattern priority: ad URL is marketing, not fingerprint-risk");
+check(classifyTracker({ url: "https://shopdemo.example/cart", hasStorage: true, firstParty: true }), "functional", "first-party storage stays functional, not fingerprint-risk");
 @@hint
-Check the URL patterns first (analytics/marketing), then the storage rules. Lowercase the URL before matching. Remember: pattern rules take priority over the storage heuristic.
+Tier 1 — concept: URL identity outranks the storage heuristic — a known analytics/ad endpoint is classified by what it is, not by whether it stores.
+Tier 2 — approach: normalize the URL, test the analytics and marketing patterns in order, then apply the third-party-storage rule, then the first-party storage split.
+Tier 3 — code: `const url = entry.url.toLowerCase();` then pattern tests (`/analytics|collect/`, then `/ads|doubleclick|facebook/`) before `entry.hasStorage && !entry.firstParty`, finishing with `entry.firstParty ? (entry.hasStorage ? "functional" : "essential") : "marketing"`.
 @@solution
 function classifyTracker(entry) {
   const url = entry.url.toLowerCase();
@@ -190,3 +226,9 @@ function classifyTracker(entry) {
   if (entry.hasStorage && !entry.firstParty) return "fingerprint-risk";
   return entry.firstParty ? (entry.hasStorage ? "functional" : "essential") : "marketing";
 }
+
+@@text
+## Try it, then Lab 1
+Next: **web4 — How Requests Fire & What Leaks** (the pipeline underneath every tracker request). After web5, **Lab 1 — Cookie Taxonomy & Auditing** asks you to name techniques from evidence, exactly as this lesson's classifier does.
+
+Sandbox check (exploratory, not credited): set the region to EU, leave consent unset, and watch the Network tab. Expected: no fingerprinting/analytics script executes and no beacon fires before a decision. If a script runs but merely writes no cookie, you have seen the misconception in this lesson — the request itself was the tracker.

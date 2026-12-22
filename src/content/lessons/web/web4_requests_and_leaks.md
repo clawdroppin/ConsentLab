@@ -9,6 +9,15 @@
 @@text
 Consent engineering is network engineering. Every "blocked tracker" is ultimately a request that never leaves the browser — and every leak is a request that did. This lesson maps the request pipeline you will manipulate.
 
+## Prerequisites
+- Required: **web1 — Cookie Anatomy**, **web2 — Storage APIs**, **web3 — Tracking Techniques** (what a tracker is, before tracing how its request fires).
+- Optional: DevTools Network tab (initiator column, filters), for the reading section below.
+
+## Why it matters
+A "blocked" tracker can still be warmed up by a `<link rel="preconnect">` in the `<head>`, and a request you *do* send leaks the Referer — including a `?uid=` query string — to whoever receives it. In the Network tab the leak looks like one harmless line; the initiator column shows which script created it, and that attribution is the difference between "blocked" and "leaked". This lesson maps every point where you can stop a request before it leaves.
+
+**Common misconception — "An OPTIONS request is a second tracking hit."** It is not. A non-simple cross-origin fetch triggers a CORS preflight OPTIONS first, as a permission check; the POST that follows is the one logical request. Auditors who count log lines double-count the tracker — and auditors who dismiss the OPTIONS miss that the browser intended to make the real call.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -99,7 +108,7 @@ The skills that make you dangerous in an audit:
 
 ## The consent-gated request lifecycle
 
-A correct CMP produces this exact sequence in EU mode: page load → **zero** requests to non-essential domains (verify in Network tab) → user opts in → *only then* do analytics/marketing domains appear. If a single request to a marketing domain appears before the click, the audit log must flag it — that is the automated check your Lab 3 and Lab 6 exercises simulate.
+A correct CMP produces this exact sequence in EU mode: page load → **zero** requests to non-essential domains (verify in Network tab) → user opts in → *only then* do analytics/marketing domains appear. If a single request to a marketing domain appears before the click, the audit log must flag it — that is the automated check Lab 1 (Cookie Taxonomy & Auditing) exercises.
 
 @@quiz
 Which action provides the strongest guarantee that a marketing script never fires before consent?
@@ -107,7 +116,7 @@ Which action provides the strongest guarantee that a marketing script never fire
 - Set SameSite=Strict on its cookies
 - Block its cookies with an extension
 - Add it to the robots.txt
-? Cookie-level controls still let the script run, fingerprint, and beacon. Only non-execution guarantees silence.
+? Only non-execution stops the script before it can fingerprint or beacon. `SameSite=Strict` on its cookies leaves the script running and its beacons firing — cookies are a side effect, not the mechanism. A browser extension is not under the site's control and cannot be a compliance guarantee. `robots.txt` instructs crawlers only; browsers load scripts regardless of it.
 
 @@quiz
 You see an OPTIONS request to a tracker's API right before the actual POST in the Network tab. What is it?
@@ -115,21 +124,21 @@ You see an OPTIONS request to a tracker's API right before the actual POST in th
 - The tracker retrying a failed request
 - A service worker heartbeat
 - A CSP violation report
-? Non-simple cross-origin requests trigger a preflight OPTIONS first. Auditors should attribute both to one logical request.
+? A non-simple cross-origin request triggers a CORS preflight OPTIONS first — a permission check, not a tracking hit — followed by the real POST. "The tracker retrying" would follow a failed attempt, not precede a first POST. A service-worker heartbeat is a periodic background request, not a request paired with a same-URL POST. A CSP violation is logged in the console when a policy blocks something, not sent as an OPTIONS to the API.
 
 @@quiz
-Which leak survives even when every tracker request is perfectly blocked?
-* The visitor's IP is still exposed to any third party you DO call (and referrer/UA on your own requests)
-- Nothing leaks, blocked means silent
-- IP addresses are never personal data
-- Referrer-Policy cannot be set
-? Blocking trackers stops *their* requests, but your own page still talks to your servers (and any allowed ones) — IP/UA/referrer metadata travels with real requests.
+Scenario: every marketing tracker is perfectly blocked, but the page still loads a font stylesheet from `fonts.example` and the visitor then clicks a checkout link whose URL carries `?uid=user-777`. A third party you *do* call receives a request. What still leaks, and what should you change?
+* IP, User-Agent, and a Referer carrying the full `?uid=user-777` query travel with the allowed request — set `Referrer-Policy: strict-origin` (or strip the identifier) for that call
+- Nothing: blocked means silent, so no request can leak anything
+- Only the IP, and IP addresses are never personal data, so it does not matter
+- The Referer, but it cannot be controlled — `Referrer-Policy` is not a settable header
+? Blocking stops tracker requests, not metadata on requests you still make. "Blocked means silent" confuses a blocked domain with a silent page. IP addresses are personal data under GDPR, so dismissing them is wrong. And `Referrer-Policy` is precisely the header that truncates the Referer to the origin — the fix the scenario asks for.
 
 @@drill
 Write the CSP directive value that allows scripts only from self and https://analytics.example, and connections only to self.
 = default-src 'self'; script-src 'self' https://analytics.example; connect-src 'self'
 = script-src 'self' https://analytics.example; connect-src 'self'; default-src 'self'
-? Order of directives doesn't matter; both script-src and connect-src must be present, 'self' quoted.
+? Directive order does not matter, but both `script-src` and `connect-src` must be present and `'self'` must be quoted — an unquoted `self` is a host named "self", not the origin. A value with only `default-src` leaves script/connect decisions to the fallback, which is a different (weaker) policy than the stem asks for; a value allowing `*` permits any origin.
 
 @@flashcards
 initiator column :: DevTools Network — shows which script created a request; attribution gold
@@ -140,6 +149,19 @@ preconnect leak :: link rel=preconnect warms connections before consent
 IP as personal data :: GDPR treats IP addresses as personal data — geo-IP drives region logic
 blocked:tracker :: Chromium's block reason when a tracker classifier stops a request
 preserve log :: keeps Network entries across navigations for end-to-end consent tracing
+
+@@text
+## Worked example — reduce a URL to its origin
+Trace this before coding; the first exercise asks you to do it for an unseen URL.
+
+```javascript
+const u = new URL("https://shopdemo.example:8443/cart?id=1");
+console.log("origin:", u.origin); // https://shopdemo.example:8443
+console.log("host:  ", u.host);   // shopdemo.example:8443 (no scheme)
+console.log("hostname:", u.hostname); // shopdemo.example (no port)
+```
+
+Reasoning trace: origin is scheme + host + port, with the default port omitted — the path and query are not part of it. The first exercise changes the load-bearing fact: a non-default port (8443) must be *kept*, which is exactly what `u.host` alone or a manual split on `/` gets wrong.
 
 @@exercise Warm-up: Get a URL's origin
 Write `originOf(url)` that returns just the origin (scheme + host + port) of a URL string. CSP rules compare origins, not full URLs — this one-liner is the foundation of the capstone.
@@ -152,7 +174,9 @@ check(originOf("https://analytics.example/lib.js"), "https://analytics.example",
 check(originOf("https://shopdemo.example:8443/cart?id=1"), "https://shopdemo.example:8443", "origin keeps a non-default port");
 check(originOf("http://localhost:5199/x"), "http://localhost:5199", "scheme is part of the origin");
 @@hint
-`new URL(url).origin` is literally the whole job — but know WHY origin (not host) is the right unit: it includes scheme and port.
+Tier 1 — concept: CSP compares origins, not full URLs — scheme and port are part of identity, path and query are not.
+Tier 2 — approach: parse the URL once and take the parsed origin rather than splitting the string by hand.
+Tier 3 — code: `return new URL(url).origin;`
 @@solution
 function originOf(url) {
   return new URL(url).origin;
@@ -169,7 +193,9 @@ check(d["default-src"], ["'self'"], "default-src parsed");
 check(d["script-src"], ["'self'", "https://analytics.example"], "script-src parsed");
 check(parseDirectives("connect-src 'none'")["connect-src"], ["'none'"], "single directive works");
 @@hint
-Split on `;`, then split each part on whitespace: the first token is the directive name, the rest are its sources.
+Tier 1 — concept: a CSP header is a list of directives, each a name followed by its allowed sources.
+Tier 2 — approach: split the header into directives, then split each directive into tokens, keeping the first token separate.
+Tier 3 — code: split on `;`, `trim()` and split on `/\s+/`, skip empty parts, and store `out[tokens[0]] = tokens.slice(1)`.
 @@solution
 function parseDirectives(csp) {
   const out = {};
@@ -180,7 +206,7 @@ function parseDirectives(csp) {
   return out;
 }
 @@exercise Write a CSP allowlist checker
-Write `cspAllows(directiveValue, requestUrl)` that returns `true` only when `requestUrl` is permitted by a CSP string like `"default-src 'self'; script-src 'self' https://analytics.example"`. Rules: a request is allowed if its origin exactly matches an entry in the relevant directive (script-src for script loads — treat all requests here as script-src for simplicity), or matches `default-src` when no specific directive exists, or matches `'self'` when the URL origin equals `"https://shopdemo.example"`. Assume single-space-separated entries, origins may include paths but compare origin only.
+Debug this checker: a version that merges `default-src` into `script-src` passes the examples above but allows a host the specific directive deliberately omitted, and one that compares full URLs rejects an allowed origin when the entry carries a path. Write `cspAllows(directiveValue, requestUrl)` that returns `true` only when `requestUrl` is permitted by a CSP string like `"default-src 'self'; script-src 'self' https://analytics.example"`. Rules: a request is allowed if its origin exactly matches an entry in the relevant directive (script-src for script loads — treat all requests here as script-src for simplicity), or matches `default-src` when no specific directive exists, or matches `'self'` when the URL origin equals `"https://shopdemo.example"` (this lesson's house convention for self). Assume single-space-separated entries, origins may include paths but compare origin only.
 @@starter
 function cspAllows(directiveValue, requestUrl) {
   throw new Error("TODO: implement cspAllows");
@@ -193,8 +219,15 @@ check(cspAllows(csp, "https://evil.example/x.js"), false, "not allowed");
 const csp2 = "default-src 'self'";
 check(csp2 && cspAllows(csp2, "https://other.example/x.js"), false, "default-src only blocks others");
 check(cspAllows(csp2, "https://shopdemo.example/x.js"), true, "default-src 'self' allows self");
+const csp3 = "default-src *; script-src 'self'";
+check(cspAllows(csp3, "https://analytics.example/lib.js"), false, "specific script-src overrides permissive default-src");
+check(cspAllows(csp3, "https://shopdemo.example/app.js"), true, "script-src 'self' still allows self");
+check(cspAllows("script-src https://analytics.example/cdn", "https://analytics.example/lib.js"), true, "entry path ignored — origin only");
+check(cspAllows("script-src 'none'", "https://analytics.example/lib.js"), false, "'none' allows nothing");
 @@hint
-Parse directives into a map, then check script-src first, falling back to default-src. Compare origins with `new URL(url).origin`.
+Tier 1 — concept: a specific directive overrides the default; there is no merging of allowlists.
+Tier 2 — approach: parse the directives, pick script-src if present else default-src, then compare the request's origin against each entry's origin.
+Tier 3 — code: `const list = directives["script-src"] || directives["default-src"] || [];` then `list.some((entry) => ...)`, treating `'self'` as `https://shopdemo.example` and parsing other entries with `new URL(entry).origin` inside a try/catch.
 @@solution
 function cspAllows(directiveValue, requestUrl) {
   const directives = {};
@@ -210,3 +243,9 @@ function cspAllows(directiveValue, requestUrl) {
     try { return new URL(entry).origin === origin; } catch { return false; }
   });
 }
+
+@@text
+## Try it, then Lab 1
+Next: **web5 — Fingerprinting, ITP & The Post-Cookie Landscape** (what survives when cookies are capped or partitioned). After web5, **Lab 1 — Cookie Taxonomy & Auditing** traces request sequences like the EU-mode lifecycle in this lesson.
+
+Sandbox check (exploratory, not credited): set the region to EU, leave consent unset, and open the Network tab with Preserve log on. Expected: zero requests to non-essential domains before a decision. If a marketing request appears, use its initiator column to find which script created it — that attribution is the audit evidence.
