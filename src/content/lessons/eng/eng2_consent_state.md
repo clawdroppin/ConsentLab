@@ -9,6 +9,15 @@
 @@text
 The consent object is the smallest piece of software in your stack and the one with the highest legal blast radius. Get its schema, persistence, and versioning right and everything else gets easier; get it wrong and every downstream component inherits the bug.
 
+## Prerequisites
+- Required: eng1 (the category vocabulary and why promotion must be consent-gated) and web2 (where consent can be stored).
+- Optional: law1 (what makes a receipt legally meaningful rather than just a flag).
+
+## Why it matters
+Ship a new marketing purpose under policy v4 while a v3 receipt sits in localStorage, and a loader that trusts the raw receipt promotes trackers the user never agreed to. In the sandbox, accept once, then press **Policy v… (bump)**: the stored receipt is stamped stale and the banner must re-prompt — that stale-receipt moment is the bug this lesson's versioning rule prevents.
+
+**Named misconceptions.** "Consent once is consent forever" — wrong: consent is to a specific policy version; a bump that changes purposes makes the old receipt stale. "A local hash chain is tamper-evidence" — wrong: anything in the browser is editable and a local chain can be rewritten from the first link; only a server-held copy evidences integrity. "Consent always expires after 12 months" — wrong: 12 months is a US opt-out *re-ask* window; it is not EU/UK consent expiry (see the three clocks below).
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -18,7 +27,7 @@ Run each block, then read the prose — the code is the concept.
 ```javascript
 function makeReceipt(categories, policyVersion) {
   return {
-    consentId: "uuid-" + Math.random().toString(36).slice(2, 8),
+    consentId: "consent_8f3ad1c2", // illustrative example id only — production uses a real UUIDv4 or a salted hash, never Math.random (see prose)
     categories,
     policyVersion,
     timestamp: new Date().toISOString(),
@@ -71,7 +80,7 @@ console.log("with broken storage:", readConsent({ getItem: () => { throw new Err
 A production receipt carries, at minimum:
 - **categories**: `{ essential: true, functional: bool, analytics: bool, marketing: bool }` — the user's choices, nothing more. This is the course's one category vocabulary (eng1); Consent Mode v2 signals (eng3) are a separate wire vocabulary mapped from these categories, not extra receipt categories.
 - **timestamp**: ISO-8601 UTC of the decision (when the browser recorded it, not when the server guessed).
-- **policyVersion**: the version of the privacy/cookie policy the user consented *to*. Bump it when purposes change → triggers re-prompt (Lab 's `shouldShowBanner`).
+- **policyVersion**: the version of the privacy/cookie policy the user consented *to*. Bump it when purposes change → triggers re-prompt (Lab 4's `shouldShowBanner`).
 - **consentId**: a pseudonymous, unguessable id (UUIDv4 or hash of category-set + timestamp + salt) that ties the receipt to server-side logs without identifying the user.
 - **region/regime**: which ruleset produced the prompt (EU opt-in vs US opt-out) — auditors ask "why did this user see this banner?"
 - **signature/hash chain** (optional but audit-gold): hash the previous receipt's id into the new one, making deletion/tampering detectable.
@@ -86,7 +95,7 @@ No single store is trustworthy alone:
 
 ## Versioning & re-prompt logic
 
-The core function (Lab 's task) compares saved state against current policy:
+The core function (Lab 4's task) compares saved state against current policy:
 - No saved state → show banner (in opt-in regimes).
 - `saved.policyVersion < currentVersion` → re-prompt (purposes changed).
 - `saved.region` regime changed (user moved) → re-evaluate.
@@ -110,7 +119,7 @@ A user consented to policyVersion 3. You ship policyVersion 4 with a new marketi
 - Keep the old consent — version numbers are cosmetic
 - Delete all cookies immediately
 - Ask the server to decide
-? Consent is consent *to a specific policy*. Purpose changes require a fresh affirmative act — that's what policyVersion gates.
+? Consent is to a specific policy version, so a purpose change requires a fresh affirmative act. "Keep the old consent — version numbers are cosmetic" is the stale-receipt bug: it promotes trackers the user never saw described. "Delete all cookies immediately" overshoots — re-prompting, not purging, is the required response. "Ask the server to decide" confuses evidence storage with the consent decision itself, which the user makes.
 
 @@quiz
 Why should the cookie copy of the consent state be minimal (version + hash) while localStorage holds the full receipt?
@@ -118,7 +127,7 @@ Why should the cookie copy of the consent state be minimal (version + hash) whil
 - localStorage is encrypted
 - Cookies cannot hold JSON
 - It's required by ePrivacy
-? Every request carries cookies. Keep them tiny; put the rich receipt in storage the server doesn't need on every hop.
+? Cookies ride on every HTTP request, so a fat cookie wastes bandwidth on every hop and risks the ~4KB cap. "localStorage is encrypted" is false — it is plain script-readable storage. "Cookies cannot hold JSON" confuses a size limit with a syntax ban: small JSON fits fine. "It's required by ePrivacy" invents a legal mandate for a performance choice.
 
 @@quiz
 A determined user edits their consent in DevTools. What actually provides tamper-evidence?
@@ -126,13 +135,13 @@ A determined user edits their consent in DevTools. What actually provides tamper
 - A longer cookie name
 - Freezing the console
 - encrypting localStorage with a key in the page
-? Anything in the browser is editable. Evidence lives server-side; client state is convenience.
+? Anything in the browser is editable, and a client-side hash can be recomputed by anyone with DevTools — so server-side receipt storage with server timestamps and hashes is what actually evidences integrity. "A longer cookie name" changes nothing about editability. "Freezing the console" confuses disabling the debug UI with tamper-evidence. "Encrypting localStorage with a key in the page" is circular: the key is in the same editable place as the data.
 
 @@drill
 List the five fields every consent receipt must carry (categories, timestamp, policyVersion, consentId, and one more from this lesson: region/regime or a signature/hash).
 = categories, timestamp, policyVersion, consentId, region
 = categories, timestamp, policyVersion, consentId, regime
-? The five: category choices, UTC timestamp, policy version, pseudonymous consent id, and region/regime (or signature).
+? The five are category choices, UTC timestamp, policy version, pseudonymous consent id, and region/regime (or a signature/hash). A list that stops at four — or substitutes a name or an IP for the pseudonymous id — fails the stem: the receipt must prove *what* was agreed, *when*, under *which* policy, linkable to the audit log without identifying the user, and in *which* regime the prompt appeared.
 
 @@flashcards
 Consent receipt :: the structured record of a decision — categories, timestamp, version, id
@@ -144,6 +153,27 @@ ITP :: Safari's Intelligent Tracking Prevention — assume client storage can va
 Server-side truth :: the audit record of record lives on the server, not in the browser
 Graceful degradation :: storage blocked → session-only consent, no persistence claims
 Three duration clocks :: 12 months = US opt-out re-ask only; 13 months = TCF TC-string cap; evidence retention = purpose-specific (policy/DPA)
+
+@@text
+## Worked example — one receipt, four decisions
+
+Trace `shouldShowBanner` (runnable block 2, extended here) on realistic receipts. The first exercise isolates only the version comparison; the full rule adds regime and the opt-out expiry boundary.
+
+```javascript
+function shouldShowBanner(saved, current, now) {
+  if (!saved) return true; // first visit
+  if (saved.policyVersion < current.policyVersion) return true; // stale receipt
+  if (saved.regime !== current.regime) return true; // user moved
+  if (current.regime === "opt-out" && typeof saved.optOutExpiry === "number" && now >= saved.optOutExpiry) return true;
+  return false;
+}
+console.log(shouldShowBanner(null, { policyVersion: 3, regime: "opt-in" }, 1000)); // true — no decision yet
+console.log(shouldShowBanner({ policyVersion: 2, regime: "opt-in", decidedAt: 0 }, { policyVersion: 3, regime: "opt-in" }, 1000)); // true — stale
+console.log(shouldShowBanner({ policyVersion: 3, regime: "opt-in", decidedAt: 0 }, { policyVersion: 3, regime: "opt-in" }, 1000)); // false — current
+console.log(shouldShowBanner({ policyVersion: 3, regime: "opt-out", decidedAt: 0, optOutExpiry: 500 }, { policyVersion: 3, regime: "opt-out" }, 1000)); // true — window over (now >= expiry)
+```
+
+Consequence: the `>=` boundary matters — at exactly the expiry instant the re-ask window is over. The final exercise below adds the state race this example cannot show: two tabs writing receipts at different times.
 
 @@exercise Warm-up: Detect a version bump
 Consent is consent *to a policy version*. Write `needsReprompt(savedVersion, currentVersion)` that returns `true` when the saved version is strictly less than the current one (user consented to an older policy), `false` otherwise.
@@ -157,7 +187,9 @@ check(needsReprompt(3, 3), false, "same version -> keep consent");
 check(needsReprompt(5, 3), false, "newer saved version -> no re-prompt");
 check(needsReprompt(0, 1), true, "first-time saved 0 -> re-prompt");
 @@hint
-One comparison: `savedVersion < currentVersion`.
+Tier 1 — concept: a receipt proves agreement to the policy version it names, not to any later version.
+Tier 2 — approach: compare only the two version numbers and ask whether the saved one predates the current one; equal or newer saved versions keep the existing consent.
+Tier 3 — code: `return savedVersion < currentVersion;` — strict less-than, because equality means the user already consented to this policy.
 @@solution
 function needsReprompt(savedVersion, currentVersion) {
   return savedVersion < currentVersion;
@@ -174,7 +206,9 @@ check(expiryPassed(500, 500), true, "exact expiry counts as passed (>=)");
 check(expiryPassed(499, 500), false, "still inside the window");
 check(expiryPassed(0, 0), true, "zero window expired");
 @@hint
-`now >= optOutExpiry` — note the `>=`, not `>`. Expiry is inclusive.
+Tier 1 — concept: an opt-out preference is honored for a bounded window; once that window is over the user may be re-asked.
+Tier 2 — approach: decide whether the current moment falls inside or outside the window, treating the exact expiry instant as outside it.
+Tier 3 — code: `return now >= optOutExpiry;` — the `>=` is the point: expiry is inclusive, so the boundary test is the one that catches a `>`.
 @@solution
 function expiryPassed(now, optOutExpiry) {
   return now >= optOutExpiry;
@@ -193,7 +227,9 @@ check(shouldShowBanner({ policyVersion: 2, regime: 'opt-in', decidedAt: 0 }, { p
 check(shouldShowBanner({ policyVersion: 2, regime: 'opt-out', decidedAt: 0, optOutExpiry: 500 }, { policyVersion: 2, regime: 'opt-out' }, 1000), true, "expiry passed");
 check(shouldShowBanner({ policyVersion: 2, regime: 'opt-out', decidedAt: 0, optOutExpiry: 5000 }, { policyVersion: 2, regime: 'opt-out' }, 1000), false, "within window");
 @@hint
-Null check first, then version, then regime, then the opt-out expiry comparison against `now`.
+Tier 1 — concept: the banner shows whenever there is no trustworthy consent for the *current* policy and regime.
+Tier 2 — approach: check the cases in order of decreasing severity — no saved state at all, then a version mismatch, then a regime change, then (only in an opt-out regime with an expiry recorded) the elapsed window.
+Tier 3 — code: guard `!saved`, then `saved.policyVersion < current.policyVersion`, then `saved.regime !== current.regime`, then the `now >= saved.optOutExpiry` check guarded by `current.regime === 'opt-out'` and a numeric-expiry check.
 @@solution
 function shouldShowBanner(saved, current, now) {
   if (!saved) return true;
@@ -202,3 +238,39 @@ function shouldShowBanner(saved, current, now) {
   if (current.regime === 'opt-out' && typeof saved.optOutExpiry === 'number' && now >= saved.optOutExpiry) return true;
   return false;
 }
+
+@@exercise Debug the multi-tab receipt race
+A naive store uses last-write-wins: `store = incoming`. Two tabs then race — an old tab holding a v2 receipt writes it *after* a new tab saved a v3 receipt, and the stale v2 receipt silently re-authorises trackers. Write `mergeReceipts(current, incoming)` where a receipt is `{ policyVersion: number, decidedAt: number, categories: object }` or `null`. Rules: if either side is `null`, return the other. Otherwise the higher `policyVersion` wins regardless of `decidedAt`. On equal versions, the later `decidedAt` wins. On equal version and equal `decidedAt` (a duplicate delivery), keep `current` — the merge is idempotent.
+@@starter
+function mergeReceipts(current, incoming) {
+  throw new Error("TODO: mergeReceipts");
+}
+@@tests
+check(mergeReceipts(null, { policyVersion: 3, decidedAt: 100, categories: {} }).policyVersion, 3, "null current accepts the incoming receipt");
+check(mergeReceipts({ policyVersion: 3, decidedAt: 100, categories: {} }, null).policyVersion, 3, "null incoming keeps the current receipt");
+check(mergeReceipts({ policyVersion: 3, decidedAt: 100, categories: {} }, { policyVersion: 2, decidedAt: 999, categories: {} }).policyVersion, 3, "stale version from an old tab must not overwrite a newer policy, even if its decidedAt is later");
+check(mergeReceipts({ policyVersion: 3, decidedAt: 100, categories: {} }, { policyVersion: 4, decidedAt: 50, categories: {} }).policyVersion, 4, "higher policy version wins even when its decidedAt is earlier");
+check(mergeReceipts({ policyVersion: 3, decidedAt: 100, categories: { analytics: false } }, { policyVersion: 3, decidedAt: 200, categories: { analytics: true } }).categories.analytics, true, "same version: later decision wins");
+check(mergeReceipts({ policyVersion: 3, decidedAt: 100, categories: { analytics: false } }, { policyVersion: 3, decidedAt: 100, categories: { analytics: true } }).categories.analytics, false, "exact duplicate delivery keeps current (idempotent)");
+@@hint
+Tier 1 — concept: receipts are versioned evidence, so a later-arriving receipt is not automatically a better one.
+Tier 2 — approach: handle the empty cases first, then compare policy versions before timestamps — version outranks recency, and only within the same version does the later decision win; an exact tie changes nothing.
+Tier 3 — code: `if (!current) return incoming; if (!incoming) return current; if (incoming.policyVersion !== current.policyVersion) return incoming.policyVersion > current.policyVersion ? incoming : current; return incoming.decidedAt > current.decidedAt ? incoming : current;`.
+@@solution
+function mergeReceipts(current, incoming) {
+  if (!current) return incoming;
+  if (!incoming) return current;
+  if (incoming.policyVersion !== current.policyVersion) {
+    return incoming.policyVersion > current.policyVersion ? incoming : current;
+  }
+  return incoming.decidedAt > current.decidedAt ? incoming : current;
+}
+
+
+@@text
+## Try it, then Lab 4
+
+Next: **Lab 4 — State Persistence, Versioning & Audit Logs** builds `saveConsent` / `shouldShowBanner` against edge cases, including a stale receipt.
+
+Sandbox check (exploratory, not credited): set the region to **EU/EEA · Opt-in**, accept the banner, then press **Policy v… (bump)**. Expected: the stored receipt is flagged stale and non-essential trackers are treated as unconsented until you decide again — the versioning rule from this lesson, live.
+

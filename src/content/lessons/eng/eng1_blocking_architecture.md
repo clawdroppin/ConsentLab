@@ -9,6 +9,15 @@
 @@text
 This is the hardest engineering problem in the whole domain: **a script you never execute cannot fire — but a script the browser has already downloaded and parsed can.** Blocking architecture is about making "blocked" mean *never ran*, provably.
 
+## Prerequisites
+- Required: web1–web5 (what a cookie and a request are, and how storage leaks before consent) and eng1's own opening examples.
+- Optional: law1 (why prior consent, not notice, is the EU/UK posture). The engineering in this lesson stands alone without it.
+
+## Why it matters
+A marketing script placed in the initial HTML with a plain `src` fires before the banner is even visible. In DevTools → Network that request is timestamped *before* any click, and once the beacon is sent, revocation cannot recall it. Prior blocking exists so "blocked" means the request never happened, not that a popup covered it.
+
+**Named misconceptions.** "A `text/plain` script still downloads and runs, just quietly" — wrong: the browser treats a non-JavaScript `type` as a data block, not executable code; that is the whole mechanism. "`src` on a `text/plain` tag is equally inert" — not relied on: this course's house convention is `data-src`, because relying on that parser behaviour across browsers and optimizers is fragile. "Revocation undoes a fired beacon" — wrong: revocation stops *future* fires only, which is why prior blocking, not revocation, is the control that matters.
+
 ## Learn it by running it
 
 Run each block, then read the prose — the code is the concept.
@@ -95,7 +104,7 @@ Critical details that separate production-grade from demo-grade:
 
 ## Category model
 
-Every blocked tag carries a `data-category` from one fixed taxonomy used across this course: `essential`, `functional`, `analytics`, `marketing`. That is the house vocabulary for UI toggles, consent state, and tags — not a list the law mandates, and not Google's wire vocabulary. Google Consent Mode v2 signals (`ad_storage`, `analytics_storage`, `ad_user_data`, `ad_personalization`, eng3) are a separate layer mapped from these categories by convention; do not add a `personalization` *category* for them. The consent object maps categories → boolean. The loader filters tags by category. This 1:1 mapping between *UI toggles*, *consent state*, and *actual tags* is the invariant every audit checks — Lab 's registry exercise is the same idea at data level.
+Every blocked tag carries a `data-category` from one fixed taxonomy used across this course: `essential`, `functional`, `analytics`, `marketing`. That is the house vocabulary for UI toggles, consent state, and tags — not a list the law mandates, and not Google's wire vocabulary. Google Consent Mode v2 signals (`ad_storage`, `analytics_storage`, `ad_user_data`, `ad_personalization`, eng3) are a separate layer mapped from these categories by convention; do not add a `personalization` *category* for them. The consent object maps categories → boolean. The loader filters tags by category. This 1:1 mapping between *UI toggles*, *consent state*, and *actual tags* is the invariant every audit checks — Lab 3's registry exercise is the same idea at data level.
 
 ## GTM as a blocking layer
 
@@ -120,7 +129,7 @@ Why must a blocked tracker's URL live in `data-src` and not `src`?
 - src is case-sensitive
 - data-src is required by GDPR
 - It doesn't matter; both are equally inert
-? The whole point of prior blocking is *no request at all*. data-src does not magically guarantee more than src in every parser — it removes the ambiguity, which is why this course uses it everywhere and auditors flag a src.
+? `data-src` is the inert house convention: it removes the ambiguity of whether a `src` on a non-executable tag might be fetched by some parser or optimizer. The other options fail differently: `src` is not case-sensitive in any relevant sense (wrong layer); GDPR does not mandate the attribute name (wrong authority); and "it doesn't matter" destroys the auditability that is the point of prior blocking.
 
 @@quiz
 You promote a marketing script after Accept, then the user revokes consent. What is the honest engineering answer about the beacon that already fired?
@@ -128,7 +137,7 @@ You promote a marketing script after Accept, then the user revokes consent. What
 - Revocation deletes the beacon from the user's device
 - The browser recalls the request
 - Revocation is retroactive by law
-? Networks are one-way. Prior blocking prevents the fire; revocation prevents *future* fires. Auditors care about the sequence.
+? Networks are one-way: you can remove the node and block future fires, but you cannot un-send a beacon. "Revocation deletes the beacon from the user's device" confuses local teardown with recalling a sent request. "The browser recalls the request" invents a browser feature that does not exist. "Retroactive by law" mistakes the legal duty to stop future processing for a technical undo.
 
 @@quiz
 In a GTM Consent Mode architecture, why do production CMPs often keep prior-blocking anyway?
@@ -136,13 +145,13 @@ In a GTM Consent Mode architecture, why do production CMPs often keep prior-bloc
 - GTM cannot be blocked
 - Google requires it
 - It reduces page weight
-? Container edits are the failure mode. The text/plain layer is outside GTM's reach and enforces the invariant regardless of tag configuration.
+? Container edits are the failure mode: a marketer can add an ungated tag and Consent Mode alone would then fire it. "GTM cannot be blocked" is false — the container script itself can ship as `text/plain`. "Google requires it" invents a requirement; Google requires Consent Mode, not your blocking layer. "It reduces page weight" reverses the trade-off: prior blocking usually *adds* loader code.
 
 @@drill
 Write the data attribute pair that (a) classifies a script as marketing and (b) holds its real URL without triggering a fetch.
 = data-category="marketing" data-src="https://example.com/pixel.js"
 = data-category=marketing data-src=https://example.com/pixel.js
-? Category attribute + inert URL attribute. Quotes optional in HTML but the attribute names must be exact.
+? The pair is `data-category` (which consent decision gates this tag) plus `data-src` (the real URL held inert until promotion). A partial answer using only `src` fails the stem: that triggers the fetch the pattern exists to prevent. Unquoted values are legal HTML, so the second accepted answer differs only in quoting — the attribute *names* are what must be exact.
 
 @@flashcards
 type="text/plain" :: the inert-script pattern — browser treats it as a data block, not executable code
@@ -153,6 +162,29 @@ data-category :: the taxonomy link between UI toggles, consent state, and tags
 GTM Consent Mode :: gtag('consent','update') gates tags inside a loaded container
 Prior blocking :: the only way to guarantee a beacon never fires
 Cold-load audit :: zero non-essential network requests before any interaction
+
+@@text
+## Worked example — promote only what consent actually grants, twice
+
+Trace this by hand before the first exercise. The input changes one load-bearing fact from the runnable blocks above: a `functional` tag whose category is *missing* from consent, and a second call on the same input.
+
+```javascript
+const tags = [
+  { id: "ga4", category: "analytics", src: "https://www.googletagmanager.com/gtm.js?id=GTM-XXXX", fired: false },
+  { id: "meta", category: "marketing", src: "https://connect.facebook.net/signals/config.js", fired: false },
+  { id: "chat", category: "functional", src: "https://chat.example/widget.js", fired: false },
+];
+const consent = { analytics: true, marketing: false }; // no `functional` key at all
+const promoted = tags.filter((t) => consent[t.category] === true && !t.fired);
+console.log("promote:", promoted.map((t) => t.id)); // ["ga4"] only
+// 1. ga4: consent.analytics === true -> promote.
+// 2. meta: consent.marketing === false -> stay inert.
+// 3. chat: consent.functional is undefined -> strict check fails -> stay inert (missing is not consent).
+// 4. Run the filter again on the same `tags`: `!t.fired` is still true, so guard
+//    promotion with a fired-set / data-fired flag, or the second call double-fires.
+```
+
+Consequence: a truthy-but-not-`true` value (say `"yes"` from a sloppy form handler) and a missing key both fail the strict check — fail-closed is the point. The first exercise isolates just that predicate; the final exercise below makes the second-call race explicit.
 
 @@exercise Warm-up: Is this category approved?
 The promoter's core predicate: a tag fires only when its category is explicitly `true` in the consent object. Write `isApproved(consent, category)` that returns `true` only when `consent[category] === true` — `false`, `undefined`, and missing keys must all return `false`.
@@ -167,7 +199,9 @@ check(isApproved({ analytics: false }, "analytics"), false, "explicit false bloc
 check(isApproved({}, "functional"), false, "missing key blocked");
 check(isApproved({ analytics: "yes" }, "analytics"), false, "truthy but not true is blocked");
 @@hint
-Strict equality: `consent[category] === true`. Note the last test — `"yes"` is truthy but must NOT pass. That is why the capstone uses `=== true`, not a truthiness check.
+Tier 1 — concept: consent must be an explicit affirmative act for this category; anything short of that is not consent.
+Tier 2 — approach: split the cases by what the stored value actually is — explicit approval, explicit denial, absent, and truthy-but-not-an-approval — and decide which of those may fire.
+Tier 3 — code: `return consent[category] === true;` — the strict check is what rejects `"yes"` and a missing key in one line.
 @@solution
 function isApproved(consent, category) {
   return consent[category] === true;
@@ -187,7 +221,9 @@ check(c.fired, false, "fired copied");
 check(c === t, false, "clone is a new object");
 check(c !== t, true, "strictly not the same reference");
 @@hint
-`return { ...tag };` — spread creates a shallow copy. The capstone spreads AND overrides `fired` in one expression.
+Tier 1 — concept: promotion must work on a copy, because mutating the caller's tag would corrupt every other view of that state.
+Tier 2 — approach: build a fresh object carrying every field of the input, then check that the copy and the original are not the same reference.
+Tier 3 — code: `return { ...tag };` — spread creates a shallow copy; the capstone spreads and overrides `fired` in one expression.
 @@solution
 function cloneTag(tag) {
   return { ...tag };
@@ -214,7 +250,9 @@ check(out[3].fired, true, "already-fired stays fired");
 check(tags[0].fired, false, "input not mutated");
 check(out.length, 4, "all tags returned");
 @@hint
-Map over tags; fired = !tag.fired && consent[tag.category] === true. Return a new array.
+Tier 1 — concept: only an approved, not-yet-fired tag may be promoted, and the caller's array must come out untouched.
+Tier 2 — approach: decide each tag independently — already-fired stays fired, approved-and-unfired becomes fired, everything else (denied or unlisted category) stays unfired — then rebuild the array element by element.
+Tier 3 — code: `tags.map((tag) => ({ ...tag, fired: tag.fired ? true : consent[tag.category] === true }))`.
 @@solution
 function promoteScripts(consent, tags) {
   return tags.map((tag) => ({
@@ -222,3 +260,46 @@ function promoteScripts(consent, tags) {
     fired: tag.fired ? true : consent[tag.category] === true,
   }));
 }
+
+@@exercise Debug the double-promotion race
+A first attempt at promotion has two bugs that pass the happy path: it mutates the caller's `tags` array, and it checks consent with truthiness while never consulting `alreadyFired` — so a second call made from the same unfired snapshot re-promotes (and would double-fire) the same tag. Write `promoteOnce(tags, consent, alreadyFired)` where `tags` are `{ id, category, src, fired }`, `alreadyFired` is an array of tag ids an earlier call already promoted, and the result is a NEW array. A tag's `fired` in the result is `true` when the tag was already fired, its id is in `alreadyFired`, or its category is explicitly approved (`consent[category] === true`). Never mutate the input array or its tags.
+@@starter
+function promoteOnce(tags, consent, alreadyFired) {
+  throw new Error("TODO: promoteOnce");
+}
+@@tests
+const tags = [
+  { id: "ga4", category: "analytics", src: "https://www.googletagmanager.com/gtm.js?id=GTM-XXXX", fired: false },
+  { id: "meta", category: "marketing", src: "https://connect.facebook.net/signals/config.js", fired: false },
+  { id: "chat", category: "functional", src: "https://chat.example/widget.js", fired: false },
+];
+const first = promoteOnce(tags, { analytics: true, marketing: false }, []);
+check(first[0].fired, true, "first promotion fires the approved analytics tag");
+check(first[1].fired, false, "denied marketing stays unfired");
+check(first[2].fired, false, "missing functional key is not consent (fail-closed)");
+check(tags[0].fired, false, "input array not mutated by promotion");
+const second = promoteOnce(tags, { analytics: true, marketing: false }, ["ga4"]);
+check(second[0].fired, true, "second call sees the already-fired id and returns the same state (idempotent, no re-promotion)");
+check(second[1].fired, false, "second call still denies marketing");
+check(promoteOnce(tags, { analytics: "yes" }, [])[0].fired, false, "truthy string is not consent — strict check");
+check(promoteOnce([{ id: "z", category: "analytics", src: "https://z.example/x.js", fired: true }], { analytics: false }, [])[0].fired, true, "already-fired tag stays fired even if consent is later denied");
+@@hint
+Tier 1 — concept: promotion must be idempotent and pure — the same decision, reached twice, must not fire twice or corrupt the caller's state.
+Tier 2 — approach: decide each tag from three facts — was it fired before, has an earlier call already promoted it, or is its category explicitly approved — and rebuild the array from copies rather than editing the input.
+Tier 3 — code: `tags.map((tag) => ({ ...tag, fired: tag.fired || alreadyFired.includes(tag.id) || consent[tag.category] === true }))`.
+@@solution
+function promoteOnce(tags, consent, alreadyFired) {
+  return tags.map((tag) => ({
+    ...tag,
+    fired: tag.fired || alreadyFired.includes(tag.id) || consent[tag.category] === true,
+  }));
+}
+
+
+@@text
+## Try it, then Lab 3
+
+Next: **Lab 3 — Prior Script Blocking (The Hard Part)** applies this lesson's promoter to real script tags, including the all-denied leak check.
+
+Sandbox check (exploratory, not credited): set the region to **EU/EEA · Opt-in**, reset consent, and watch the Audit Log / Network snapshot before touching the banner. Expected: non-essential trackers stay BLOCKED. Accept, then check again — only approved categories fire, once each. If a tracker fires pre-consent, that is exactly the failure Lab 3 grades.
+

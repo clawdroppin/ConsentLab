@@ -9,6 +9,15 @@
 @@text
 You built a perfect blocking engine. Then the content team drops in a YouTube video, a Google Map, a "Sign in with Google" button, and a reCAPTCHA — and every one of them is a third-party tracker you never classified, gated, or audited. **Embedded content is the tracking you didn't choose**, and it is one of the most common findings in real CMP audits: the network tab shows the embed's domain firing *before* any consent, setting cookies on render, with nobody on the team able to explain why.
 
+## Prerequisites
+- Required: eng1 (blocking and categories) and web4 (how requests leak before consent).
+- Optional: eng4 (CLS discipline for reserving facade space).
+
+## Why it matters
+A YouTube iframe rendered on page view opens a connection to Google and sets cookies before the visitor has made any choice — visible in DevTools → Network as a third-party request timestamped before any click. The content team added it; the audit finding still lands on the site owner.
+
+**Named misconceptions.** "A click-to-load click is consent" — wrong: a click defers the request; informed, scoped, recorded and revocable consent is still required. "`youtube-nocookie.com` is a bypass" — wrong: the render-time connection still leaks IP/UA. "A provider name proves where content is hosted" — wrong: a `google-fonts` label on a `fonts.googleapis.com` URL is third-party; only the URL's host decides.
+
 ## Why an embed is a tracking event
 
 An `<iframe src="https://www.youtube.com/embed/…">` is not passive content. The moment the browser renders it:
@@ -69,7 +78,7 @@ The compliant stack is **facade first, nocookie second**: nothing loads until cl
 
 ## The embed audit checklist
 
-Run this on any site you audit (Lab 1 turns it into muscle):
+Run this on any site you audit (Lab 13 turns it into muscle):
 
 1. HAR-export the page load. Every third-party domain that responds **before** a consent action is a finding.
 2. For each embed: does it set cookies on render? (Application → Cookies, filtered by domain.)
@@ -85,7 +94,7 @@ Why do EU regulators treat a default-loaded YouTube embed as requiring prior con
 - Only if the video is monetized
 - Only if the visitor is logged into Google
 - It doesn't — embeds are exempt like essential cookies
-? Rendering an embed IS the tracking event: connection (IP/UA), cookies, and fingerprintable scripts all happen on page view. ePrivacy Art. 5(3) covers it like any other non-essential storage.
+? Rendering the iframe opens a connection (IP/UA) and sets marketing cookies on page view — storage access before any user action, covered by ePrivacy Art. 5(3). "Only if the video is monetized" confuses advertising value with tracking: the connection and cookies happen regardless. "Only if the visitor is logged into Google" mistakes identification for the leak itself. "Embeds are exempt like essential cookies" invents an exemption that does not exist.
 
 @@quiz
 What does the facade pattern guarantee?
@@ -93,7 +102,7 @@ What does the facade pattern guarantee?
 - The embed loads faster after consent
 - The provider cannot see which videos you embed
 - Cookies are deleted after playback
-? A facade moves the third-party request behind a user action. Done properly, the page view generates zero requests to the provider — that's the compliance and performance win in one pattern. The click defers the load; it is not consent by itself — purpose, scope, record, and revocation still apply.
+? A facade shows a fully first-party placeholder, so the page view makes zero requests to the provider until an explicit click. "The embed loads faster after consent" describes a performance side effect, not the guarantee. "The provider cannot see which videos you embed" is false — after the click it sees exactly what it always did. "Cookies are deleted after playback" invents a cleanup behaviour no facade performs by default.
 
 @@quiz
 A visitor clicks a YouTube facade to play a video. What has legally happened?
@@ -101,7 +110,7 @@ A visitor clicks a YouTube facade to play a video. What has legally happened?
 - The visitor has consented to all Google services
 - The visitor has consented for the whole session, including marketing trackers
 - Nothing — a click is informed consent by definition, so no further checks apply
-? Click-to-load fixes timing, not lawfulness. Consent (where required) must be informed (purpose first), specific (this embed/provider only), recorded, and withdrawable.
+? The click may load the request for that one embed, but the click alone is not blanket consent: purpose must be disclosed first, the decision is scoped to this embed/provider, recorded, and revocable. "Consented to all Google services" over-generalises one embed's click. "Consented for the whole session, including marketing trackers" confuses a facade click with a category grant. "Nothing — a click is informed consent by definition" begs the question the lesson rejects: a vague, undisclosed click is not informed consent.
 
 @@quiz
 A team says "we used youtube-nocookie.com, so we're compliant." The correct response is…
@@ -109,7 +118,7 @@ A team says "we used youtube-nocookie.com, so we're compliant." The correct resp
 - Correct — nocookie is an official exemption
 - Correct, as long as the video is autoplay-muted
 - Only correct in the UK
-? nocookie.com suppresses cookie setting until playback; it does not stop the render-time connection or the data transfer on play. Regulators still expect consent for the embed itself.
+? `youtube-nocookie.com` suppresses cookie setting until playback, but the render-time connection still exposes IP/UA and starting playback still transfers data — so prior consent or a facade is still required. "Official exemption" invents a legal status nocookie does not have. "As long as the video is autoplay-muted" confuses autoplay policy with consent. "Only correct in the UK" invents a jurisdiction split; the render-time leak is the same everywhere.
 
 @@quiz
 The best fix for "Google Fonts on our site" under GDPR is…
@@ -117,7 +126,7 @@ The best fix for "Google Fonts on our site" under GDPR is…
 - Facade the font with a click-to-load button
 - Use youtube-nocookie for fonts
 - Ask users to consent, then load from Google's CDN
-? Fonts are needed to render the page — there's no meaningful user action to gate on, and consenting to a third-party CDN still leaves the IP-leak architecture in place. Self-hosting removes the third party entirely.
+? Fonts are needed to render the page, so there is no meaningful click to gate on, and consenting to a CDN still leaves every visitor's IP leaking to Google on every load. Self-hosting removes the third party entirely. "Facade the font" imports a click-to-load pattern with no user action to hang it on. "Use youtube-nocookie for fonts" mixes up two unrelated providers. "Ask users to consent, then load from Google's CDN" keeps the leak architecture and only papers over it.
 
 @@drill
 What pattern replaces a third-party embed with a static, first-party placeholder that only loads the real content after the user clicks?
@@ -126,14 +135,14 @@ What pattern replaces a third-party embed with a static, first-party placeholder
 = facade pattern
 = click-to-load
 = click2load
-? The facade (aka click-to-load / click2load) pattern: static placeholder now, real embed on click — zero third-party requests before an explicit user action. The click defers the load; it is not consent by itself.
+? The facade (click-to-load) shows a static first-party placeholder and loads the real embed only on click. A plain "iframe" answer names the thing being replaced, not the pattern; "lazy loading" defers by viewport, not by an explicit user action and does not by itself produce a first-party placeholder. The click defers the load; it is not consent by itself.
 
 @@drill
 Which YouTube embed domain avoids setting cookies until playback begins?
 = youtube-nocookie.com
 = www.youtube-nocookie.com
 = youtube-nocookie
-? youtube-nocookie.com — useful after consent, but it is NOT a consent bypass: the render-time connection still leaks IP/UA to Google.
+? `youtube-nocookie.com` suppresses cookie setting until playback begins, which is why it is used *after* consent. Answering `www.youtube.com` or a generic "nocookie" misses the exact host. Even the correct host is not a bypass: the render-time connection still leaks IP/UA to Google.
 
 @@flashcards
 Facade :: static first-party placeholder shown instead of a third-party embed; the real iframe loads only on click — no third-party request before the click, but the click is not consent by itself
@@ -145,6 +154,27 @@ reCAPTCHA v3 :: invisible scoring that loads Google scripts for every visitor �
 Embed cookie leak :: an iframe sets its provider's cookies the moment it renders — "the CMS added it" is not a defense under ePrivacy
 CMP in an iframe :: cross-origin banner can't read host cookies — consent must arrive via postMessage; Storage Access API for re-accessing third-party storage
 Embed audit :: HAR + cookie inspection: any third-party domain responding before a consent action is a finding; check the poster image's origin too
+
+@@text
+## Worked example — the label lies, the host does not
+
+Trace `consentAwareEmbed` on a page where a font labelled `google-fonts` is actually served from Google's CDN, next to a genuinely self-hosted one.
+
+```javascript
+const embeds = [
+  { id: "promo-video", provider: "youtube", category: "marketing", url: "https://www.youtube.com/embed/dQw4w9WgXcQ" },
+  { id: "cdn-font", provider: "google-fonts", category: "functional", url: "https://fonts.googleapis.com/css2?family=Inter" },
+  { id: "self-font", provider: "google-fonts", category: "functional", url: "/fonts/self-hosted.css" },
+];
+const consent = { functional: false, analytics: false, marketing: false };
+// Trace with siteHost "example.com":
+// 1. promo-video: host www.youtube.com !== example.com -> third-party, marketing denied -> BLOCKED.
+// 2. cdn-font: provider says "google-fonts" but host is fonts.googleapis.com -> third-party,
+//    functional denied -> BLOCKED. The label never exempts.
+// 3. self-font: root-relative path -> first-party -> ALLOWED even with no consent.
+```
+
+Consequence: the first exercise pre-digests this into a `thirdParty` boolean; the capstone exercise makes you derive it from the URL — including protocol-relative and missing-URL fail-closed cases.
 
 @@exercise Warm-up: Which embeds need prior consent?
 Write `needsPriorConsent(embed)` where `embed` is `{ category, thirdParty, loadsOnDisplay }`. `thirdParty` must be derived from the embed's URL/host (your own host or a relative path = first-party), never from the provider name alone — a `google-fonts` label on a `fonts.googleapis.com` URL is third-party. Rules: anything `category: "essential"` is exempt (returns `false`); first-party content is exempt (returns `false`); a third-party embed that loads on display returns `true`; a third-party embed that does NOT load on display (already user-gated) returns `false`. Note: being user-gated (facade) defers the load; it does not by itself create consent.
@@ -159,7 +189,9 @@ check(needsPriorConsent({ category: "marketing", thirdParty: true, loadsOnDispla
 check(needsPriorConsent({ category: "analytics", thirdParty: true, loadsOnDisplay: false }), false, "already user-gated -> no render-time load");
 check(needsPriorConsent({ category: "functional", thirdParty: true, loadsOnDisplay: true }), true, "functional embeds still need consent");
 @@hint
-Guard clauses first: `embed.category === "essential"` → false; `!embed.thirdParty` → false. Then the answer is just `embed.loadsOnDisplay`.
+Tier 1 — concept: essential and first-party content never need prior consent; the question is only about third-party content that loads on its own.
+Tier 2 — approach: clear the two exempt cases first, then decide the remaining third-party embeds by whether they load on display or are already user-gated.
+Tier 3 — code: `if (embed.category === "essential") return false; if (!embed.thirdParty) return false; return embed.loadsOnDisplay === true;`.
 @@solution
 function needsPriorConsent(embed) {
   if (embed.category === "essential") return false;
@@ -189,7 +221,9 @@ check(consentAwareEmbed([{ id: "cdn-font", provider: "google-fonts", category: "
 check(consentAwareEmbed([{ id: "self-font", provider: "google-fonts", category: "functional", url: "https://example.com/fonts/self-hosted.css" }], { functional: false, analytics: false, marketing: false }, "example.com"), ["self-font"], "first-party URL named google-fonts, no consent -> allowed");
 check(consentAwareEmbed([{ id: "no-url", provider: "youtube", category: "marketing" }], { functional: false, analytics: false, marketing: false }, "example.com"), [], "missing URL, no consent -> fail closed");
 @@hint
-Check the URL/host first, not the provider name. Allow when `category === "essential"` OR the URL is first-party (relative/root-relative, or `new URL(url).hostname === siteHost` — handle protocol-relative `//host` URLs too) OR `consent[category] === true`. Missing/malformed URLs fail closed. Then map to ids. Order must follow the input array.
+Tier 1 — concept: whether an embed is first-party is a property of where it is hosted, not of what a provider calls it.
+Tier 2 — approach: decide first-party-ness from the URL shape alone — relative and root-relative paths, exact-host absolute URLs, and protocol-relative URLs — failing closed when the URL is missing or unparseable; then allow essential categories, allow first-party embeds, and gate everything else on the category's explicit consent.
+Tier 3 — code: parse absolute and protocol-relative URLs with `new URL` (prefix `https:` for `//host` forms) and compare `hostname === siteHost` exactly; guard `typeof url !== "string"` before touching it; then `filter(...).map((e) => e.id)` preserving input order.
 @@solution
 function consentAwareEmbed(embeds, consent, siteHost) {
   const isFirstParty = (url) => {
@@ -230,7 +264,9 @@ check(facadePlan({ provider: "google-fonts", url: "/fonts/self-hosted.css" }, "e
 check(facadePlan({ provider: "first-party-widget", url: "https://example.com/widget.js" }, "example.com"), { loadsThirdParty: false, clickToLoad: false, src: "https://example.com/widget.js" }, "first-party absolute URL -> serve directly");
 check(facadePlan({ provider: "youtube" }, "example.com"), { loadsThirdParty: true, clickToLoad: true, src: null }, "missing URL -> fail closed to facade");
 @@hint
-Reuse the first-party URL test: parse absolute and protocol-relative URLs with `new URL` and compare `hostname` to `siteHost` exactly; relative/root-relative paths are first-party; anything else (including a missing URL) fails closed to the click-to-load plan. The provider name is never consulted.
+Tier 1 — concept: first-party embeds can be served directly; anything third-party must wait behind a user action, and an unprovable URL is treated as third-party.
+Tier 2 — approach: reuse the host test — relative paths are first-party, absolute and protocol-relative URLs are first-party only on an exact host match, and anything else (including a missing URL) takes the click-to-load plan with no `src`.
+Tier 3 — code: the same `isFirstParty` guard as the previous exercise (exact `hostname === siteHost`, `https:` prefix for `//host`), then `if (isFirstParty(url)) return { loadsThirdParty: false, clickToLoad: false, src: url };` and otherwise `{ loadsThirdParty: true, clickToLoad: true, src: null }`.
 @@solution
 function facadePlan(embed, siteHost) {
   const url = embed && embed.url;
@@ -250,6 +286,51 @@ function facadePlan(embed, siteHost) {
   if (isFirstParty(url)) return { loadsThirdParty: false, clickToLoad: false, src: url };
   return { loadsThirdParty: true, clickToLoad: true, src: null };
 }
+
+@@exercise Debug the facade revocation teardown
+A naive facade loads on any click and never unloads: it treats the click as consent, ignores whether a purpose was disclosed, and leaves the iframe (and its storage) in place after revocation. Write `facadeTransition(state, event)` returning a NEW state `{ loaded, purposeDisclosed, categoryConsent, receiptRecorded }` (never mutate the input). Events: `"click"` loads only when `purposeDisclosed` is true and `categoryConsent === true` (strict) — then `receiptRecorded` becomes true; `"revoke"` and `"category-denied"` tear down (`loaded: false`, and `"category-denied"` also sets `categoryConsent: false`); any other event leaves the state unchanged.
+@@starter
+function facadeTransition(state, event) {
+  throw new Error("TODO: facadeTransition");
+}
+@@tests
+const idle = { loaded: false, purposeDisclosed: false, categoryConsent: true, receiptRecorded: false };
+check(facadeTransition(idle, "click").loaded, false, "click without a disclosed purpose loads nothing — a click alone is not consent");
+check(facadeTransition({ loaded: false, purposeDisclosed: true, categoryConsent: false, receiptRecorded: false }, "click").loaded, false, "disclosed purpose but category denied: no load");
+const loaded = facadeTransition({ loaded: false, purposeDisclosed: true, categoryConsent: true, receiptRecorded: false }, "click");
+check(loaded.loaded, true, "disclosed purpose plus explicit category consent loads the embed");
+check(loaded.receiptRecorded, true, "loading records the decision");
+check(facadeTransition(loaded, "revoke").loaded, false, "revocation tears the loaded embed down");
+check(facadeTransition(loaded, "category-denied").categoryConsent, false, "category-denied records the new consent state");
+check(facadeTransition(loaded, "category-denied").loaded, false, "category-denied tears the embed down too");
+check(idle.loaded, false, "input state not mutated");
+check(facadeTransition(loaded, "unknown-event").loaded, true, "unknown events leave the state unchanged");
+@@hint
+Tier 1 — concept: a facade click is a request, not a decision — loading requires an informed, consented choice, and withdrawing that choice must undo the load.
+Tier 2 — approach: split on the event; gate the click on both the disclosure fact and an explicit consent fact, make revocation-style events tear down (with the category-denied case also recording the new consent state), and treat anything else as a no-op that still returns a copy.
+Tier 3 — code: start from `{ ...state }`, then `if (event === "click" && state.purposeDisclosed && state.categoryConsent === true) { next.loaded = true; next.receiptRecorded = true; }`, `else if (event === "revoke") next.loaded = false;`, `else if (event === "category-denied") { next.loaded = false; next.categoryConsent = false; }`.
+@@solution
+function facadeTransition(state, event) {
+  const next = { ...state };
+  if (event === "click" && state.purposeDisclosed && state.categoryConsent === true) {
+    next.loaded = true;
+    next.receiptRecorded = true;
+  } else if (event === "revoke") {
+    next.loaded = false;
+  } else if (event === "category-denied") {
+    next.loaded = false;
+    next.categoryConsent = false;
+  }
+  return next;
+}
+
+
+@@text
+## Try it, then Lab 13
+
+Next: **Lab 13 — Consent-Aware Embeds & Facades** runs your `consentAwareEmbed` against the same URL/host traps as this lesson's capstone, including the `google-fonts` label on a Google CDN host.
+
+Sandbox check (exploratory, not credited): set the region to **EU/EEA · Opt-in**, reset consent, and open DevTools → Network. Expected: no third-party embed requests before a decision. If an embed domain responds on cold load, that is the render-time leak this lesson's facade pattern exists to prevent — Lab 13 grades the fix.
 
 @@text
 ## Sources & check date
