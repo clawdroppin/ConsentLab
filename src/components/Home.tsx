@@ -1,9 +1,9 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import {
   Brain, ShieldCheck, CheckCircle2, Circle, ChevronRight, Award, Flame,
   CalendarClock, BookOpen, FlaskConical, Hammer, Map, PlayCircle,
 } from 'lucide-react'
-import { useStore } from '../store'
+import { useNav, useProgress } from '../store'
 import { STAGES, stageItems, itemByKey, TOTAL_ITEMS, CURRICULUM } from '../content/curriculum'
 import {
   FLASHCARDS, QUIZ,
@@ -32,19 +32,29 @@ function itemDone(
 }
 
 export default function Home() {
-  const s = useStore()
+  const s = useNav()
+  const p = useProgress()
 
   // Combined retention deck: curated bank + flashcards from visited lessons.
-  const allCards = [...FLASHCARDS, ...lessonFlashcardItems(s.visitedLessons)]
-  const flashMastered = allCards.filter((c) => (s.flashLeitner[c.id]?.box ?? -1) >= 4).length
-  const dueCount = allCards.filter((c) => (s.flashLeitner[c.id]?.due ?? 0) <= Date.now()).length
+  const allCards = useMemo(
+    () => [...FLASHCARDS, ...lessonFlashcardItems(p.visitedLessons)],
+    [p.visitedLessons],
+  )
+  const flashMastered = useMemo(
+    () => allCards.filter((c) => (p.flashLeitner[c.id]?.box ?? -1) >= 4).length,
+    [allCards, p.flashLeitner],
+  )
+  const dueCount = useMemo(
+    () => allCards.filter((c) => (p.flashLeitner[c.id]?.due ?? 0) <= Date.now()).length,
+    [allCards, p.flashLeitner],
+  )
 
   // Daily loop: weakest quiz topics (lifetime stats, bank + lessons).
-  const weakTopics = (() => {
+  const weakTopics = useMemo(() => {
     const agg: Record<string, { correct: number; wrong: number }> = {}
     const bankAgg: Record<string, { correct: number; wrong: number }> = {}
     for (const q of QUIZ) {
-      const st = s.quizStats[q.id]
+      const st = p.quizStats[q.id]
       if (!st) continue
       const a = (bankAgg[q.topic] ??= { correct: 0, wrong: 0 })
       a.correct += st.correct; a.wrong += st.wrong
@@ -53,7 +63,7 @@ export default function Home() {
       const a = (agg[t] ??= { correct: 0, wrong: 0 })
       a.correct += v.correct; a.wrong += v.wrong
     }
-    for (const [t, v] of Object.entries(conceptStatsFromLessons(s.quizStats))) {
+    for (const [t, v] of Object.entries(conceptStatsFromLessons(p.quizStats))) {
       const a = (agg[t] ??= { correct: 0, wrong: 0 })
       a.correct += v.correct; a.wrong += v.wrong
     }
@@ -62,12 +72,12 @@ export default function Home() {
       .sort((a, b) => b[1].wrong - a[1].wrong)
       .slice(0, 2)
       .map(([t]) => t)
-  })()
+  }, [p.quizStats])
 
   const continueItem = itemByKey(s.lastItem)
 
   // Counts derived from the curriculum spine — never hardcode these.
-  const counts = (() => {
+  const counts = useMemo(() => {
     let lessons = 0, labs = 0, projects = 0
     for (const it of CURRICULUM) {
       if (it.kind === 'lesson') lessons++
@@ -75,7 +85,7 @@ export default function Home() {
       else projects++
     }
     return { lessons, labs, projects }
-  })()
+  }, [])
 
   return (
     <div className="mx-auto h-full max-w-4xl overflow-y-auto px-4 py-6 lg:px-8">
@@ -98,17 +108,17 @@ export default function Home() {
           <span>🧪 {counts.labs} labs</span>
           <span>🔨 {counts.projects} capstones</span>
           <span>🧠 {flashMastered}/{allCards.length} cards mastered</span>
-          <span className="font-mono text-cyan-300">Mastery {s.mastery}%</span>
+          <span className="font-mono text-cyan-300">Mastery {p.mastery}%</span>
         </div>
         <div className="mt-2 h-2 max-w-md overflow-hidden rounded-full bg-slate-800">
-          <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-500" style={{ width: `${s.mastery}%` }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-500" style={{ width: `${p.mastery}%` }} />
         </div>
       </div>
 
       {/* Today's study loop */}
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-[12.5px]">
         <span className="flex items-center gap-1.5 font-semibold text-orange-300">
-          <Flame className="h-4 w-4" /> {s.streak.count > 0 ? `${s.streak.count}-day streak` : 'No streak yet'}
+          <Flame className="h-4 w-4" /> {p.streak.count > 0 ? `${p.streak.count}-day streak` : 'No streak yet'}
         </span>
         <span className="text-slate-400">·</span>
         <span className="flex items-center gap-1.5 text-slate-300">
@@ -150,7 +160,7 @@ export default function Home() {
       <div className="mt-3 space-y-3">
         {STAGES.map((stage) => {
           const items = stageItems(stage)
-          const done = items.filter((it) => itemDone(s, it.key)).length
+          const done = items.filter((it) => itemDone(p, it.key)).length
           const pct = items.length ? Math.round((done / items.length) * 100) : 0
           const stageComplete = done === items.length
           return (
@@ -176,7 +186,7 @@ export default function Home() {
 
                   <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
                     {items.map((it) => {
-                      const itemIsDone = itemDone(s, it.key)
+                      const itemIsDone = itemDone(p, it.key)
                       return (
                         <button
                           key={it.key}

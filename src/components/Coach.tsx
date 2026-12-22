@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useOverlay } from '../hooks/useOverlay'
 import { Bot, Send, Settings2, X, Sparkles } from 'lucide-react'
-import { useStore } from '../store'
+import { readDrafts, useNav, useProgress } from '../store'
 import { LABS } from '../content/labs'
 import { PROJECTS } from '../content/projects'
 import { getLesson, exKey, drillKey, quizKey } from '../content/lessonIndex'
@@ -77,7 +77,8 @@ function currentContext(
 }
 
 export default function Coach() {
-  const s = useStore()
+  const nav = useNav()
+  const p = useProgress()
   const [open, setOpen] = useState(false)
   const [endpoint, setEndpoint] = useState(() => localStorage.getItem(ENDPOINT_KEY) ?? DEFAULT_ENDPOINT)
   const [model, setModel] = useState(() => localStorage.getItem(MODEL_KEY) ?? '')
@@ -136,7 +137,9 @@ export default function Coach() {
         'You are ConsentLab Coach, a senior privacy-engineering mentor. Teaching style: Socratic. ' +
         'Guide the learner with hints, questions and small examples — NEVER dump a full solution unless they explicitly ask for the solution and have already tried twice. ' +
         'Be concise. Use short code snippets when helpful.\n\nContext about what the learner is looking at:\n' +
-        currentContext(s.view, s.activeLab, s.activeProject, s.activeLesson, s.drafts, s.quizStats, s.drillPass, s.exercisePass)
+        // Drafts are read non-reactively here: the Coach must not re-render
+        // on every editor keystroke just to snapshot them at send time.
+        currentContext(nav.view, nav.activeLab, nav.activeProject, nav.activeLesson, readDrafts(), p.quizStats, p.drillPass, p.exercisePass)
       const res = await fetch(`${endpoint.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

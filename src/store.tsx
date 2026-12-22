@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { AuditEntry, ConsentCategories, ConsentRecord, Region } from './types'
 import { POLICY_VERSION_START, genConsentId, fmtTime } from './engine'
 import { LABS } from './content/labs'
@@ -194,12 +194,146 @@ interface StoreShape {
   resetProgress: () => void
 }
 
-const Ctx = createContext<StoreShape | null>(null)
+/* ------------------------------------------------------------------ */
+/* Slice contexts.                                                      */
+/* One monolithic context value re-rendered EVERY consumer on EVERY     */
+/* keystroke (drafts change per keystroke). Splitting into slices lets  */
+/* each consumer subscribe only to the state it reads, and each slice   */
+/* value is useMemo'd on only that slice's state, so a keystroke in one */
+/* editor re-renders neither the sidebar, the sandbox, nor the audit    */
+/* log. Drafts get an even narrower channel (see below): a per-id       */
+/* external store, so only the consumer editing that one draft wakes.   */
+/* ------------------------------------------------------------------ */
 
+interface NavShape {
+  view: View
+  setView: (v: View) => void
+  activeLab: number // 1..13
+  setActiveLab: (n: number) => void
+  activeProject: number // 1..5
+  setActiveProject: (n: number) => void
+  activeLesson: string | null
+  openLesson: (id: string) => void
+  /** Curriculum navigation: 'lesson:<id>' | 'lab:<n>' | 'project:<n>' — remembers lastItem for "Continue". */
+  lastItem: string | null
+  openItem: (key: string) => void
+}
+
+interface ProgressShape {
+  /** Lessons the learner has opened — gates which lesson flashcards join the Leitner deck. */
+  visitedLessons: string[]
+  labsDone: boolean[]
+  projectsDone: boolean[]
+  completeLab: (n: number) => void
+  completeProject: (n: number) => void
+  flashLeitner: Record<string, CardState>
+  gradeFlash: (cardId: string, known: boolean) => void
+  streak: { count: number; lastDay: string }
+  quizStats: Record<string, { correct: number; wrong: number }>
+  recordQuizAnswer: (qid: string, correct: boolean) => void
+  drillPass: Record<string, boolean>
+  markDrillPass: (key: string) => void
+  exercisePass: Record<string, boolean>
+  markExercisePass: (key: string) => void
+  mastery: number // 0..100
+  resetProgress: () => void
+}
+
+interface SandboxShape {
+  region: Region
+  setRegion: (r: Region) => void
+  gpc: boolean
+  setGPC: (v: boolean) => void
+  policyVersion: number
+  bumpPolicyVersion: () => void
+  /** JP only: 外部送信規律 notice published (the baseline compliance route). */
+  noticePublished: boolean
+  setNoticePublished: (v: boolean) => void
+  /** JP only: simulate an ad platform MATCHING cookie data (Art. 31 consent trigger). */
+  adMatching: boolean
+  setAdMatching: (v: boolean) => void
+  consent: ConsentRecord | null
+  /** 'accept' with no categories = Accept All; with a payload, honors per-category booleans. */
+  decide: (action: 'accept' | 'reject' | 'dismiss' | 'reset', categories?: Partial<ConsentCategories>) => void
+}
+
+interface AuditShape {
+  audit: AuditEntry[]
+  addAudit: (level: AuditEntry['level'], message: string) => void
+  clearAudit: () => void
+}
+
+const NavCtx = createContext<NavShape | null>(null)
+const ProgressCtx = createContext<ProgressShape | null>(null)
+const SandboxCtx = createContext<SandboxShape | null>(null)
+const AuditCtx = createContext<AuditShape | null>(null)
+
+function useCtx<T>(ctx: React.Context<T | null>, name: string): T {
+  const v = useContext(ctx)
+  if (!v) throw new Error(`${name} outside provider`)
+  return v
+}
+
+export function useNav(): NavShape { return useCtx(NavCtx, 'useNav') }
+export function useProgress(): ProgressShape { return useCtx(ProgressCtx, 'useProgress') }
+export function useSandbox(): SandboxShape { return useCtx(SandboxCtx, 'useSandbox') }
+export function useAudit(): AuditShape { return useCtx(AuditCtx, 'useAudit') }
+
+/* Drafts: per-id external store. The provider keeps a `drafts` state for
+ * persistence, but editor consumers subscribe here instead, so typing in
+ * one editor only wakes that draft's subscribers — and `decide` reads the
+ * registry directly instead of depending on the drafts state. */
+type DraftListener = () => void
+const draftListeners = new Set<DraftListener>()
+let draftRecord: Record<string, string> = {}
+let draftWriter: ((id: string, code: string) => void) | null = null
+
+function subscribeDrafts(listener: DraftListener): () => void {
+  draftListeners.add(listener)
+  return () => { draftListeners.delete(listener) }
+}
+
+function notifyDrafts(): void {
+  draftListeners.forEach((l) => l())
+}
+
+/** Non-reactive snapshot of all drafts, for send-time readers (Coach) and
+ *  one-off initializers (exercise editors). Does not subscribe. */
+export function readDrafts(): Record<string, string> {
+  return draftRecord
+}
+
+export function useDraftsReader(): () => Record<string, string> {
+  return useCallback(() => draftRecord, [])
+}
+
+/** Subscribe to ONE draft id only; other drafts' keystrokes never re-render this consumer. */
+export function useDraft(id: string): string | undefined {
+  return useSyncExternalStore(subscribeDrafts, () => draftRecord[id], () => undefined)
+}
+
+function useDraftsRecord(): Record<string, string> {
+  return useSyncExternalStore(subscribeDrafts, () => draftRecord, () => draftRecord)
+}
+
+/** The stable setDraft writer (assigned by the provider). */
+export function useSetDraft(): (id: string, code: string) => void {
+  return draftWriter ?? (() => { /* provider not mounted */ })
+}
+
+/** Composite legacy view: subscribes to every slice + the drafts record. Prefer
+ *  the slice hooks — this re-renders on any store change, by design. */
 export function useStore(): StoreShape {
-  const s = useContext(Ctx)
-  if (!s) throw new Error('useStore outside provider')
-  return s
+  const nav = useNav()
+  const progress = useProgress()
+  const sandbox = useSandbox()
+  const audit = useAudit()
+  const drafts = useDraftsRecord()
+  const setDraft = useSetDraft()
+  return useMemo<StoreShape>(
+    () => ({ ...nav, ...progress, ...sandbox, ...audit, drafts, setDraft }),
+    [nav, progress, sandbox, audit, drafts, setDraft],
+  )
 }
 
 let auditId = 1
@@ -210,6 +344,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const initialRef = useRef<Persisted | null>(null)
   if (initialRef.current === null) initialRef.current = loadPersisted()
   const initial = initialRef.current
+
+  // Seed the draft registry from persisted drafts exactly once, so per-id
+  // subscribers see restored code before any setDraft happens.
+  const draftSeededRef = useRef(false)
+  if (!draftSeededRef.current) {
+    draftSeededRef.current = true
+    draftRecord = { ...initial.drafts }
+  }
 
   const [view, setView] = useState<View>('home')
   const [activeLab, setActiveLab] = useState(1)
@@ -300,6 +442,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setAudit((prev) => [{ id: auditId++, time: fmtTime(), level, message }, ...prev].slice(0, 250))
   }, [])
 
+  // Latest labsDone, read by decide() without making decide depend on the
+  // labsDone state (that would churn the sandbox slice on every completion).
+  const labsDoneRef = useRef(labsDone)
+  labsDoneRef.current = labsDone
+
   const decide = useCallback((action: 'accept' | 'reject' | 'dismiss' | 'reset', categories?: Partial<ConsentCategories>) => {
     if (action === 'reset') {
       setConsent(null)
@@ -339,8 +486,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     // If Lab 7 is complete, route the decision through the learner's own
     // Consent Mode v2 dispatcher so the Audit Log reacts to THEIR code.
-    const dispatcher = drafts['lab7']
-    if (labsDone[6] && dispatcher) {
+    // Read the draft registry + labsDone ref directly: depending on the
+    // drafts/labsDone state here would re-create decide on every keystroke.
+    const dispatcher = draftRecord['lab7']
+    if (labsDoneRef.current[6] && dispatcher) {
       try {
         // eslint-disable-next-line no-new-func
         const gtagLog: unknown[][] = []
@@ -353,7 +502,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addAudit('FAIL', `Your Lab 7 dispatcher threw at runtime: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-  }, [addAudit, drafts, labsDone, policyVersion])
+  }, [addAudit, policyVersion])
 
   useEffect(() => { decideRef.current = decide }, [decide])
 
@@ -395,9 +544,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addAudit('WARN', `Policy version bumped to v${policyVersion + 1} — any stored consent receipt with an older version is stale; the banner MUST re-prompt.`)
   }, [addAudit, policyVersion])
 
+  const clearAudit = useCallback(() => setAudit([]), [])
+
   const setDraft = useCallback((id: string, code: string) => {
-    setDrafts((prev) => ({ ...prev, [id]: code }))
+    if (draftRecord[id] === code) return
+    draftRecord = { ...draftRecord, [id]: code }
+    // Keep the persistence state in step (same object the registry holds);
+    // per-id subscribers are notified through the registry, not React state.
+    setDrafts(draftRecord)
+    notifyDrafts()
   }, [])
+  draftWriter = setDraft
 
   const completeLab = useCallback((n: number) => {
     setLabsDone((prev) => {
@@ -477,6 +634,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [labsDone, projectsDone, exercisePass, quizStats, drillPass])
 
   const resetProgress = useCallback(() => {
+    // Clear the per-id draft registry too, or useDraft subscribers would
+    // keep serving wiped drafts after the persistence state is reset.
+    draftRecord = {}
+    notifyDrafts()
     setLabsDone(new Array(LABS.length).fill(false))
     setProjectsDone(new Array(PROJECTS.length).fill(false))
     setDrafts({})
@@ -524,21 +685,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const value: StoreShape = {
+  // Each slice value is memoized on ONLY that slice's state, so a drafts
+  // keystroke (or an audit write) leaves the other slices referentially
+  // identical and their consumers un-rendered.
+  const navValue = useMemo<NavShape>(() => ({
     view, setView, activeLab, setActiveLab, activeProject, setActiveProject,
-    activeLesson, openLesson,
-    lastItem, openItem,
+    activeLesson, openLesson, lastItem, openItem,
+  }), [view, activeLab, activeProject, activeLesson, openLesson, lastItem, openItem])
+
+  const progressValue = useMemo<ProgressShape>(() => ({
     visitedLessons,
     labsDone, projectsDone, completeLab, completeProject,
-    drafts, setDraft,
-    region, setRegion, gpc, setGPC, policyVersion, bumpPolicyVersion,
-    noticePublished, setNoticePublished, adMatching, setAdMatching,
-    consent, decide,
-    audit, addAudit, clearAudit: () => setAudit([]),
     flashLeitner, gradeFlash, streak, quizStats, recordQuizAnswer,
     drillPass, markDrillPass, exercisePass, markExercisePass,
     mastery, resetProgress,
-  }
+  }), [visitedLessons, labsDone, projectsDone, completeLab, completeProject,
+    flashLeitner, gradeFlash, streak, quizStats, recordQuizAnswer,
+    drillPass, markDrillPass, exercisePass, markExercisePass, mastery, resetProgress])
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  const sandboxValue = useMemo<SandboxShape>(() => ({
+    region, setRegion, gpc, setGPC, policyVersion, bumpPolicyVersion,
+    noticePublished, setNoticePublished, adMatching, setAdMatching,
+    consent, decide,
+  }), [region, setRegion, gpc, setGPC, policyVersion, bumpPolicyVersion,
+    noticePublished, setNoticePublished, adMatching, setAdMatching, consent, decide])
+
+  const auditValue = useMemo<AuditShape>(() => ({
+    audit, addAudit, clearAudit,
+  }), [audit, addAudit, clearAudit])
+
+  return (
+    <NavCtx.Provider value={navValue}>
+      <ProgressCtx.Provider value={progressValue}>
+        <SandboxCtx.Provider value={sandboxValue}>
+          <AuditCtx.Provider value={auditValue}>
+            {children}
+          </AuditCtx.Provider>
+        </SandboxCtx.Provider>
+      </ProgressCtx.Provider>
+    </NavCtx.Provider>
+  )
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Globe, Database, ScrollText, Trash2 } from 'lucide-react'
-import { useStore } from '../store'
+import { useAudit, useDraft, useProgress, useSandbox } from '../store'
 import { snapshotNetwork, cookieJar, complianceScan } from '../engine'
 import type { NetStatus } from '../types'
 
@@ -13,7 +13,10 @@ const STATUS_STYLE: Record<NetStatus, string> = {
 }
 
 export default function DevTools() {
-  const s = useStore()
+  const s = useSandbox()
+  const { audit, clearAudit } = useAudit()
+  const { labsDone } = useProgress()
+  const lab2Draft = useDraft('lab2')
   const [tab, setTab] = useState<Tab>('network')
 
   const simOpts = useMemo(
@@ -29,10 +32,10 @@ export default function DevTools() {
   const scan = useMemo(
     () => complianceScan({
       region: s.region, gpc: s.gpc, consent: s.consent,
-      policyVersion: s.policyVersion, lab2Draft: s.drafts['lab2'] ?? '', lab7Done: s.labsDone[6],
+      policyVersion: s.policyVersion, lab2Draft: lab2Draft ?? '', lab7Done: labsDone[6],
       noticePublished: s.noticePublished, adMatching: s.adMatching,
     }),
-    [s.region, s.gpc, s.consent, s.policyVersion, s.drafts['lab2'], s.labsDone[6], s.noticePublished, s.adMatching],
+    [s.region, s.gpc, s.consent, s.policyVersion, lab2Draft, labsDone[6], s.noticePublished, s.adMatching],
   )
 
   const failCount = scan.filter((c) => !c.ok).length
@@ -58,12 +61,12 @@ export default function DevTools() {
   const [announcement, setAnnouncement] = useState('')
   const lastAnnouncedId = useRef(0)
   useEffect(() => {
-    const latest = s.audit[0]
+    const latest = audit[0]
     if (latest && latest.id !== lastAnnouncedId.current) {
       lastAnnouncedId.current = latest.id
       setAnnouncement(`${latest.time} ${latest.level}: ${latest.message}`)
     }
-  }, [s.audit])
+  }, [audit])
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode; badge?: number }[] = [
     { id: 'network', label: 'Network', icon: <Globe className="h-3.5 w-3.5" />, badge: network.filter((n) => n.status === 'FIRED').length },
@@ -103,7 +106,7 @@ export default function DevTools() {
           </button>
         ))}
         {tab === 'audit' && (
-          <button onClick={s.clearAudit} className="ml-auto mb-1 flex items-center gap-1 text-[11px] text-slate-400 hover:text-red-400">
+          <button onClick={clearAudit} className="ml-auto mb-1 flex items-center gap-1 text-[11px] text-slate-400 hover:text-red-400">
             <Trash2 className="h-3 w-3" /> clear
           </button>
         )}
@@ -194,10 +197,10 @@ export default function DevTools() {
                 </div>
               ))}
             </div>
-            {s.audit.length === 0 && (
+            {audit.length === 0 && (
               <div className="text-[12px] text-slate-400">No events yet — interact with the sandbox or your code.</div>
             )}
-            {s.audit.map((a) => (
+            {audit.map((a) => (
               <div key={a.id} className="audit-fail-new flex items-start gap-2 rounded px-1 py-0.5 text-[12px]">
                 <span className="shrink-0 font-mono text-[11px] text-slate-400">{a.time}</span>
                 <span className={`shrink-0 font-bold ${

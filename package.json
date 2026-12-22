@@ -21,7 +21,7 @@
     "desktop": "vite build && electron .",
     "dist:win": "vite build && electron-builder --win",
     "dist:linux": "vite build && electron-builder --linux",
-    "verify": "node scripts/verify-all-lessons.mjs && node scripts/verify-lab14.mjs && node scripts/verify-engine-gating.mjs"
+    "verify": "node scripts/verify-all-lessons.mjs && node scripts/verify-lab14.mjs && node scripts/verify-engine-gating.mjs && node scripts/check-memoization.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

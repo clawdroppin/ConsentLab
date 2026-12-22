@@ -1,15 +1,17 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useOverlay } from '../hooks/useOverlay'
 import {
   GraduationCap, FlaskConical, Hammer, Brain, CheckCircle2, Circle,
   ShieldCheck, RotateCcw, ChevronLeft, BookOpen, ChevronDown, Map,
 } from 'lucide-react'
-import { useStore } from '../store'
+import { useNav, useProgress } from '../store'
 import { STAGES, stageItems, itemByKey, TOTAL_ITEMS } from '../content/curriculum'
 import { lessonCompletion, LESSON_BY_ID, TOTAL_LESSONS } from '../content/lessonIndex'
 
+type ProgressSlice = Pick<ReturnType<typeof useProgress>, 'quizStats' | 'drillPass' | 'exercisePass' | 'labsDone' | 'projectsDone'>
+
 /** Completion state for any curriculum item. */
-function itemDone(s: ReturnType<typeof useStore>, key: string): boolean {
+function itemDone(s: ProgressSlice, key: string): boolean {
   const [kind, ref] = key.split(':')
   if (kind === 'lesson') {
     const lesson = LESSON_BY_ID.get(ref)
@@ -21,7 +23,8 @@ function itemDone(s: ReturnType<typeof useStore>, key: string): boolean {
 }
 
 export default function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const s = useStore()
+  const s = useNav()
+  const p = useProgress()
   const [confirmReset, setConfirmReset] = useState(false)
 
   // Below lg the sidebar is a modal drawer over the page; at lg+ it is a
@@ -48,9 +51,12 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
     return init
   })
 
-  const labsDoneCount = s.labsDone.filter(Boolean).length
-  const projDoneCount = s.projectsDone.filter(Boolean).length
-  const doneCount = STAGES.reduce((n, st) => n + stageItems(st).filter((it) => itemDone(s, it.key)).length, 0)
+  const labsDoneCount = useMemo(() => p.labsDone.filter(Boolean).length, [p.labsDone])
+  const projDoneCount = useMemo(() => p.projectsDone.filter(Boolean).length, [p.projectsDone])
+  const doneCount = useMemo(
+    () => STAGES.reduce((n, st) => n + stageItems(st).filter((it) => itemDone(p, it.key)).length, 0),
+    [p],
+  )
 
   return (
     <>
@@ -85,12 +91,12 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
         <div className="border-b border-slate-800 px-4 py-3">
           <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
             <span className="font-semibold uppercase tracking-wider text-slate-400">Curriculum mastery</span>
-            <span className="font-mono text-cyan-300">{s.mastery}%</span>
+            <span className="font-mono text-cyan-300">{p.mastery}%</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-slate-800">
             <div
               className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-500"
-              style={{ width: `${s.mastery}%` }}
+              style={{ width: `${p.mastery}%` }}
             />
           </div>
           <div className="mt-1.5 text-[11px] text-slate-400">
@@ -115,7 +121,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
 
           {STAGES.map((stage) => {
             const items = stageItems(stage)
-            const doneIn = items.filter((it) => itemDone(s, it.key)).length
+            const doneIn = items.filter((it) => itemDone(p, it.key)).length
             const isOpen = openStages[stage.id] ?? false
             const active = items.some((it) =>
               (it.kind === 'lesson' && s.view === 'lesson' && s.activeLesson === it.ref) ||
@@ -147,7 +153,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
                 {isOpen && (
                   <div id={`stage-${stage.id}-panel`} className="mb-1 ml-4 border-l border-slate-800/80 pl-2">
                     {items.map((it) => {
-                      const done = itemDone(s, it.key)
+                      const done = itemDone(p, it.key)
                       const isActive =
                         (it.kind === 'lesson' && s.view === 'lesson' && s.activeLesson === it.ref) ||
                         (it.kind === 'lab' && s.view === 'lab' && s.activeLab === Number(it.ref)) ||
@@ -205,7 +211,7 @@ export default function Sidebar({ open, onClose }: { open: boolean; onClose: () 
           {confirmReset ? (
             <div className="flex items-center gap-2">
               <button
-                onClick={() => { s.resetProgress(); setConfirmReset(false) }}
+                onClick={() => { p.resetProgress(); setConfirmReset(false) }}
                 className="flex-1 rounded-md bg-red-600/90 px-2 py-1.5 text-[12px] font-semibold text-white hover:bg-red-600"
               >
                 Yes, wipe everything

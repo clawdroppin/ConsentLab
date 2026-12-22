@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Menu, PanelRightClose, PanelRightOpen } from 'lucide-react'
-import { useStore } from './store'
+import { useNav } from './store'
 import Sidebar from './components/Sidebar'
 import Home from './components/Home'
 import LessonPane from './components/LessonPane'
@@ -14,7 +14,7 @@ import { PROJECTS } from './content/projects'
 import Coach from './components/Coach'
 
 export default function App() {
-  const s = useStore()
+  const s = useNav()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [rightOpen, setRightOpen] = useState(true)
 
