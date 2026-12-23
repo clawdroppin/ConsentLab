@@ -414,10 +414,28 @@ const ExerciseBlockView = memo(function ExerciseBlockView({ lessonId, blockIdx, 
   // via setDraft; subscribing here would re-render on every keystroke.
   const [code, setCode] = useState(() => readDrafts()[draftKey] ?? block.starter)
   const [results, setResults] = useState<TestResult[] | null>(null)
-  const [showHint, setShowHint] = useState(false)
+  const [hintTier, setHintTier] = useState(0)
+  const [failedAttempts, setFailedAttempts] = useState(0)
+  const [solutionLoaded, setSolutionLoaded] = useState(false)
   const hintId = useId()
   const codeRef = useRef(code)
   codeRef.current = code
+  // Hints ship as "Tier 1 — … / Tier 2 — … / Tier 3 — …" lines; reveal one
+  // tier at a time (mirrors LessonPane's lab/project hint tiers).
+  const hintTiers = useMemo(
+    () => (block.hint || '')
+      .split(/\n(?=Tier \d+\s*—)/)
+      .map((t) => t.replace(/^Tier \d+\s*—\s*/, '').trim())
+      .filter(Boolean),
+    [block.hint],
+  )
+
+  useEffect(() => {
+    setHintTier(0)
+    setFailedAttempts(0)
+    setSolutionLoaded(false)
+    setResults(null)
+  }, [lessonId, blockIdx])
 
   const run = useCallback(() => {
     const rs = runTests(codeRef.current, block.tests)
@@ -425,12 +443,15 @@ const ExerciseBlockView = memo(function ExerciseBlockView({ lessonId, blockIdx, 
     const allOk = rs.length > 0 && rs.every((r) => r.ok)
     if (allOk) {
       markExercisePass(exKey(lessonId, blockIdx))
-      addAudit('PASS', `Exercise passed: "${block.title}" — all ${rs.length} automated check(s) green. ✓`)
+      addAudit(solutionLoaded ? 'WARN' : 'PASS', solutionLoaded
+        ? `Exercise passed (solution-assisted): "${block.title}" — all ${rs.length} automated check(s) green after loading the reference solution.`
+        : `Exercise passed: "${block.title}" — all ${rs.length} automated check(s) green. ✓`)
     } else {
+      setFailedAttempts((n) => n + 1)
       const fails = rs.filter((r) => !r.ok).length
       addAudit(fails === rs.length && rs.length > 0 ? 'FAIL' : 'WARN', `Exercise "${block.title}": ${fails}/${rs.length} check(s) failing.`)
     }
-  }, [block, lessonId, blockIdx, markExercisePass, addAudit])
+  }, [block, lessonId, blockIdx, markExercisePass, addAudit, solutionLoaded])
 
   // Ctrl+Enter / F5 inside THIS editor triggers verification — but only this
   // exercise: a lesson page hosts several editors, and an unscoped listener
@@ -464,29 +485,41 @@ const ExerciseBlockView = memo(function ExerciseBlockView({ lessonId, blockIdx, 
         <button onClick={run} className="rounded-lg bg-emerald-700 min-h-11 px-4 py-2 text-[12.5px] font-bold text-white hover:bg-emerald-800">
           ▶ Run tests
         </button>
-        {block.hint && (
-          <button onClick={() => setShowHint((v) => !v)} aria-pressed={showHint} aria-controls={hintId} className="flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-300 hover:text-amber-300">
-            {showHint ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {showHint ? 'Hide hint' : 'Show hint'}
+        {hintTiers.length > 0 && (
+          <button onClick={() => setHintTier((t) => (t === 0 ? 1 : 0))} aria-pressed={hintTier > 0} aria-controls={hintId} className="flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-300 hover:text-amber-300">
+            {hintTier > 0 ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {hintTier > 0 ? 'Hide hint' : 'Show hint'}
           </button>
         )}
         <button
-          onClick={() => { setCode(block.solution); setDraft(draftKey, block.solution); setResults(null) }}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-400 hover:text-slate-200"
+          disabled={failedAttempts < 1}
+          title={failedAttempts < 1 ? 'Run the tests once and try a fix first' : 'Load the reference solution (pass will be flagged as solution-assisted)'}
+          onClick={() => { setCode(block.solution); setDraft(draftKey, block.solution); setResults(null); setSolutionLoaded(true) }}
+          className="rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-400 hover:text-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Load solution
         </button>
         <button
-          onClick={() => { setCode(block.starter); setDraft(draftKey, block.starter); setResults(null) }}
+          onClick={() => { setCode(block.starter); setDraft(draftKey, block.starter); setResults(null); setSolutionLoaded(false); setHintTier(0) }}
           className="flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-2 text-[12px] font-semibold text-slate-400 hover:text-slate-200"
         >
           <RotateCcw className="h-3.5 w-3.5" /> Reset
         </button>
         <span className="ml-auto text-[11px] text-slate-400">Ctrl+Enter to run</span>
       </div>
-      {showHint && block.hint && (
-        <p id={hintId} className="mt-2 flex items-start gap-2 rounded-lg border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-amber-200">
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" /> {block.hint}
-        </p>
+      {hintTier > 0 && (
+        <div id={hintId} className="mt-2 space-y-2 rounded-lg border border-amber-600/40 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-amber-200">
+          {hintTiers.slice(0, hintTier).map((h, i) => (
+            <p key={i} className="flex items-start gap-2">
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
+              <span><span className="mr-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">{i === 0 ? 'nudge' : i === 1 ? 'direction' : 'near solution'}</span>{h}</span>
+            </p>
+          ))}
+          {hintTier < hintTiers.length && (
+            <button onClick={() => setHintTier((t) => t + 1)} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[12px] font-semibold text-amber-300 hover:bg-amber-500/20">
+              {hintTier === 1 && hintTiers.length > 2 ? 'Still stuck? Show a stronger hint' : 'Show the closest hint'}
+            </button>
+          )}
+        </div>
       )}
       {results && (
         <div role="status" aria-live="polite" className="mt-3 space-y-1">

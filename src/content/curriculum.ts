@@ -78,7 +78,7 @@ export const STAGES: Stage[] = [
     id: 'adtech',
     num: 4,
     title: 'AdTech — Protocols & Signals',
-    outcome: 'You can decode TCF 2.2 and GPP strings, honor GPC before first paint, route consent server-side, and explain the post-cookie landscape.',
+    outcome: 'You can decode TCF 2.4 and GPP strings, honor GPC before first paint, route consent server-side, and explain the post-cookie landscape.',
     blurb: 'TCF, GPP, RTB identity, server-side tagging, browser signals, Privacy Sandbox — with the protocol-decoding labs that make it real.',
     items: [
       'lesson:adtech1_tcf_gpp', 'lab:8', 'lab:9', 'lesson:adtech2_rtb_identity', 'lesson:adtech3_server_side', 'lab:10', 'lesson:adtech4_browser_signals', 'lab:6', 'lesson:adtech5',

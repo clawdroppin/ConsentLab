@@ -328,12 +328,21 @@ export function complianceScan(ctx: ScanContext): CheckResult[] {
         : `FAIL: stored consent is for policy v${consent.version} but current is v${policyVersion} — banner must re-prompt`,
     })
     const ageDays = (Date.now() - consent.timestamp) / 86400000
-    out.push({
-      ok: ageDays <= 365,
-      label: ageDays <= 365
-        ? `PASS: consent is ${Math.max(1, Math.round(ageDays))}d old — inside the 12-month re-consent window`
-        : 'FAIL: consent older than 12 months — re-engagement required',
-    })
+    // Age alone never expires consent. The 12-month figure is a US opt-out
+    // re-ask window only; elsewhere re-prompt on policy-version change (above).
+    if (region === 'US') {
+      out.push({
+        ok: ageDays <= 365,
+        label: ageDays <= 365
+          ? `PASS: US opt-out record is ${Math.max(1, Math.round(ageDays))}d old — inside the 12-month re-ask window`
+          : 'FAIL: US opt-out record older than 12 months — re-ask permitted (re-ask window elapsed)',
+      })
+    } else {
+      out.push({
+        ok: true,
+        label: `PASS: consent is ${Math.max(1, Math.round(ageDays))}d old — age alone does not expire consent; re-prompt only on a policy-version change`,
+      })
+    }
     const consentIdOk = typeof consent.consentId === 'string' && consent.consentId.length >= 8
     out.push({
       ok: consentIdOk,
