@@ -3,7 +3,7 @@ import type { LabDef, TaskProps, CheckResult } from '../types'
 import CodeEditor from '../components/CodeEditor'
 import Checkpoint from '../components/Checkpoint'
 import {
-  TRACKERS, L1_KEY, emptyL1Answers, darkPatternChecks, runLearner,
+  TRACKERS, L1_KEY, emptyL1Answers, runLearner,
 } from '../engine'
 import { LAB14_STARTER, LAB14_SOLUTION, verifyLab14 } from './lab14'
 
@@ -91,11 +91,68 @@ function LabDemo({ title, code }: { title: string; code: string }) {
   )
 }
 
+/** Append a misconception + re-read pointer, but only on failure. */
+function diag(ok: boolean, label: string, diagnosis: string): CheckResult {
+  return { ok, label: ok ? label : `${label} — ${diagnosis}` }
+}
+
 /** Strip JS comments so static-analysis verifiers grade CODE, not prose. */
 function stripComments(code: string): string {
   return code
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1 ')
+}
+
+/** Strip comments AND string/template literals (Lab 12): a token that only
+ *  appears inside a string or a comment cannot satisfy a check. */
+function stripJsStringsAndComments(code: string): string {
+  let out = ''
+  let i = 0
+  while (i < code.length) {
+    const c = code[i]
+    const next = code[i + 1]
+    if (c === '/' && next === '/') { while (i < code.length && code[i] !== '\n') i++; continue }
+    if (c === '/' && next === '*') { i += 2; while (i < code.length && !(code[i] === '*' && code[i + 1] === '/')) i++; i += 2; continue }
+    if (c === "'" || c === '"' || c === '`') {
+      const q = c; i++
+      while (i < code.length) { if (code[i] === '\\') { i += 2; continue } if (code[i] === q) { i++; break } i++ }
+      out += ' '
+      continue
+    }
+    out += c; i++
+  }
+  return out
+}
+
+/* --- HTML banner audit helpers (Lab 2 / Project 2) --- */
+
+function stripHtmlComments(html: string): string {
+  return html.replace(/<!--[\s\S]*?-->/g, ' ')
+}
+
+function htmlAttr(tag: string, name: string): string | null {
+  const m = new RegExp(`${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(tag)
+  return m ? m[1] : null
+}
+
+function htmlTags(html: string): string[] {
+  return html.match(/<[a-zA-Z][^>]*>/g) ?? []
+}
+
+function findActionTag(html: string, action: string): string | null {
+  return htmlTags(html).find((t) => htmlAttr(t, 'data-action') === action) ?? null
+}
+
+function classTokens(tag: string | null): string[] {
+  const cls = tag ? htmlAttr(tag, 'class') : null
+  return cls ? cls.split(/\s+/).filter(Boolean) : []
+}
+
+function tagText(html: string, tag: string): string {
+  const idx = html.indexOf(tag)
+  if (idx < 0) return ''
+  const close = html.indexOf('<', idx + tag.length)
+  return close < 0 ? '' : html.slice(idx + tag.length, close).trim()
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,24 +256,70 @@ function verifyLab1(draft: string): CheckResult[] {
   for (const t of TRACKERS) {
     const a = answers[t.id]
     const key = L1_KEY[t.id]
-    checks.push({
-      ok: !!a && a.category === key.category,
-      label: `${t.name} → category should be “${key.category}”`,
-    })
-    checks.push({
-      ok: !!a && !!a.eu === key.eu,
-      label: `${t.name} → EU prior consent required? ${key.eu ? 'YES (not exempt — ePrivacy applies)' : 'NO (strictly necessary exemption)'}`,
-    })
-    checks.push({
-      ok: !!a && !!a.us === key.us,
-      label: `${t.name} → US prior consent required? ${key.us ? 'YES' : 'NO (opt-out regime — but GPC & sale rules still bind)'}`,
-    })
+    checks.push(diag(!!a && a.category === key.category,
+      `${t.name} → category should be “${key.category}”`,
+      'Misconception: first-party / “useful” is not a category — ask whether the service works without it (essential) and who the data serves. Re-read the four categories above.'))
+    checks.push(diag(!!a && !!a.eu === key.eu,
+      `${t.name} → EU prior consent required? ${key.eu ? 'YES (not exempt — ePrivacy applies)' : 'NO (strictly necessary exemption)'}`,
+      key.eu
+        ? 'Misconception: first-party analytics is not exempt in the EU — the “first-party analytics exception” is a myth. Re-read the Analytics bullet.'
+        : 'Misconception: only storage the service “would be unavailable” without is exempt. Re-read the Essential bullet.'))
+    checks.push(diag(!!a && !!a.us === key.us,
+      `${t.name} → US prior consent required? ${key.us ? 'YES' : 'NO (opt-out regime — but GPC & sale rules still bind)'}`,
+      'Misconception: “no prior consent” (US opt-out) is not “unregulated” — sale/share and GPC still bind. Re-read the US mental-model bullet.'))
   }
   return checks
 }
 
 function verifyLab2(draft: string): CheckResult[] {
-  return darkPatternChecks(draft)
+  // Behavioural proxy for static HTML: parse the actual tags, compare the
+  // Accept and Reject controls against EACH OTHER, and inspect every
+  // element that could record consent — not just data-action="close" tags.
+  const html = stripHtmlComments(draft || '')
+  const checks: CheckResult[] = []
+  const acceptTag = findActionTag(html, 'accept')
+  const rejectTag = findActionTag(html, 'reject')
+  const closeTags = htmlTags(html).filter((t) => htmlAttr(t, 'data-action') === 'close')
+
+  const isButton = (t: string | null) => !!t && /^<button\b/i.test(t)
+  checks.push(diag(isButton(acceptTag),
+    '"Accept All" is a real <button data-action="accept">',
+    'Misconception: a span/anchor wired by JS is not an equal, accessible control. Re-read “Equal visual weight” above.'))
+  checks.push(diag(isButton(rejectTag),
+    '"Reject All" is a real <button data-action="reject"> (not a buried link)',
+    'Misconception: reject-as-link is the dark pattern itself. Re-read the Checkpoint on compliant Reject.'))
+  checks.push(diag(!!rejectTag && /reject/i.test(tagText(html, rejectTag)),
+    '"Reject All" button is labelled Reject (not “no thanks” / micro-text)',
+    'Misconception: hiding the reject label behind vague wording defeats choice symmetry. Re-read “Equal visual weight”.'))
+
+  const aTokens = classTokens(acceptTag)
+  const rTokens = classTokens(rejectTag)
+  const shared = aTokens.filter((t) => rTokens.includes(t))
+  const sized = (tokens: string[]) => tokens.some((t) => /^(text-sm|text-base|text-lg|text-xl)$/.test(t)) && tokens.some((t) => /^(px|py)-/.test(t))
+  checks.push(diag(!!acceptTag && !!rejectTag && rTokens.length >= 3 && shared.length >= 2 && sized(rTokens) && !/text-\[(?:9|10|11)px\]/.test(rTokens.join(' ')),
+    '"Reject All" has equal visual weight to Accept (same control, comparable size/padding, shared styling)',
+    'Misconception: two class tokens is not symmetry — compare Reject against Accept directly: shared sizing/padding and a readable font size. Re-read the Checkpoint on compliant Reject.'))
+
+  checks.push(diag(!/<input\b[^>]*\bchecked\b/i.test(html),
+    'No pre-ticked checkboxes (GDPR Art. 4(11) — consent must be a free, specific, informed action)',
+    'Misconception: a pre-ticked box reads as consent. It is silence, not consent (CJEU Planet49). Re-read “No pre-ticked boxes”.'))
+
+  const closeSaves = closeTags.some((t) => {
+    const onclick = (htmlAttr(t, 'onclick') ?? '').toLowerCase()
+    return /saveconsent|rejectall|\baccept\b/.test(onclick)
+  })
+  const straySave = htmlTags(html).some((t) => {
+    const onclick = (htmlAttr(t, 'onclick') ?? '').toLowerCase()
+    return /saveconsent/.test(onclick) && htmlAttr(t, 'data-action') !== 'accept'
+  })
+  checks.push(diag(closeTags.length > 0 && !closeSaves && !straySave,
+    'Closing via X / dismiss does NOT count as consent (no saveConsent handler anywhere except Accept)',
+    'Misconception: dismissal is being recorded as consent. Inspect EVERY element\'s handler, not just the X tag. Re-read “Dismissal ≠ consent”.'))
+
+  checks.push(diag(!/\b(must accept|you have no choice|accept to continue|enable cookies to use|by closing you accept|accept all to continue|consent required to continue)\b/i.test(html),
+    'No manipulative / forced-continuity copy',
+    'Misconception: “accept to continue” makes refusal impossible — that is forced continuity. Re-read “Plain language”.'))
+  return checks
 }
 
 function verifyLab3(draft: string): CheckResult[] {
@@ -258,43 +361,74 @@ function verifyLab3(draft: string): CheckResult[] {
   const s4 = run({ functional: false, analytics: false, marketing: false })
   if (s4) {
     const ess = s4.find((s) => s.dataset.category === 'essential')
-    checks.push({ ok: !!ess && ess.type === 'text/javascript', label: 'Essential script stays active in every scenario (never downgraded)' })
+    checks.push(diag(!!ess && ess.type === 'text/javascript',
+      'Essential script stays active in every scenario (never downgraded)',
+      'Misconception: essential is gated by consent like everything else. It is the exemption — keep it text/javascript. Re-read “The technique”.'))
   }
+  // Test 5: partial grants — analytics only (functional/marketing must stay inert)
+  const s5 = run({ functional: false, analytics: true, marketing: false })
+  if (s5) {
+    const on = s5.filter((s) => s.type === 'text/javascript' && s.dataset.category !== 'essential').map((s) => s.dataset.category).sort()
+    checks.push(diag(on.length === 1 && on[0] === 'analytics',
+      `Consent = analytics only → exactly [analytics] activated (found ${JSON.stringify(on)})`,
+      'Misconception: any single grant activates every category (a scalar any-grant bug). Gate per category. Re-read the consent-object lookup in the hint.'))
+  }
+  // Test 6: marketing only
+  const s6 = run({ functional: false, analytics: false, marketing: true })
+  if (s6) {
+    const on = s6.filter((s) => s.type === 'text/javascript' && s.dataset.category !== 'essential').map((s) => s.dataset.category).sort()
+    checks.push(diag(on.length === 1 && on[0] === 'marketing',
+      `Consent = marketing only → exactly [marketing] activated (found ${JSON.stringify(on)})`,
+      'Misconception: marketing and analytics share one switch. They are separate categories with separate decisions.'))
+  }
+  // Test 7: an unknown category is never activated by a grant
+  const unkRes = runLearner<MockScript[]>(draft, `return loadTrackers([{ type: 'text/plain', dataset: { category: 'unknown' }, src: 'https://example.com/x.js' }], { functional: true, analytics: true, marketing: true });`)
+  checks.push(diag(unkRes.ok && unkRes.value?.[0]?.type === 'text/plain',
+    'Unknown category stays text/plain even when every known category is granted',
+    'Misconception: “not essential → activate if anything is granted”. Unknown categories fail closed. Re-read the consent lookup.'))
   return checks
 }
 
 function verifyLab4(draft: string): CheckResult[] {
   const checks: CheckResult[] = []
 
-  // Receipt shape
-  const r = runLearner<any>(draft, `return saveConsent({ functional: false, analytics: true, marketing: false });`)
+  // Receipt shape + uniqueness: two calls must mint different consentIds.
+  const r = runLearner<any[]>(draft, `return [saveConsent({ functional: false, analytics: true, marketing: false }), saveConsent({ functional: false, analytics: true, marketing: false })];`)
   if (!r.ok) {
     checks.push({ ok: false, label: `saveConsent threw: ${r.error}` })
-  } else {
-    const rec = r.value
-    checks.push({ ok: !!rec && typeof rec === 'object', label: 'saveConsent returns a receipt object' })
+  } else if (Array.isArray(r.value) && r.value.length === 2) {
+    const [rec, rec2] = r.value
+    checks.push(diag(!!rec && typeof rec === 'object', 'saveConsent returns a receipt object',
+      'Misconception: returning the raw categories object is not a receipt. Stamp version/timestamp/id. Re-read “Anatomy of a receipt”.'))
     if (rec && typeof rec === 'object') {
-      checks.push({
-        ok: rec.categories?.functional === false && rec.categories?.analytics === true && rec.categories?.marketing === false,
-        label: 'Receipt stores the exact category choices',
-      })
-      checks.push({ ok: rec.version === 3, label: 'Receipt stamps the current policy version (v3)' })
-      checks.push({ ok: typeof rec.timestamp === 'number' && Math.abs(Date.now() - rec.timestamp) < 10000, label: 'Receipt timestamp is “now”' })
-      checks.push({ ok: typeof rec.consentId === 'string' && rec.consentId.length >= 8, label: 'Receipt carries a unique consentId (tamper-evidence)' })
+      checks.push(diag(rec.categories?.functional === false && rec.categories?.analytics === true && rec.categories?.marketing === false,
+        'Receipt stores the exact category choices (per-category, including denials)',
+        'Misconception: storing only the granted categories loses the denials — a receipt must prove what was refused too.'))
+      checks.push(diag(rec.version === 3, 'Receipt stamps the current policy version (v3)',
+        'Misconception: version is cosmetic. Without it a policy change cannot invalidate old receipts.'))
+      checks.push(diag(typeof rec.timestamp === 'number' && Math.abs(Date.now() - rec.timestamp) < 10000, 'Receipt timestamp is “now”',
+        'Misconception: a missing/fixed timestamp makes the receipt unauditable. Use the decision time.'))
+      checks.push(diag(typeof rec.consentId === 'string' && rec.consentId.length >= 8 && rec.consentId !== rec2?.consentId,
+        'Receipt carries a unique consentId per call (tamper-evidence)',
+        'Misconception: a constant consentId (or Math.random alone reused) cannot correlate decisions. Mint a fresh id each call.'))
     }
+  } else {
+    checks.push({ ok: false, label: 'saveConsent did not return two receipts for the uniqueness check' })
   }
 
-  // shouldShowBanner logic
-  const cases: Array<{ saved: any; expect: boolean; label: string }> = [
-    { saved: null, expect: true, label: 'shouldShowBanner(null, 3) → true (never asked)' },
-    { saved: { version: 2, timestamp: Date.now() }, expect: true, label: 'shouldShowBanner(v2 receipt, current v3) → true (policy changed → re-prompt)' },
-    { saved: { version: 3, timestamp: Date.now() }, expect: false, label: 'shouldShowBanner(fresh v3 receipt, v3) → false (no nagging)' },
-    { saved: { version: 3, timestamp: Date.now() - 400 * 86400000 }, expect: true, label: 'shouldShowBanner(receipt older than 12 months) → true (consent expires)' },
+  // shouldShowBanner logic. Age alone NEVER expires EU/UK consent — the
+  // 12-month figure is a US opt-out re-ask window only (review f14/q18).
+  const cases: Array<{ saved: any; expect: boolean; label: string; why: string }> = [
+    { saved: null, expect: true, label: 'shouldShowBanner(null, 3) → true (never asked)', why: 'Misconception: treating “no record” as consent. No decision = ask.' },
+    { saved: { version: 2, timestamp: Date.now() }, expect: true, label: 'shouldShowBanner(v2 receipt, current v3) → true (policy changed → re-prompt)', why: 'Misconception: a stale-version receipt still covers the new policy. It does not — re-prompt on material change.' },
+    { saved: { version: 3, timestamp: Date.now() }, expect: false, label: 'shouldShowBanner(fresh v3 receipt, v3) → false (no nagging)', why: 'Misconception: re-asking a valid, current receipt. That is nagging, itself a dark pattern.' },
+    { saved: { version: 3, timestamp: Date.now() - 400 * 86400000 }, expect: false, label: 'shouldShowBanner(400-day-old v3 receipt, v3) → false (age alone does not expire EU/UK consent)', why: 'Misconception: “consent expires after 12 months” as a universal rule. 12 months is a US opt-out re-ask window only; a current-version EU/UK receipt stays valid. Re-read the re-prompt matrix.' },
+    { saved: {}, expect: true, label: 'shouldShowBanner({}, 3) → true (malformed receipt with no version fails closed)', why: 'Misconception: missing version is treated as current. A receipt that cannot prove its version must re-prompt.' },
   ]
   for (const c of cases) {
     const res = runLearner<boolean>(draft, `return shouldShowBanner(${JSON.stringify(c.saved)}, 3);`)
     if (!res.ok) { checks.push({ ok: false, label: `shouldShowBanner case threw: ${res.error}` }); continue }
-    checks.push({ ok: res.value === c.expect, label: c.label })
+    checks.push(diag(res.value === c.expect, c.label, c.why))
   }
   return checks
 }
@@ -305,65 +439,79 @@ function verifyLab5(draft: string): CheckResult[] {
   const cfg = res.value
   if (!cfg || typeof cfg !== 'object') return [{ ok: false, label: 'Define a `bannerConfig` object with EU and US keys' }]
   const checks: CheckResult[] = []
-  checks.push({ ok: !!cfg.EU && cfg.EU.mode === 'opt-in', label: 'EU/EEA mode is strict prior opt-in' })
-  checks.push({ ok: !!cfg.EU && cfg.EU.blocking === true, label: 'EU banner is BLOCKING (trackers held until consent)' })
-  checks.push({ ok: !!cfg.US && cfg.US.mode === 'opt-out', label: 'US mode is opt-out' })
-  checks.push({ ok: !!cfg.US && cfg.US.blocking === false, label: 'US banner is NON-BLOCKING (site usable before choice)' })
-  checks.push({ ok: !!cfg.US && cfg.US.footerLink === true, label: 'US footer exposes a “Do Not Sell or Share / Your Privacy Choices” link' })
+  checks.push(diag(!!cfg.EU && cfg.EU.mode === 'opt-in', 'EU/EEA mode is strict prior opt-in',
+    'Misconception: EU consent can be collected after trackers fire. Prior means prior — re-read “EU / EEA / UK”.'))
+  checks.push(diag(!!cfg.EU && cfg.EU.blocking === true, 'EU banner is BLOCKING (trackers held until consent)',
+    'Misconception: a non-blocking EU banner still “gates” trackers. It does not — blocking is what makes opt-in real.'))
+  checks.push(diag(!!cfg.US && cfg.US.mode === 'opt-out', 'US mode is opt-out',
+    'Misconception: every region needs prior opt-in. US state laws are opt-out by default — re-read “US state laws”.'))
+  checks.push(diag(!!cfg.US && cfg.US.blocking === false, 'US banner is NON-BLOCKING (site usable before choice)',
+    'Misconception: blocking the US site before any choice. Opt-out means the site runs until the visitor opts out.'))
+  checks.push(diag(!!cfg.US && cfg.US.footerLink === true, 'US footer exposes a “Do Not Sell or Share / Your Privacy Choices” link',
+    'Misconception: opt-out rights exist without a discoverable mechanism. The footer link IS the mechanism.'))
   return checks
 }
 
 function verifyLab6(draft: string): CheckResult[] {
-  const cases: Array<{ nav: any; expect: boolean; label: string }> = [
-    { nav: { globalPrivacyControl: true }, expect: true, label: 'GPC = true → honor the signal (block marketing/sale)' },
-    { nav: { globalPrivacyControl: false }, expect: false, label: 'GPC = false → do not block' },
-    { nav: {}, expect: false, label: 'GPC missing → graceful false (no crash)' },
-    { nav: null, expect: false, label: 'nav = null → graceful false (no crash)' },
+  const cases: Array<{ nav: any; expect: boolean; label: string; why: string }> = [
+    { nav: { globalPrivacyControl: true }, expect: true, label: 'GPC = true → honor the signal (block marketing/sale)', why: 'Misconception: GPC is advisory. California law treats it as a valid opt-out — honor it before the banner renders.' },
+    { nav: { globalPrivacyControl: false }, expect: false, label: 'GPC = false → do not block', why: 'Misconception: the mere presence of the property means opt-out. Only true counts.' },
+    { nav: {}, expect: false, label: 'GPC missing → graceful false (no crash)', why: 'Misconception: an absent signal crashes or defaults to blocked. Absent = not opted out.' },
+    { nav: null, expect: false, label: 'nav = null → graceful false (no crash)', why: 'Misconception: unguarded nav.globalPrivacyControl. Guard null first.' },
+    { nav: { globalPrivacyControl: 1 }, expect: false, label: 'GPC = 1 (truthy, not boolean true) → false (strict check)', why: 'Misconception: truthiness is good enough. The spec signal is a boolean — check === true, not !!value.' },
+    { nav: { globalPrivacyControl: 'true' }, expect: false, label: 'GPC = "true" (string) → false (strict check)', why: 'Misconception: a truthy string is the signal. It is not — strict boolean only.' },
   ]
   const checks: CheckResult[] = []
   for (const c of cases) {
     const res = runLearner<boolean>(draft, `return shouldHonorGPC(${c.nav === null ? 'null' : JSON.stringify(c.nav)});`)
     if (!res.ok) { checks.push({ ok: false, label: `shouldHonorGPC case threw: ${res.error}` }); continue }
-    checks.push({ ok: res.value === c.expect, label: c.label })
+    checks.push(diag(res.value === c.expect, c.label, c.why))
   }
   return checks
 }
 
-function verifyLab7(draft: string): CheckResult[] {
-  const checks: CheckResult[] = []
+const CM_SIGNALS = ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization']
+
+function runConsentSequence(draft: string, actions: string[]): unknown[][] | null {
   const log: unknown[][] = []
   const gtag = (...args: unknown[]) => { log.push(args) }
   try {
     // eslint-disable-next-line no-new-func
-    const fn = new Function('gtag', `"use strict";\n${draft}\n dispatchConsentMode('default'); dispatchConsentMode('accept'); dispatchConsentMode('reject');`)
+    const fn = new Function('gtag', `"use strict";\n${draft}\n${actions.map((a) => `dispatchConsentMode(${JSON.stringify(a)});`).join('\n')}`)
     fn(gtag)
-  } catch (e) {
-    return [{ ok: false, label: `dispatchConsentMode threw: ${e instanceof Error ? e.message : String(e)}` }]
+    return log
+  } catch {
+    return null
   }
+}
 
-  const defaults = log.filter((c) => c[0] === 'consent' && c[1] === 'default')
-  const updates = log.filter((c) => c[0] === 'consent' && c[1] === 'update')
+function callMatches(call: unknown[] | undefined, mode: string, state: string): boolean {
+  if (!call || call[0] !== 'consent' || call[1] !== mode) return false
+  const o = (call[2] ?? {}) as Record<string, string>
+  return CM_SIGNALS.every((k) => o[k] === state)
+}
 
-  checks.push({
-    ok: defaults.length >= 1,
-    label: `A gtag('consent','default',…) call fires on init (found ${defaults.length})`,
-  })
-  const defObj = (defaults[0]?.[2] ?? {}) as Record<string, string>
-  const defDenied = ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization'].every((k) => defObj[k] === 'denied')
-  checks.push({ ok: defDenied, label: 'Default state denies ALL FOUR signals (ad_storage, analytics_storage, ad_user_data, ad_personalization)' })
-
-  // After 'accept' there must be an update granting; after 'reject' the final state must deny.
-  const acceptIdx = log.findIndex((c, i) => i > 0 && c[0] === 'consent' && c[1] === 'update' && Object.values((c[2] ?? {}) as object).some((v) => v === 'granted'))
-  checks.push({ ok: acceptIdx > 0, label: '“Accept All” produces a consent UPDATE with granted signals' })
-
-  const lastUpdate = [...updates].reverse().find((c) => {
-    const o = (c[2] ?? {}) as Record<string, string>
-    return ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization'].every((k) => o[k] === 'denied')
-  })
-  checks.push({
-    ok: !!lastUpdate,
-    label: '“Reject All” produces a final UPDATE denying ALL FOUR signals (ad_storage, analytics_storage, ad_user_data, ad_personalization) — revocation works',
-  })
+function verifyLab7(draft: string): CheckResult[] {
+  const checks: CheckResult[] = []
+  // Sequence-strict: default -> accept -> reject must produce EXACTLY those
+  // three calls in order, each with all four signals set. Existence of any
+  // granting/denying call anywhere proves nothing.
+  const log = runConsentSequence(draft, ['default', 'accept', 'reject'])
+  if (!log) return [{ ok: false, label: 'dispatchConsentMode threw — re-read the two-verb model (default once, update on action) above.' }]
+  checks.push(diag(log.length === 3 && callMatches(log[0], 'default', 'denied'),
+    'Sequence default→accept→reject: first call is gtag("consent","default", all four denied)',
+    'Misconception: the baseline can be granted or fire after tags load. Default must be first, all four denied. Re-read “The 2026 baseline”.'))
+  checks.push(diag(callMatches(log[1], 'update', 'granted'),
+    'Sequence: the call after default is an update granting ALL FOUR signals (incl. ad_user_data + ad_personalization)',
+    'Misconception: granting only one signal (e.g. analytics_storage) proves accept. Accept grants all four — check every signal.'))
+  checks.push(diag(callMatches(log[2], 'update', 'denied'),
+    'Sequence: the FINAL call after reject is an update denying ALL FOUR signals (revocation ends denied)',
+    'Misconception: a denied update appearing anywhere in the log proves rejection. The final state must be denied, in order.'))
+  // Second sequence: reject first, then accept — the final state must flip.
+  const log2 = runConsentSequence(draft, ['default', 'reject', 'accept'])
+  checks.push(diag(!!log2 && log2.length === 3 && callMatches(log2[0], 'default', 'denied') && callMatches(log2[1], 'update', 'denied') && callMatches(log2[2], 'update', 'granted'),
+    'Sequence default→reject→accept ends GRANTED (state follows the last action, no sticky denial)',
+    'Misconception: once denied, always denied. Each action emits a fresh update; the last one wins.'))
   return checks
 }
 
@@ -383,22 +531,31 @@ function verifyLab8(draft: string): CheckResult[] {
   const tcP1LI = { vendorConsents: { '347': 1 }, purposeConsents: { '1': 0 }, purposeLegitInterests: { '1': 1 }, specialFeatureOptins: {} }
   const tcLI7 = { vendorConsents: { '347': 1 }, purposeConsents: { '7': 0 }, purposeLegitInterests: { '7': 1 }, specialFeatureOptins: {} }
   const tcLI3 = { vendorConsents: { '347': 1 }, purposeConsents: { '3': 0 }, purposeLegitInterests: { '3': 1 }, specialFeatureOptins: {} }
+  const tcLI4 = { vendorConsents: { '347': 1 }, purposeConsents: { '4': 0 }, purposeLegitInterests: { '4': 1 }, specialFeatureOptins: {} }
+  const tcLI7NoVendor = { vendorConsents: { '347': 0 }, purposeConsents: { '7': 0 }, purposeLegitInterests: { '7': 1 }, specialFeatureOptins: {} }
+  const tcSfOff = { vendorConsents: { '347': 1 }, purposeConsents: { '1': 1 }, purposeLegitInterests: {}, specialFeatureOptins: { '1': 0 } }
+  const tcSfOn = { vendorConsents: { '347': 1 }, purposeConsents: { '1': 1 }, purposeLegitInterests: {}, specialFeatureOptins: { '1': 1 } }
   const tcEmpty = { vendorConsents: {}, purposeConsents: {}, purposeLegitInterests: {}, specialFeatureOptins: {} }
-  const cases: Array<{ tc: unknown; vendor: number; purpose: number; expect: boolean; label: string }> = [
-    { tc: tcFull, vendor: 347, purpose: 3, expect: true, label: 'Vendor consented + purpose consented → fire (Purpose 3: Create profiles for personalised advertising)' },
-    { tc: tcNoVendor, vendor: 347, purpose: 3, expect: false, label: 'Vendor consent missing (0) → block even if purpose granted' },
-    { tc: tcP1NoVendor, vendor: 347, purpose: 1, expect: false, label: 'Purpose 1 without vendor consent → block (no Purpose-1 bypass)' },
-    { tc: tcP1Ok, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 with vendor consent + purpose consent → fire' },
-    { tc: tcP1LI, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 with vendor consent + legitimate interest → fire' },
-    { tc: tcLI7, vendor: 347, purpose: 7, expect: true, label: 'Purpose 7 (Measure advertising performance) denied but legitimate interest recorded → fire' },
-    { tc: tcLI3, vendor: 347, purpose: 3, expect: false, label: 'Purpose 3 legitimate interest only → block (LI removed for purposes 3–6)' },
-    { tc: tcEmpty, vendor: 347, purpose: 3, expect: false, label: 'Nothing on file → block' },
-    { tc: null, vendor: 347, purpose: 3, expect: false, label: 'Null / malformed TC string → fail closed' },
+  const cases: Array<{ tc: unknown; vendor: number; purpose: number; specialFeature?: number; expect: boolean; label: string; why: string }> = [
+    { tc: tcFull, vendor: 347, purpose: 3, expect: true, label: 'Vendor consented + purpose consented → fire (Purpose 3: Create profiles for personalised advertising)', why: 'Both gates must pass — vendor AND purpose.' },
+    { tc: tcNoVendor, vendor: 347, purpose: 3, expect: false, label: 'Vendor consent missing (0) → block even if purpose granted', why: 'Misconception: purpose consent alone suffices. The vendor gate is independent.' },
+    { tc: tcP1NoVendor, vendor: 347, purpose: 1, expect: false, label: 'Purpose 1 without vendor consent → block (no Purpose-1 bypass)', why: 'Misconception: Purpose 1 bypasses the vendor gate. It does not — re-read “The firing rule”.' },
+    { tc: tcP1Ok, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 with vendor consent + purpose consent → fire', why: 'Both gates pass.' },
+    { tc: tcP1LI, vendor: 347, purpose: 1, expect: true, label: 'Purpose 1 with vendor consent + legitimate interest → fire', why: 'LI covers Purpose 1.' },
+    { tc: tcLI7, vendor: 347, purpose: 7, expect: true, label: 'Purpose 7 (Measure advertising performance) denied but legitimate interest recorded → fire', why: 'LI still covers Purpose 7.' },
+    { tc: tcLI3, vendor: 347, purpose: 3, expect: false, label: 'Purpose 3 legitimate interest only → block (LI removed for purposes 3–6)', why: 'Misconception: LI covers every purpose. It was removed for purposes 3–6 in TCF 2.2.' },
+    { tc: tcLI4, vendor: 347, purpose: 4, expect: false, label: 'Purpose 4 legitimate interest only → block (LI removed for purposes 3–6)', why: 'Same 3–6 exclusion as Purpose 3 — do not special-case only 3.' },
+    { tc: tcLI7NoVendor, vendor: 347, purpose: 7, expect: false, label: 'Purpose 7 LI + vendor consent missing → block (vendor gate precedes LI)', why: 'Misconception: LI rescues a missing vendor consent. The vendor gate runs first.' },
+    { tc: tcSfOff, vendor: 347, purpose: 1, specialFeature: 1, expect: false, label: 'Special Feature 1 opt-in = 0 → block even when vendor + purpose pass', why: 'Misconception: special features are decorative. Precise geolocation (SF 1) needs its own opt-in — a fourth gate when requested.' },
+    { tc: tcSfOn, vendor: 347, purpose: 1, specialFeature: 1, expect: true, label: 'Special Feature 1 opt-in = 1 + vendor + purpose → fire', why: 'All gates pass, including the special-feature opt-in.' },
+    { tc: tcEmpty, vendor: 347, purpose: 3, expect: false, label: 'Nothing on file → block', why: 'Fail closed on an empty string.' },
+    { tc: null, vendor: 347, purpose: 3, expect: false, label: 'Null / malformed TC string → fail closed', why: 'Fail closed — never assume consent.' },
   ]
   for (const c of cases) {
-    const res = runLearner<boolean>(draft, `return canFire(${c.tc === null ? 'null' : JSON.stringify(c.tc)}, ${c.vendor}, ${c.purpose});`)
+    const sfArg = c.specialFeature !== undefined ? `, ${c.specialFeature}` : ''
+    const res = runLearner<boolean>(draft, `return canFire(${c.tc === null ? 'null' : JSON.stringify(c.tc)}, ${c.vendor}, ${c.purpose}${sfArg});`)
     if (!res.ok) { checks.push({ ok: false, label: `canFire threw: ${res.error}` }); continue }
-    checks.push({ ok: res.value === c.expect, label: c.label })
+    checks.push(diag(res.value === c.expect, c.label, c.why))
   }
   const freshCases: Array<{ age: unknown; expect: boolean; label: string }> = [
     { age: 0, expect: true, label: 'isTcStringFresh(0) → true' },
@@ -436,6 +593,9 @@ function verifyLab9(draft: string): CheckResult[] {
 
   const p4 = parse(null)
   checks.push({ ok: p4.ok && p4.value?.valid === false, label: 'parseUSP(null) → valid: false (no crash)' })
+  checks.push({ ok: parse('2YNN').ok && parse('2YNN').value?.valid === false, label: 'parseUSP("2YNN") → valid: false (wrong version, fail closed)' })
+  checks.push({ ok: parse('1YN').ok && parse('1YN').value?.valid === false, label: 'parseUSP("1YN") → valid: false (wrong length, fail closed)' })
+  checks.push({ ok: parse('1YNY').ok && parse('1YNY').value?.userOptedOutShare === true && parse('1YNY').value?.userOptedOutSale === false, label: 'parseUSP("1YNY") → share opt-out only (char 3 = Y, char 2 = N)' })
 
   const fire = (s: string | null, g: boolean, state: string) => runLearner<boolean>(draft, `return shouldFireMarketing(${s === null ? 'null' : JSON.stringify(s)}, ${g}, ${JSON.stringify(state)});`)
   checks.push({ ok: (() => { const r = fire('1YNN', false, 'CA'); return r.ok && r.value === true })(), label: 'shouldFireMarketing("1YNN", gpc=false, "CA") → true (no opt-out)' })
@@ -445,6 +605,8 @@ function verifyLab9(draft: string): CheckResult[] {
   checks.push({ ok: (() => { const r = fire('1YNY', false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1YNY", false, "CA") → false (share opt-out)' })
   checks.push({ ok: (() => { const r = fire('1XNN', false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1XNN", false, "CA") → false (malformed → fail closed)' })
   checks.push({ ok: (() => { const r = fire(null, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireMarketing(null, false, "CA") → false (fail closed)' })
+  checks.push({ ok: (() => { const r = fire('1YNN', true, 'TX'); return r.ok && r.value === false })(), label: 'shouldFireMarketing("1YNN", gpc=true, "TX") → false (TX is a GPC-applicable state in the teaching model)' })
+  checks.push({ ok: (() => { const r = fire('1YNN', true, 'NY'); return r.ok && r.value === true })(), label: 'shouldFireMarketing("1YNN", gpc=true, "NY") → true (NY is not in the applicable-state list — do not hard-code CA only, do not globalise GPC)' })
 
   // GPP layer — decoded teaching payload, header + versioned sections.
   const gppOk = { header: { type: 3, version: 1 }, sections: { '7': { version: '1.0', optedOut: false }, '8': { version: '1.0', optedOut: false } } }
@@ -454,6 +616,7 @@ function verifyLab9(draft: string): CheckResult[] {
   const gppDeprecated = { header: { type: 3, version: 1 }, sections: { '6': { version: '1.0', optedOut: false }, '8': { version: '1.0', optedOut: false } } }
   const gppUnknown = { header: { type: 3, version: 1 }, sections: { '99': { version: '1.0', optedOut: false } } }
   const gppParse = (payload: unknown) => runLearner<any>(draft, `return parseGPP(${JSON.stringify(payload)});`)
+  const fireGpp = (payload: unknown, g: boolean, state: string) => runLearner<boolean>(draft, `return shouldFireFromGPP(${JSON.stringify(payload)}, ${g}, ${JSON.stringify(state)});`)
   const g1 = gppParse(gppOk)
   checks.push({ ok: g1.ok && g1.value?.valid === true && g1.value?.version === 1 && g1.value?.type === 3, label: 'parseGPP(header type 3 / version 1) → valid: true' })
   checks.push({ ok: g1.ok && g1.value?.usNat?.optedOut === false && g1.value?.usCa?.optedOut === false, label: 'parseGPP exposes USNat (7) and usca (8) sections separately' })
@@ -461,8 +624,10 @@ function verifyLab9(draft: string): CheckResult[] {
   checks.push({ ok: gppParse(gppDeprecated).ok && gppParse(gppDeprecated).value?.valid === false, label: 'parseGPP with deprecated uspv1 (6) → valid: false (legacy USP must not drive decisions)' })
   checks.push({ ok: gppParse(gppUnknown).ok && gppParse(gppUnknown).value?.valid === false, label: 'parseGPP with unknown section 99 → valid: false' })
   checks.push({ ok: (() => { const r = gppParse(null); return r.ok && r.value?.valid === false })(), label: 'parseGPP(null) → valid: false (no crash)' })
+  checks.push({ ok: (() => { const r = gppParse({ sections: { '7': { version: '1.0', optedOut: false } } }); return r.ok && r.value?.valid === false })(), label: 'parseGPP with missing header → valid: false (header is required)' })
+  checks.push({ ok: (() => { const r = gppParse({ header: { type: 3, version: 1 }, sections: { '7': { version: '1.0', optedOut: 'yes' } } }); return r.ok && r.value?.valid === false })(), label: 'parseGPP with optedOut as a string → valid: false (section shape is strict)' })
+  checks.push({ ok: (() => { const r = fireGpp(gppOk, true, 'VA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(gpc=true, "VA") → false (VA is GPC-applicable; the state-section map must be used, not CA only)' })
 
-  const fireGpp = (payload: unknown, g: boolean, state: string) => runLearner<boolean>(draft, `return shouldFireFromGPP(${JSON.stringify(payload)}, ${g}, ${JSON.stringify(state)});`)
   checks.push({ ok: (() => { const r = fireGpp(gppOk, false, 'CA'); return r.ok && r.value === true })(), label: 'shouldFireFromGPP(no opt-outs, gpc=false, "CA") → true' })
   checks.push({ ok: (() => { const r = fireGpp(gppCaOut, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(usca 8 optedOut, "CA") → false (state section, not USNat)' })
   checks.push({ ok: (() => { const r = fireGpp(gppNatOut, false, 'CA'); return r.ok && r.value === false })(), label: 'shouldFireFromGPP(usnat 7 optedOut, "CA") → false (single MSPA national signal)' })
@@ -488,7 +653,31 @@ function verifyLab10(draft: string): CheckResult[] {
   for (const c of cases) {
     const res = runLearner<string>(draft, `return serverRoute(${JSON.stringify(c.o)});`)
     if (!res.ok) { checks.push({ ok: false, label: `serverRoute threw: ${res.error}` }); continue }
-    checks.push({ ok: res.value === c.expect, label: `${c.label} — expected ${c.expect}, got ${JSON.stringify(res.value)}` })
+    checks.push(diag(res.value === c.expect,
+      `${c.label} — expected ${c.expect}, got ${JSON.stringify(res.value)}`,
+      'Misconception: routing on vendor name alone, or treating a missing consent_mode as granted. Match the vendor to its own signal and fail closed. Re-read “Routing rules”.'))
+  }
+  // relayPayload makes ANONYMIZE observable: a label alone cannot prove the
+  // IP / user id were stripped. DROP must produce NO payload at all.
+  const payloadCases: Array<{ o: Record<string, unknown>; expect: 'RELAY' | 'ANONYMIZE' | 'DROP'; label: string }> = [
+    { o: { vendor: 'marketing', consent_mode: { ad_storage: 'granted', analytics_storage: 'denied' }, ip: '203.0.113.7', user_id: 'u_42' }, expect: 'RELAY', label: 'relayPayload(REL) preserves ip + user_id for a granted vendor' },
+    { o: { vendor: 'first-party', consent_mode: { ad_storage: 'denied', analytics_storage: 'denied' }, ip: '203.0.113.7', user_id: 'u_42' }, expect: 'ANONYMIZE', label: 'relayPayload(ANONYMIZE) strips ip + user_id but keeps vendor + consent_mode' },
+    { o: { vendor: 'analytics', consent_mode: { ad_storage: 'denied', analytics_storage: 'denied' }, ip: '203.0.113.7', user_id: 'u_42' }, expect: 'DROP', label: 'relayPayload(DROP) returns null — nothing leaves your infrastructure' },
+  ]
+  for (const c of payloadCases) {
+    const res = runLearner<any>(draft, `return relayPayload(${JSON.stringify(c.o)});`)
+    if (!res.ok) { checks.push({ ok: false, label: `relayPayload threw: ${res.error}` }); continue }
+    const p = res.value
+    const ok = c.expect === 'DROP'
+      ? p === null
+      : !!p && p.vendor === c.o.vendor && JSON.stringify(p.consent_mode) === JSON.stringify(c.o.consent_mode) &&
+        (c.expect === 'RELAY' ? p.ip === '203.0.113.7' && p.user_id === 'u_42' : p.ip === undefined && p.user_id === undefined)
+    checks.push(diag(ok, c.label,
+      c.expect === 'ANONYMIZE'
+        ? 'Misconception: returning ANONYMIZE while still forwarding ip/user_id. Anonymization means the identifiers are GONE from the payload. Re-read “First-party measurement”.'
+        : c.expect === 'DROP'
+          ? 'Misconception: DROP still builds a payload. A dropped request must produce nothing.'
+          : 'Misconception: a granted RELAY dropped identifiers. Preserve the event when the signal grants it.'))
   }
   return checks
 }
@@ -508,9 +697,9 @@ export interface Scenario {
 export const GLOBAL_SCENARIOS: Scenario[] = [
   { id: 's1', flag: '🇪🇺', jurisdiction: 'EU / EEA (ePrivacy + GDPR)', situation: 'Visitor lands on an e-commerce site; the page would load a Meta ad pixel.', answer: 'opt-in' },
   { id: 's2', flag: '🇺🇸', jurisdiction: 'California (CCPA/CPRA)', situation: 'Ad pixels transfer visitor data to third parties for value — a "sale/share".', answer: 'opt-out' },
-  { id: 's3', flag: '🇨🇳', jurisdiction: 'China (PIPL)', situation: 'Non-essential processing of a visitor’s personal information, incl. cross-border transfer.', answer: 'explicit' },
+  { id: 's3', flag: '🇨🇳', jurisdiction: 'China (PIPL)', situation: 'Sensitive personal information, including a cross-border transfer of it.', answer: 'explicit' },
   { id: 's4', flag: '🇪🇺', jurisdiction: 'EU / EEA (ePrivacy)', situation: 'First-party cart session cookie — the site fundamentally cannot work without it.', answer: 'exempt' },
-  { id: 's5', flag: '🇺🇸', jurisdiction: 'US state laws (CCPA/CPRA & peers)', situation: 'Ad targeting derived from sensitive personal data (e.g. health-related purchases).', answer: 'opt-in' },
+  { id: 's5', flag: '🇺🇸', jurisdiction: 'US state laws (CCPA/CPRA & peers)', situation: 'Ad targeting derived from sensitive personal data (e.g. health-related purchases) — the consumer asks to limit its use to what is reasonably necessary.', answer: 'opt-out' },
   { id: 's6', flag: '🇬🇧', jurisdiction: 'UK (UK GDPR + PECR)', situation: 'Analytics cookies (e.g. GA4) on a UK visitor’s browser.', answer: 'opt-in' },
 ]
 
@@ -578,24 +767,50 @@ function Lab11Task({ draft, setDraft }: TaskProps) {
 function verifyLab11(draft: string): CheckResult[] {
   let answers: Record<string, string> = {}
   try { answers = JSON.parse(draft) } catch { answers = {} }
-  return GLOBAL_SCENARIOS.map((s) => ({
-    ok: answers[s.id] === s.answer,
-    label: `${s.flag} ${s.jurisdiction.split('(')[0].trim()} → basis should be “${s.answer}”`,
-  }))
+  const why: Record<string, string> = {
+    s1: 'Misconception: a Meta pixel is “just an image”. In the EU it is non-essential storage before consent.',
+    s2: 'Misconception: sale/share in the US needs prior opt-in. CCPA/CPRA is opt-out — with GPC honoring.',
+    s3: 'Misconception: any non-essential PIPL processing needs separate consent. Separate consent is for sensitive PI and cross-border transfers (Art. 28/38) — this scenario has both.',
+    s4: 'Misconception: every cookie needs consent. Strictly necessary storage is exempt.',
+    s5: 'Misconception: sensitive data flips the US regime to a general opt-in. California\'s mechanism is the Right to Limit Use of Sensitive PI — an opt-out/limit right, separate from the sale/share opt-out. Re-read the Traps section.',
+    s6: 'Misconception: post-Brexit UK cookies diverged from the EU. UK GDPR/PECR keeps prior opt-in for analytics.',
+  }
+  return GLOBAL_SCENARIOS.map((s) => diag(
+    answers[s.id] === s.answer,
+    `${s.flag} ${s.jurisdiction.split('(')[0].trim()} → basis should be “${s.answer}”`,
+    why[s.id] ?? 'Re-read the four bases above and ask which regime governs first.',
+  ))
 }
 
 /* Lab 12 — CMP architecture static analysis --------------------------- */
 
 function verifyLab12(draft: string): CheckResult[] {
-  // Grade the CODE, not the prose: comments and string literals cannot pass a check.
+  // Grade executable code, not prose: comments and string literals cannot
+  // pass a check, and every property needs a CALL / assignment, not a token.
+  // `code` keeps string literals (so 'popstate' can be matched inside a
+  // listener call); `bare` strips them too (so document.write hidden in a
+  // string cannot fail the ban, and a bare "skeleton" word cannot pass).
   const code = stripComments(draft)
+  const bare = stripJsStringsAndComments(draft)
   const checks: CheckResult[] = []
-  checks.push({ ok: /\.async\s*=\s*true|\basync\s*:\s*true|\bdefer\b\s*[:=]|setAttribute\(\s*['"]async['"]/.test(code), label: 'Loader injects tags non-blocking (async/defer) — nothing render-blocking in <head>' })
-  checks.push({ ok: /attachShadow|createElement\(\s*['"]iframe['"]\s*\)/.test(code), label: 'Banner UI isolated (Shadow DOM or iframe) so site CSS/JS can’t break or be broken by it' })
-  checks.push({ ok: /addEventListener\s*\(\s*['"]popstate['"]|pushState|replaceState|history\.(push|replace)State/.test(code), label: 'SPA-aware: consent re-evaluated on client-side navigation (no stale banner)' })
-  checks.push({ ok: /minHeight|min-\s*height|skeleton|reserve[d]?\s+(?:space|height)|\.style\.height/.test(code), label: 'CLS reserved: banner reserves vertical space before it renders (Core Web Vitals)' })
-  checks.push({ ok: /removeEventListener|\.abort\(\s*\)|new\s+AbortController/.test(code), label: 'Cleanup: listeners removed on teardown (no leaks across route changes)' })
-  checks.push({ ok: !/document\s*\.\s*write/.test(code), label: 'No document.write (blocks the parser, CSP-hostile, deprecated)' })
+  checks.push(diag(/\.async\s*=\s*true|\basync\s*:\s*true|\bdefer\s*[:=]|setAttribute\(\s*['"]async['"]/.test(code),
+    'Loader injects tags non-blocking (async/defer) — nothing render-blocking in <head>',
+    'Misconception: mentioning “async” in a comment is not async injection. Assign it on the element.'))
+  checks.push(diag(/attachShadow\s*\(|createElement\(\s*['"]iframe['"]\s*\)/.test(code),
+    'Banner UI isolated (Shadow DOM or iframe) so site CSS/JS can’t break or be broken by it',
+    'Misconception: the word “shadow” is not an isolation boundary. Call attachShadow() (or create an iframe).'))
+  checks.push(diag(/addEventListener\(\s*['"]popstate['"]|history\.(pushState|replaceState)\s*\(/.test(code),
+    'SPA-aware: consent re-evaluated on client-side navigation (no stale banner)',
+    'Misconception: naming pushState is not listening for navigation. Register a popstate listener (or intercept history calls).'))
+  checks.push(diag(/\.style\.minHeight\s*=\s*['"]?\d|\bminHeight\s*:\s*\d|min-\s*height\s*:\s*\d/.test(code),
+    'CLS reserved: banner reserves a numeric vertical space before it renders (Core Web Vitals)',
+    'Misconception: a “skeleton” class with no reserved height reserves nothing. Set a numeric min-height.'))
+  checks.push(diag(/(new\s+AbortController[\s\S]*?\.abort\s*\(\)|\.abort\s*\(\)[\s\S]*?new\s+AbortController|removeEventListener\s*\()/.test(code),
+    'Cleanup: listeners removed on teardown (AbortController abort or removeEventListener call)',
+    'Misconception: creating an AbortController without aborting it cleans nothing up. Call abort() on teardown (or removeEventListener).'))
+  checks.push(diag(!/document\s*\.\s*write/.test(bare),
+    'No document.write (blocks the parser, CSP-hostile, deprecated)',
+    'Misconception: document.write was used to inject the loader. Use createElement + appendChild instead.'))
   return checks
 }
 
@@ -654,10 +869,24 @@ function verifyLab13(draft: string): CheckResult[] {
   })
   // Fail closed: a missing URL cannot be proved first-party.
   const noUrl = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'no-url', provider: 'youtube', category: 'marketing' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
-  checks.push({
-    ok: noUrl.ok && JSON.stringify(noUrl.value ?? []) === '[]',
-    label: 'Missing embed URL, no consent → blocked (fail closed, not first-party by assumption)',
-  })
+  checks.push(diag(noUrl.ok && JSON.stringify(noUrl.value ?? []) === '[]',
+    'Missing embed URL, no consent → blocked (fail closed, not first-party by assumption)',
+    'Misconception: a missing URL defaults to first-party. Unprovable = third-party = consent gate.'))
+  // Subdomain is NOT the site host: strict hostname equality, no suffix match.
+  const sub = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'sub-font', provider: 'google-fonts', category: 'functional', url: 'https://cdn.example.com/fonts/x.css' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push(diag(sub.ok && JSON.stringify(sub.value ?? []) === '[]',
+    'Subdomain URL (cdn.example.com), no consent → blocked (hostname must EQUAL siteHost, suffix does not count)',
+    'Misconception: “ends with example.com” is first-party. It is a different host — compare hostnames exactly.'))
+  // Essential third-party embed: the exemption is about necessity, not host.
+  const essTp = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'captcha', provider: 'recaptcha', category: 'essential', url: 'https://www.google.com/recaptcha/api.js' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push(diag(essTp.ok && JSON.stringify(essTp.value ?? []) === JSON.stringify(['captcha']),
+    'Essential third-party URL, no consent → allowed (essential exemption beats host check)',
+    'Misconception: third-party hosts are always blocked. Essential is checked first, before the host test.'))
+  // Malformed URL cannot be proved first-party.
+  const malformed = runLearner<string[]>(draft, `return consentAwareEmbed([{ id: 'bad', provider: 'youtube', category: 'marketing', url: 'http://' }], { functional: false, analytics: false, marketing: false }, ${JSON.stringify(siteHost)});`)
+  checks.push(diag(malformed.ok && JSON.stringify(malformed.value ?? []) === '[]',
+    'Malformed URL (http://), no consent → blocked (fail closed)',
+    'Misconception: a parse failure is treated as relative/first-party. Unparseable = unprovable = consent gate.'))
   return checks
 }
 
@@ -700,7 +929,7 @@ function loadTrackers(scripts, consent) {
   return scripts;
 }`,
 
-  lab4: `// LAB 4: Consent receipts, versioning & the 12-month rule.
+  lab4: `// LAB 4: Consent receipts & versioning.
 const CURRENT_VERSION = 3;
 
 // Return a tamper-evident receipt:
@@ -714,7 +943,9 @@ function saveConsent(categories) {
 //   - never asked before            -> show
 //   - stored version < current      -> show (policy changed)
 //   - fresh, same version           -> don't show
-//   - older than 12 months          -> show (consent expires)
+//   - malformed receipt (no version) -> show (fail closed)
+// Age alone NEVER expires EU/UK consent: the 12-month figure is a US
+// opt-out re-ask window only, not a consent expiry.
 function shouldShowBanner(saved, currentVersion) {
   // TODO
   return true;
@@ -773,12 +1004,14 @@ function dispatchConsentMode(action) {
 //      legitimate interest (purposeLegitInterests) — except that
 //      legitimate interest was removed for purposes 3, 4, 5, 6.
 //   3. malformed/missing tc → return false (fail closed)
+//   4. when an optional specialFeatureId is passed, that special
+//      feature's opt-in (specialFeatureOptins[id] === 1) is a fourth gate.
 //
 // RULES for isTcStringFresh(ageMonths):
 //   A TC string must be re-surfaced at least every 13 months.
 //   Return true only for a finite number from 0 to 13 inclusive.
 
-function canFire(tc, vendorId, purposeId) {
+function canFire(tc, vendorId, purposeId, specialFeatureId) {
   // TODO
   return false;
 }
@@ -868,10 +1101,20 @@ function shouldFireFromGPP(payload, gpc, state) {
 //   3. marketing vendor -> RELAY only if ad_storage granted, else DROP
 //   4. first-party vendor with analytics denied -> ANONYMIZE
 //   5. missing consent_mode -> treat as denied (fail closed)
+//
+// Also implement relayPayload(event): the payload that actually leaves
+// your infrastructure. RELAY -> a copy of the event (identifiers kept);
+// ANONYMIZE -> a copy WITHOUT ip / user_id (the stripping must be real,
+// not just a label); DROP -> null (nothing is sent).
 
 function serverRoute(event) {
   // TODO
   return "DROP";
+}
+
+function relayPayload(event) {
+  // TODO
+  return null;
 }`,
 
   lab11: JSON.stringify({}, null, 2),
@@ -959,7 +1202,6 @@ const SOLUTIONS: Record<string, string> = {
 }`,
 
   lab4: `const CURRENT_VERSION = 3;
-const TWELVE_MONTHS = 365 * 24 * 60 * 60 * 1000;
 
 function saveConsent(categories) {
   return {
@@ -971,10 +1213,9 @@ function saveConsent(categories) {
 }
 
 function shouldShowBanner(saved, currentVersion) {
-  if (!saved) return true;                          // never asked
-  if (saved.version < currentVersion) return true;    // policy changed
-  if (Date.now() - saved.timestamp > TWELVE_MONTHS) return true; // expired
-  return false;
+  if (!saved || typeof saved !== 'object') return true;               // never asked / malformed
+  if (typeof saved.version !== 'number' || saved.version < currentVersion) return true; // policy changed (or unprovable version)
+  return false; // age alone never expires EU/UK consent
 }`,
 
   lab5: `const bannerConfig = {
@@ -1005,17 +1246,22 @@ function shouldShowBanner(saved, currentVersion) {
   });
 }`,
 
-  lab8: `function canFire(tc, vendorId, purposeId) {
+  lab8: `function canFire(tc, vendorId, purposeId, specialFeatureId) {
   if (!tc || typeof tc !== 'object') return false;      // fail closed
   const vendorOk = tc.vendorConsents && tc.vendorConsents[String(vendorId)] === 1;
   if (!vendorOk) return false;                            // vendor gate first — Purpose 1 included
   const purposeOk = tc.purposeConsents && tc.purposeConsents[String(purposeId)] === 1;
-  if (purposeOk) return true;
-  // Legitimate interest covers purposes 1, 2, 7, 8, 9, 10, 11 only —
-  // it was removed for purposes 3–6 in TCF 2.2.
-  if ([3, 4, 5, 6].includes(purposeId)) return false;
-  const liOk = tc.purposeLegitInterests && tc.purposeLegitInterests[String(purposeId)] === 1;
-  return !!liOk;
+  if (!purposeOk) {
+    // Legitimate interest covers purposes 1, 2, 7, 8, 9, 10, 11 only —
+    // it was removed for purposes 3–6 in TCF 2.2.
+    if ([3, 4, 5, 6].includes(purposeId)) return false;
+    const liOk = tc.purposeLegitInterests && tc.purposeLegitInterests[String(purposeId)] === 1;
+    if (!liOk) return false;
+  }
+  if (specialFeatureId !== undefined && specialFeatureId !== null) {
+    return !!(tc.specialFeatureOptins && tc.specialFeatureOptins[String(specialFeatureId)] === 1);
+  }
+  return true;
 }
 
 function isTcStringFresh(ageMonths) {
@@ -1087,6 +1333,16 @@ function shouldFireFromGPP(payload, gpc, state) {
       return granted('analytics_storage') ? 'RELAY' : 'ANONYMIZE';
     default:            return 'DROP';
   }
+}
+
+function relayPayload(event) {
+  const decision = serverRoute(event);
+  if (decision === 'DROP') return null;
+  if (decision === 'ANONYMIZE') {
+    const { ip, user_id, ...rest } = event; // identifiers genuinely removed
+    return rest;
+  }
+  return { ...event };
 }`,
 
   lab11: JSON.stringify(GLOBAL_SCENARIO_KEY, null, 2),
@@ -1144,21 +1400,77 @@ function shouldFireFromGPP(payload, gpc, state) {
   lab14: LAB14_SOLUTION,
 }
 
-const HINTS: Record<string, string> = {
-  lab1: 'Ask two questions per tracker: (1) Can the site fundamentally work without it? → essential. (2) Who benefits — the visitor (functional), the business insights (analytics), or third-party ad networks (marketing)? Remember: the EU exemption list is short and strict; the US has no prior-consent requirement for most trackers, but CCPA still regulates "sale/share" and GPC must be honored.',
-  lab2: 'Look at the markup: the reject control is a <span> (browsers screen-readers and DPAs both treat link-styled-as-text differently from buttons), two checkboxes ship pre-ticked, and the ✕ button calls saveConsent — dismissal is being recorded as consent. Make Reject a real styled <button data-action="reject">, delete the checked attributes, and make ✕ call nothing (or only close).',
-  lab3: 'The trick is that a <script type="text/plain"> is inert text — the browser refuses to execute it. Build a lookup of approved categories from the consent object, then loop the scripts: essential always activates; everything else flips to text/javascript only when its category is approved. Test the all-false case first — if anything activates there, your logic leaks.',
-  lab4: 'saveConsent must merge the categories, stamp version + Date.now() and mint a unique consentId. shouldShowBanner is a chain of guard clauses: null → true; version mismatch → true; older than 12 months → true; otherwise false. The verifier runs your function against all four cases — including a receipt that is 400 days old.',
-  lab5: 'EU needs mode "opt-in" with blocking: true — the banner gates everything non-essential. US needs mode "opt-out", blocking: false (the site must remain usable before any choice), and footerLink: true so "Do Not Sell or Share My Personal Information" is always one click away. Then flip the Region Switcher in the sandbox and watch the banner morph.',
-  lab6: 'GPC arrives as navigator.globalPrivacyControl — a boolean that may be undefined or the whole navigator may be null in simulation. Guard both: return !!(nav && nav.globalPrivacyControl === true). Then toggle the GPC switch in the sandbox: the Meta pixel must flip to BLOCKED instantly and the "GPC Signal Honored" badge appears.',
-  lab7: 'Consent Mode v2 has two verbs. "default" runs ONCE before any tag fires and must deny all four signals (the course baseline for EEA/UK traffic — a house convention, not a protocol rule; whether a property must use Consent Mode at all is a Google-policy question). "update" runs on every user action with granted/denied, all four on reject. Your dispatcher receives the action string; branch on it. Once Lab 7 passes, the ShopDemo Accept/Reject buttons will route through YOUR dispatcher and the Audit Log will prove it.',
-  lab8: 'Think of the TC string as a matrix: rows = vendors, columns = purposes. A vendor can only fire if (a) the vendor itself is consented AND (b) the purpose is covered — either by purpose consent or by recorded legitimate interest. Purpose 1 ("Store and/or access information on a device") takes the same vendor gate as every other purpose — no bypass. Legitimate interest does not cover purposes 3–6. And when the string is missing or malformed, the only safe answer is false — fail closed. Separately, a TC string older than 13 months is stale: re-surface consent.',
-  lab9: 'Keep the three layers apart. parseUSP is positional: char 0 version, char 1 offered (not opted out), char 2 sale opt-out, char 3 share opt-out — validate length 4, version "1", flags in [YN]. parseGPP works on the decoded payload: required header (type 3, version 1 — GPP core is 1.0 only, so 1.1 fails closed), section ids 1–27, and a deprecated uspv1 (6) section invalidates it; USNat (7) is one MSPA signal, sections 8–27 are per-state. Both firing functions are conjunctions of guards (valid, no opt-out, GPC only in applicable US states) — every guard failure returns false, i.e. fail closed. Remember "1YNN": offered, opted out of neither, so it fires when GPC does not apply.',
-  lab10: 'The server is where blocking becomes real: a dropped request never reaches the vendor, no matter what the browser did. Route on vendor first (security always relays), then check the matching consent_mode signal — remembering that a MISSING signal means denied. First-party measurement is the interesting case: when analytics is denied you do not have to drop it; you anonymize it (strip IP + user id) and keep aggregate counts.',
-  lab11: 'Ask two questions per row: what regime governs the visitor, and what is the strictest applicable rule? EU/UK = prior opt-in for non-essential storage; US = opt-out for sale/share BUT opt-in for sensitive data; China PIPL = separate, documented, affirmative consent ("explicit") — a banner bundled with everything else is not PIPL-compliant. The session-cookie row is the one genuine exemption.',
-  lab12: 'Run the six checks mentally against your loader: is anything render-blocking? Can site CSS reach your banner DOM (or vice versa)? What happens on a client-side route change? Does the page layout jump when the banner appears? Do listeners accumulate? Is document.write anywhere? Real CMP loaders solve all six — async injection, an isolation boundary, history awareness, reserved space, AbortController cleanup, and zero document.write.',
-  lab13: 'Check the URL/host first, not the provider name. Essential is always allowed. A URL is first-party when it is relative/root-relative, or when its hostname is exactly siteHost (parse absolute and protocol-relative URLs with new URL; strict hostname equality — example.com.evil.com and subdomains do not match). First-party URLs make no third-party request, so they load without consent. Everything else needs consent[e.category] === true. A missing or malformed URL cannot be proved first-party: fail closed. Filter with that three-way rule, then map to ids — order must follow the input array. The traps prove it: "google-fonts" on fonts.googleapis.com must fail with no consent, the same name on your own host must pass.',
-  lab14: 'Walk the japan5 gate table IN ORDER and return on the first match: (1) sensitive → consent (Art. 20, never opt-out). (2) recipientMatches → consent (Art. 31 — the recipient consents, you confirm + record; publication never substitutes). (3) personal data going foreign with neither adequate nor equivalentSystem → consent (Art. 28 + pre-disclosure). (4) non-essential external send that is not a first-party-self-return → notice (外部送信規律 — do NOT block). (5) otherwise → allow. The trap scenario is GA: it is related info, not personal data, sent to Google — notice, not consent, not block.',
+const HINTS: Record<string, string[]> = {
+  lab1: [
+    'Think per tracker, two questions: does the service work without it, and who benefits from the data?',
+    'Decide category first (essential / functional / analytics / marketing), then apply each regime’s consent rule separately — EU and US are not one column.',
+    'Essential only if the site “would be unavailable” without it. EU: everything non-essential needs prior opt-in. US: opt-out by default, but sale/share and GPC still bind.',
+  ],
+  lab2: [
+    'Choice symmetry: the reject path should feel identical to the accept path, and dismissal is not a decision.',
+    'Audit each control in turn: what element type is Reject, what is pre-ticked, what does the X actually call, and what does the copy promise?',
+    'Reject must be a real <button data-action="reject"> sharing Accept’s sizing/padding classes; delete every checked attribute; give the X a data-action="close" with NO handler that records consent.',
+  ],
+  lab3: [
+    'Blocked scripts are inert by type, not by hiding.',
+    'Build a per-category approval lookup from the consent object, then walk the scripts once: exempt category always activates; others only when their own category is approved.',
+    'for (const s of scripts) { const cat = s.dataset.category; s.type = (cat === \'essential\' || approved[cat]) ? \'text/javascript\' : \'text/plain\'; } — test all-false first.',
+  ],
+  lab4: [
+    'A receipt is evidence: what was decided, under which policy, when — and who can prove it later.',
+    'Stamp each receipt from the decision itself; for the re-prompt check, ask “do we have a provable, current decision?” and fail closed when the answer is no.',
+    'saveConsent: { categories: {...}, version: CURRENT_VERSION, timestamp: Date.now(), consentId: fresh unique id }. shouldShowBanner: !saved or non-object → true; version missing or < currentVersion → true; otherwise false. Age alone never triggers.',
+  ],
+  lab5: [
+    'One engine, two legal realities: prior opt-in versus opt-out.',
+    'Map each regime to three settings — mode, whether the banner gates the page, and whether a discoverable opt-out link must always exist.',
+    'EU: { mode: "opt-in", blocking: true, footerLink: false }. US: { mode: "opt-out", blocking: false, footerLink: true }.',
+  ],
+  lab6: [
+    'A browser signal you cannot trust blindly: it may be absent, and the navigator itself may be absent.',
+    'Guard the container first, then require the signal in its exact form — truthiness is not the spec.',
+    'return !!(nav && nav.globalPrivacyControl === true); — then flip the GPC switch in the sandbox and watch the Meta pixel.',
+  ],
+  lab7: [
+    'Consent Mode has a baseline and then updates — order matters more than any single call.',
+    'Fire the baseline once, before tags, with every signal denied; every user action then emits one update covering every signal.',
+    'if (action === \'default\') gtag(\'consent\', \'default\', { all four: \'denied\' }); else gtag(\'consent\', \'update\', { all four: action === \'accept\' ? \'granted\' : \'denied\' });',
+  ],
+  lab8: [
+    'Think in gates: vendor first, then purpose coverage, then (when asked) the special feature.',
+    'Purpose coverage is consent or legitimate interest — but legitimate interest does not cover every purpose. Fail closed on anything missing.',
+    'vendorConsents[id] === 1 required for every purpose (incl. Purpose 1); purposeConsents or purposeLegitInterests, except purposes 3–6 where LI is gone; specialFeatureOptins[id] === 1 when a special feature is requested. isTcStringFresh: finite number, 0 ≤ age ≤ 13.',
+  ],
+  lab9: [
+    'Three layers, three parsers — never feed one layer’s signal to another layer’s gate.',
+    'Validate each layer first (shape, version, section ids), then combine guards: valid AND no opt-out AND GPC only where a state law gives it force.',
+    'parseUSP: length 4, "1[YN][YN][YN]", char 1 = offered, chars 2/3 = sale/share opt-outs. parseGPP: header type 3/version 1, section ids 1–27, reject uspv1 (6) and malformed sections. GPC applies only in CA/CO/CT/VA/UT/TX/DE.',
+  ],
+  lab10: [
+    'The server decides what leaves your infrastructure — the browser decision is only a request.',
+    'Route on vendor, then on that vendor’s own signal; missing signal means denied. Then ask what payload actually goes out.',
+    'security → RELAY; analytics → analytics_storage; marketing → ad_storage; first-party denied → ANONYMIZE. relayPayload: DROP → null; ANONYMIZE → copy without ip/user_id; RELAY → copy as-is.',
+  ],
+  lab11: [
+    'Regime first, then the strictest rule that actually applies to these facts.',
+    'Ask what kind of data and what kind of transfer each row describes — the answer changes with the data type, not just the flag.',
+    'EU/UK non-essential = opt-in; US sale/share = opt-out; sensitive PI under CCPA = Right to Limit (opt-out/limit, not general opt-in); PIPL sensitive PI / cross-border = explicit; strictly necessary = exempt.',
+  ],
+  lab12: [
+    'Six engineering properties — check each one as executable code, not as a comment.',
+    'For each: how does the loader inject, isolate, react to navigation, reserve space, clean up, and avoid the parser-blocking API?',
+    's.async = true; host.attachShadow({ mode: \'open\' }); host.style.minHeight = \'96px\'; addEventListener(\'popstate\', …, { signal: ac.signal }) with ac.abort() on teardown; never document.write.',
+  ],
+  lab13: [
+    'First-party is a property of the request, not of the brand name on it.',
+    'Check necessity first, then whether the URL provably stays on your host; only then fall through to the category’s consent.',
+    'Essential → allow. Relative/root-relative, or hostname === siteHost (parse absolute and // URLs with new URL) → allow. Otherwise consent[category] === true. Missing/malformed URL → consent gate. Subdomains do not count.',
+  ],
+  lab14: [
+    'Japan is notice-first, not block-first: consent is the exception, not the default.',
+    'Walk the gate table in order and return on the first match — the order decides the GA trap.',
+    'sensitive → consent (Art. 20); recipientMatches → consent (Art. 31, domestic too); personal data → foreign without adequacy/equivalentSystem → consent (Art. 28); external send, not self-return → notice (外部送信規律); otherwise allow.',
+  ],
 }
 
 /* ------------------------------------------------------------------ */
@@ -1258,7 +1570,7 @@ export const LABS: LabDef[] = [
         <H>Anatomy of a receipt</H>
         <Li><C>categories</C> — exactly what was approved/denied, per category.</Li>
         <Li><C>version</C> — the policy version the visitor saw. When your cookie policy changes materially, every stored receipt is stale → re-prompt.</Li>
-        <Li><C>timestamp</C> — when. Consent should expire (12 months is the common re-consent horizon; some DPAs want 6).</Li>
+        <Li><C>timestamp</C> — when. Age alone does <em>not</em> expire EU/UK consent: the 12-month figure is a US opt-out <em>re-ask</em> window only. (The 13-month cap belongs to TCF TC strings, Lab 8 — a different rule.)</Li>
         <Li><C>consentId</C> — a unique id you can log server-side for tamper-evidence.</Li>
         <Checkpoint labId="lab4" topic="consent receipts" questions={[
           { q: "Your cookie policy bumps from v3 to v4 (material change). What happens to every stored receipt stamped v3?", options: ["Nothing — versions are cosmetic", "They are stale → the banner must re-prompt", "They are deleted server-side", "They auto-upgrade to v4"], answer: 1, why: "A receipt proves what the visitor agreed to. If the policy changed materially, the old agreement no longer describes reality — re-consent is required." },
@@ -1268,12 +1580,12 @@ export const LABS: LabDef[] = [
         <Li>Never asked → show banner.</Li>
         <Li>Stored version &lt; current policy version → show banner (material change).</Li>
         <Li>Fresh + current version → stay silent (no nagging — that’s its own dark pattern).</Li>
-        <Li>Older than 12 months → show banner (consent expires).</Li>
+        <Li>Older receipt at the current version (even 400 days old) → stay silent. Age alone does not expire EU/UK consent; the 12-month re-ask window is a US opt-out rule only.</Li>
         <Checkpoint labId="lab4" topic="re-prompt logic" questions={[
-          { q: "A visitor consented 400 days ago, policy version unchanged. Should the banner show?", options: ["Yes — re-ask monthly", "No — they are inside the 12-month window and the version matches; nagging is its own dark pattern", "Only on mobile", "Yes — consent expires after 90 days everywhere"], answer: 1, why: "Fresh + current version = stay silent. Over-prompting is itself flagged by regulators as manipulative." },
-          { q: "Which state should NEVER trigger the banner?", options: ["Never asked", "Stored version < current policy version", "Fresh consent at the current version, 2 days old", "Consent older than 12 months"], answer: 2, why: "That is the only healthy state: a valid, current, recent decision. Everything else legitimately re-prompts." },
+          { q: "A visitor consented 400 days ago, policy version unchanged. Should the banner show?", options: ["Yes — consent expires after 12 months", "No — the version matches and age alone does not expire EU/UK consent", "Only on mobile", "Yes — consent expires after 90 days everywhere"], answer: 1, why: "Version matches and age alone is not an expiry trigger for EU/UK consent. The 12-month figure is a US opt-out re-ask window only (review f14/q18). Over-prompting is itself a dark pattern." },
+          { q: "Which state should NEVER trigger the banner?", options: ["Never asked", "Stored version < current policy version", "Current-version receipt, however old", "Malformed receipt with no version"], answer: 2, why: "That is the only healthy state: a valid, current decision. Everything else legitimately re-prompts or fails closed." },
         ]} />
-        <P><strong className="text-cyan-300">Your task:</strong> implement <C>saveConsent()</C> and <C>shouldShowBanner()</C>. The verifier hammers both with edge cases — including a receipt that is 400 days old.</P>
+        <P><strong className="text-cyan-300">Your task:</strong> implement <C>saveConsent()</C> and <C>shouldShowBanner()</C>. The verifier hammers both with edge cases — including a receipt that is 400 days old and a malformed receipt.</P>
       </>
     ),
     Task: (p: TaskProps) => <CodeTask {...p} />,
@@ -1468,7 +1780,7 @@ export const LABS: LabDef[] = [
         <Li>First-party measurement with denied analytics → <C>ANONYMIZE</C>: strip IP + user id, keep aggregate counts. Measurement survives, identity doesn’t.</Li>
         <Li>Missing <C>consent_mode</C> → treat as denied. Fail closed.</Li>
         <P>Server-side routing is an enforcement point, not an exemption: it is not a lawful basis and does not bypass browser tracking protections — first-party cookies still face ITP/partitioning and ePrivacy consent. Hashed identifiers (e.g. hashed email in a RELAY) are pseudonymous personal data, not anonymous data, and need purpose, access, retention, and security controls. ANONYMIZE only counts as anonymization when identifiers are genuinely removed and re-identification is not reasonably possible.</P>
-        <P><strong className="text-cyan-300">Your task:</strong> write <C>serverRoute(event)</C>. Seven scenarios, each mapping to RELAY / DROP / ANONYMIZE.</P>
+        <P><strong className="text-cyan-300">Your task:</strong> write <C>serverRoute(event)</C> (RELAY / DROP / ANONYMIZE) and <C>relayPayload(event)</C> — the payload that actually leaves your infrastructure: RELAY keeps the identifiers, ANONYMIZE strips ip + user id, DROP returns null. The verifier checks both, including that ANONYMIZE really strips.</P>
       </>
     ),
     Task: (p: TaskProps) => <CodeTask {...p} height={240} />,
@@ -1497,7 +1809,7 @@ export const LABS: LabDef[] = [
           { q: "Why is 'we comply everywhere with the strictest rule (EU opt-in)' a trap?", options: ["It's actually the safest approach", "It can itself be unlawful or over-restrictive in some regimes, hurts UX globally, and still doesn't satisfy regime-specific duties (notices, DSAR flows, local representatives)", "It costs too much", "It's fine — always do this"], answer: 1, why: "Maximum-stringency-everywhere sounds safe but ignores regime-specific duties and can create its own compliance gaps. Architecture must be per-regime, not per-vibe." },
         ]} />
         <H>Traps</H>
-        <Li>US <em>sensitive data</em> (health, precise geolocation) flips the regime to opt-in — CCPA/CPRA gives consumers a limit right.</Li>
+        <Li>US <em>sensitive data</em> (health, precise geolocation) gets the CCPA/CPRA <strong className="text-slate-100">Right to Limit Use of Sensitive PI</strong> — a limit right, not a general opt-in. Do not generalise it to every US state.</Li>
         <Li>UK analytics cookies are opt-in (PECR), same as EU — post-Brexit the rules didn’t diverge here.</Li>
         <P><strong className="text-cyan-300">Your task:</strong> classify all six scenarios in the table. The verifier grades each row.</P>
       </>
@@ -1602,6 +1914,6 @@ export function getStarter(labId: string): string {
 export function getSolution(labId: string): string {
   return SOLUTIONS[labId] ?? ''
 }
-export function getHint(labId: string): string {
-  return HINTS[labId] ?? ''
+export function getHint(labId: string): string[] {
+  return HINTS[labId] ?? []
 }

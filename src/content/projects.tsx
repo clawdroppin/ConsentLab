@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import type { ProjectDef, CheckResult, TaskProps } from '../types'
 import CodeEditor from '../components/CodeEditor'
-import { darkPatternChecks, runLearner } from '../engine'
+import { runLearner } from '../engine'
 
 /* ------------------------------------------------------------------ */
 /* Project 4 task: launch-readiness scenario audit                      */
@@ -27,6 +27,7 @@ function Lab4ProjectTask({ draft, setDraft }: TaskProps) {
   }, [draft])
 
   const answer = (id: string, v: string) => setDraft(JSON.stringify({ ...answers, [id]: v }))
+  const setFix = (id: string, v: string) => setDraft(JSON.stringify({ ...answers, [`${id}_fix`]: v }))
 
   return (
     <div className="space-y-3">
@@ -48,19 +49,76 @@ function Lab4ProjectTask({ draft, setDraft }: TaskProps) {
               )
             })}
           </div>
+          <input
+            type="text"
+            value={answers[`${s.id}_fix`] ?? ''}
+            onChange={(e) => setFix(s.id, e.target.value)}
+            placeholder="Remediation: what would you change before launch? (required for Non-compliant / Blocker)"
+            className="mt-2 w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-[12.5px] text-slate-200 placeholder:text-slate-500"
+          />
         </div>
       ))}
     </div>
   )
 }
 
+/** Append a misconception + re-read pointer, but only on failure. */
+function diag(ok: boolean, label: string, diagnosis: string): CheckResult {
+  return { ok, label: ok ? label : `${label} — ${diagnosis}` }
+}
+
+function stripHtmlComments(html: string): string {
+  return html.replace(/<!--[\s\S]*?-->/g, ' ')
+}
+function htmlAttr(tag: string, name: string): string | null {
+  const m = new RegExp(`${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(tag)
+  return m ? m[1] : null
+}
+function htmlTags(html: string): string[] {
+  return html.match(/<[a-zA-Z][^>]*>/g) ?? []
+}
+function findActionTag(html: string, action: string): string | null {
+  return htmlTags(html).find((t) => htmlAttr(t, 'data-action') === action) ?? null
+}
+function classTokens(tag: string | null): string[] {
+  const cls = tag ? htmlAttr(tag, 'class') : null
+  return cls ? cls.split(/\s+/).filter(Boolean) : []
+}
+function tagText(html: string, tag: string): string {
+  const idx = html.indexOf(tag)
+  if (idx < 0) return ''
+  const close = html.indexOf('<', idx + tag.length)
+  return close < 0 ? '' : html.slice(idx + tag.length, close).trim()
+}
+
+const NUM_WORDS = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|sixty|ninety)'
+/** Countdown / forced-continuity pressure, in digits or words. */
+function hasTimerPressure(html: string): boolean {
+  return /\b\d+\s*(?:seconds?|secs?|minutes?|mins?)\b/i.test(html)
+    || new RegExp(`\\b${NUM_WORDS}\\s+(?:seconds?|minutes?)\\b`, 'i').test(html)
+    || /id\s*=\s*["']timer["']/i.test(html)
+    || /\bwithin\s+\d+\b/i.test(html)
+}
+
 function verifyProject4(draft: string): CheckResult[] {
   let answers: Record<string, string> = {}
   try { answers = JSON.parse(draft) } catch { answers = {} }
-  return SCENARIOS.map((s) => ({
-    ok: answers[s.id] === s.key,
-    label: `Scenario ${SCENARIOS.indexOf(s) + 1}: ${answers[s.id] === s.key ? 'correct' : `you said "${answers[s.id] ?? '—'}" — key: ${s.key}. ${s.why}`}`,
-  }))
+  const checks: CheckResult[] = []
+  for (const s of SCENARIOS) {
+    const n = SCENARIOS.indexOf(s) + 1
+    checks.push(diag(answers[s.id] === s.key,
+      `Scenario ${n}: verdict correct`,
+      `Misconception: you called it "${answers[s.id] ?? '—'}". Think in severity: blocker = active violation now; fail = defect to fix before launch; pass = pattern correct. Rationale: ${s.why}`))
+    // Beyond classification: a defective scenario needs a remediation note,
+    // not just a label. Compliant scenarios need none.
+    if (s.key !== 'pass') {
+      const fix = (answers[`${s.id}_fix`] ?? '').trim()
+      checks.push(diag(fix.length >= 20,
+        `Scenario ${n}: remediation note present (what you would change)`,
+        'Misconception: a verdict without a fix is not an audit. Write at least one concrete change (gate, re-prompt, relabel, block) for defective scenarios.'))
+    }
+  }
+  return checks
 }
 
 /* ------------------------------------------------------------------ */
@@ -68,79 +126,162 @@ function verifyProject4(draft: string): CheckResult[] {
 /* ------------------------------------------------------------------ */
 
 function verifyProject1(draft: string): CheckResult[] {
-  // Combined engine test: loadTrackers + saveConsent/shouldShowBanner + GPC + region config
+  // Combined engine test: loadTrackers + saveConsent/shouldShowBanner + GPC
+  // + region config — including partial grants and one end-to-end flow.
   const checks: CheckResult[] = []
 
-  // --- loadTrackers ---
+  // --- loadTrackers: partial grants, not just all-false / all-true ---
   const mkScripts = () => [
     { type: 'text/plain', dataset: { category: 'analytics' }, src: 'ga' },
     { type: 'text/plain', dataset: { category: 'marketing' }, src: 'fb' },
     { type: 'text/plain', dataset: { category: 'functional' }, src: 'hj' },
     { type: 'text/javascript', dataset: { category: 'essential' }, src: 'cart' },
   ]
+  const activatedCats = (r: { ok: boolean; value?: any[] }) =>
+    (r.ok ? (r.value ?? []) : []).filter((s: any) => s.type === 'text/javascript' && s.dataset.category !== 'essential').map((s: any) => s.dataset.category).sort()
   const lt = runLearner<any[]>(draft, `return loadTrackers(${JSON.stringify(mkScripts())}, { functional: false, analytics: false, marketing: false });`)
-  checks.push({ ok: lt.ok && Array.isArray(lt.value) && lt.value.every((s: any) => s.type === 'text/plain' || s.dataset.category === 'essential'), label: `loadTrackers: all-false consent activates nothing (non-essential)${lt.ok ? '' : ` — threw: ${lt.error}`}` })
+  checks.push(diag(lt.ok && JSON.stringify(activatedCats(lt)) === '[]',
+    `loadTrackers: all-false consent activates nothing (non-essential)${lt.ok ? '' : ` — threw: ${lt.error}`}`,
+    'Misconception: any-false still activates something. Blocking is per-category; all denied means all inert. Re-read Lab 3.'))
   const lt2 = runLearner<any[]>(draft, `return loadTrackers(${JSON.stringify(mkScripts())}, { functional: true, analytics: true, marketing: true });`)
-  const activated = lt2.ok ? (lt2.value ?? []) : []
-  checks.push({ ok: lt2.ok && activated.filter((s: any) => s.type === 'text/javascript' && s.dataset.category !== 'essential').length === 3, label: 'loadTrackers: full consent activates all three non-essential trackers' })
+  checks.push(diag(lt2.ok && JSON.stringify(activatedCats(lt2)) === JSON.stringify(['analytics', 'functional', 'marketing']),
+    'loadTrackers: full consent activates all three non-essential trackers',
+    'Misconception: full consent activates only some categories — or the essential check was a tautology. Verify all four tags.'))
+  const lt3 = runLearner<any[]>(draft, `return loadTrackers(${JSON.stringify(mkScripts())}, { functional: true, analytics: false, marketing: false });`)
+  checks.push(diag(lt3.ok && JSON.stringify(activatedCats(lt3)) === JSON.stringify(['functional']),
+    'loadTrackers: functional-only consent activates exactly [functional] (partial grant, no leak)',
+    'Misconception: one grant activates every category (scalar any-grant bug). This is the integration Lab 3 alone under-tests.'))
+  const lt4 = runLearner<any[]>(draft, `return loadTrackers(${JSON.stringify(mkScripts())}, { functional: false, analytics: true, marketing: true });`)
+  checks.push(diag(lt4.ok && JSON.stringify(activatedCats(lt4)) === JSON.stringify(['analytics', 'marketing']),
+    'loadTrackers: analytics+marketing consent leaves functional inert',
+    'Misconception: grants are a single switch. Each category gates its own tags.'))
 
   // --- saveConsent / shouldShowBanner ---
-  const r = runLearner<any>(draft, `return saveConsent({ functional: false, analytics: true, marketing: false });`)
-  checks.push({ ok: r.ok && !!r.value && r.value.version === 3 && typeof r.value.timestamp === 'number' && typeof r.value.consentId === 'string' && r.value.consentId.length >= 8 && r.value.categories?.analytics === true, label: 'saveConsent: receipt has categories + version 3 + timestamp + consentId' })
-  const ss = runLearner<boolean>(draft, `return shouldShowBanner({ version: 2, timestamp: Date.now() }, 3);`)
-  checks.push({ ok: ss.ok && ss.value === true, label: 'shouldShowBanner: stale version forces re-prompt' })
-  const ss2 = runLearner<boolean>(draft, `return shouldShowBanner({ version: 3, timestamp: Date.now() - 400 * 86400000 }, 3);`)
-  checks.push({ ok: ss2.ok && ss2.value === true, label: 'shouldShowBanner: 12-month expiry forces re-prompt' })
-  const ss3 = runLearner<boolean>(draft, `return shouldShowBanner({ version: 3, timestamp: Date.now() }, 3);`)
-  checks.push({ ok: ss3.ok && ss3.value === false, label: 'shouldShowBanner: fresh current-version receipt stays silent' })
+  const r = runLearner<any[]>(draft, `return [saveConsent({ functional: false, analytics: true, marketing: false }), saveConsent({ functional: false, analytics: true, marketing: false })];`)
+  checks.push(diag(r.ok && Array.isArray(r.value) && r.value.length === 2 &&
+    !!r.value[0] && r.value[0].version === 3 && typeof r.value[0].timestamp === 'number' &&
+    typeof r.value[0].consentId === 'string' && r.value[0].consentId.length >= 8 && r.value[0].consentId !== r.value[1]?.consentId &&
+    r.value[0].categories?.functional === false && r.value[0].categories?.analytics === true && r.value[0].categories?.marketing === false,
+    'saveConsent: receipt has exact categories + version 3 + timestamp + fresh consentId per call',
+    'Misconception: a receipt that drops denials, reuses an id, or omits the version cannot be audited. Re-read Lab 4.'))
+  const bannerCases: Array<{ saved: any; expect: boolean; label: string; why: string }> = [
+    { saved: null, expect: true, label: 'shouldShowBanner: never asked → re-prompt', why: 'No record is not consent.' },
+    { saved: { version: 2, timestamp: Date.now() }, expect: true, label: 'shouldShowBanner: stale version forces re-prompt', why: 'A stale receipt does not cover the new policy.' },
+    { saved: { version: 3, timestamp: Date.now() - 400 * 86400000 }, expect: false, label: 'shouldShowBanner: 400-day-old current-version receipt stays silent (age alone does not expire EU/UK consent)', why: 'Misconception: universal 12-month expiry. 12 months is a US opt-out re-ask window only — this contradicts review f14/q18 if graded otherwise.' },
+    { saved: { version: 3, timestamp: Date.now() }, expect: false, label: 'shouldShowBanner: fresh current-version receipt stays silent', why: 'Re-asking a valid current decision is nagging.' },
+    { saved: {}, expect: true, label: 'shouldShowBanner: malformed receipt fails closed', why: 'No provable version must re-prompt.' },
+  ]
+  for (const c of bannerCases) {
+    const res = runLearner<boolean>(draft, `return shouldShowBanner(${JSON.stringify(c.saved)}, 3);`)
+    checks.push(res.ok ? diag(res.value === c.expect, c.label, c.why) : { ok: false, label: `shouldShowBanner threw: ${res.error}` })
+  }
+
+  // --- End-to-end: receipt drives the loader, banner stays silent ---
+  const flow = runLearner<any>(draft, `
+    const rec = saveConsent({ functional: true, analytics: false, marketing: false });
+    const show = shouldShowBanner(rec, 3);
+    const scripts = loadTrackers(${JSON.stringify(mkScripts())}, rec.categories);
+    return { show, activated: scripts.filter(s => s.type === 'text/javascript' && s.dataset.category !== 'essential').map(s => s.dataset.category).sort() };
+  `)
+  checks.push(diag(flow.ok && flow.value?.show === false && JSON.stringify(flow.value?.activated) === JSON.stringify(['functional']),
+    'Integration: a saved receipt re-shows nothing and drives loadTrackers with exactly its categories',
+    'Misconception: the pieces pass alone but do not compose. The receipt\'s categories must be the loader\'s input — re-read Lab 4 then Lab 3.'))
 
   // --- GPC ---
   const g1 = runLearner<boolean>(draft, `return shouldHonorGPC({ globalPrivacyControl: true });`)
   const g2 = runLearner<boolean>(draft, `return shouldHonorGPC(null);`)
-  checks.push({ ok: g1.ok && g1.value === true && g2.ok && g2.value === false, label: 'shouldHonorGPC: true for GPC signal, graceful false for null navigator' })
+  const g3 = runLearner<boolean>(draft, `return shouldHonorGPC({ globalPrivacyControl: 1 });`)
+  checks.push(diag(g1.ok && g1.value === true && g2.ok && g2.value === false && g3.ok && g3.value === false,
+    'shouldHonorGPC: strict true only, graceful false for null / truthy-non-boolean',
+    'Misconception: truthiness check. The signal is a boolean — guard null, require === true. Re-read Lab 6.'))
 
   // --- bannerConfig ---
   const cfg = runLearner<any>(draft, `return typeof bannerConfig !== 'undefined' ? bannerConfig : null;`)
-  checks.push({
-    ok: cfg.ok && !!cfg.value?.EU && cfg.value.EU.mode === 'opt-in' && cfg.value.EU.blocking === true && !!cfg.value?.US && cfg.value.US.mode === 'opt-out' && cfg.value.US.blocking === false && cfg.value.US.footerLink === true,
-    label: 'bannerConfig: EU = blocking opt-in, US = non-blocking opt-out with footer link',
-  })
+  checks.push(diag(cfg.ok && !!cfg.value?.EU && cfg.value.EU.mode === 'opt-in' && cfg.value.EU.blocking === true &&
+    !!cfg.value?.US && cfg.value.US.mode === 'opt-out' && cfg.value.US.blocking === false && cfg.value.US.footerLink === true,
+    'bannerConfig: EU = blocking opt-in, US = non-blocking opt-out with footer link',
+    'Misconception: one regime\'s settings applied globally. Re-read Lab 5.'))
   return checks
 }
 
 function verifyProject2(draft: string): CheckResult[] {
-  const base = darkPatternChecks(draft)
-  const extra: CheckResult[] = []
-  const src = draft || ''
-  // No countdown / forced-continuity timer
-  extra.push({ ok: !/\d+\s*(seconds|sec\b|minutes|min\b)/i.test(src), label: 'No countdown-timer pressure ("accept in 10s…")' })
-  // No cookie wall copy
-  extra.push({ ok: !/\b(must accept|you have no choice|accept to continue|enable cookies to use)\b/i.test(src), label: 'No cookie-wall / forced-continuity copy' })
-  // Explicit privacy link present
-  extra.push({ ok: /privacy|cookie policy|learn more|details/i.test(src), label: 'Banner links to privacy / cookie policy (transparency)' })
-  return [...base, ...extra]
+  // Same tag-level audit as Lab 2 (Accept vs Reject compared directly,
+  // every handler inspected), plus remediation-specific checks that the
+  // starter's defects cannot evade by paraphrase.
+  const html = stripHtmlComments(draft || '')
+  const checks: CheckResult[] = []
+  const acceptTag = findActionTag(html, 'accept')
+  const rejectTag = findActionTag(html, 'reject')
+  const closeTags = htmlTags(html).filter((t) => htmlAttr(t, 'data-action') === 'close')
+  const isButton = (t: string | null) => !!t && /^<button\b/i.test(t)
+  checks.push(diag(isButton(acceptTag) && isButton(rejectTag) && /reject/i.test(tagText(html, rejectTag!)),
+    '"Accept All" and "Reject All" are both real, labelled <button>s',
+    'Misconception: reject as a link/anchor, or a vaguely labelled control, is not a choice. Re-read Lab 2.'))
+  const aTokens = classTokens(acceptTag)
+  const rTokens = classTokens(rejectTag)
+  const shared = aTokens.filter((t) => rTokens.includes(t))
+  checks.push(diag(!!acceptTag && !!rejectTag && rTokens.length >= 3 && shared.length >= 2 &&
+    rTokens.some((t) => /^(text-sm|text-base|text-lg|text-xl)$/.test(t)) && rTokens.some((t) => /^(px|py)-/.test(t)),
+    '"Reject All" has equal visual weight to Accept (shared sizing/padding, readable size)',
+    'Misconception: any class attribute is “styled”. Compare Reject against Accept — a 10px grey control fails.'))
+  checks.push(diag(!/<input\b[^>]*\bchecked\b/i.test(html),
+    'No pre-ticked checkboxes',
+    'Misconception: pre-ticked = consent. Remove the checked attributes entirely.'))
+  const closeSaves = closeTags.some((t) => /saveconsent|rejectall|\baccept\b/i.test(htmlAttr(t, 'onclick') ?? ''))
+  const straySave = htmlTags(html).some((t) => /saveconsent/i.test(htmlAttr(t, 'onclick') ?? '') && htmlAttr(t, 'data-action') !== 'accept')
+  checks.push(diag(closeTags.length > 0 && !closeSaves && !straySave,
+    'Close (data-action="close") is inert — no consent handler on it or anywhere except Accept',
+    'Misconception: fixing only the X tag while another element still saves consent on dismiss. Inspect every handler.'))
+  checks.push(diag(!hasTimerPressure(html),
+    'No countdown-timer pressure ("accept in 10 seconds", "within ten seconds", timer elements)',
+    'Misconception: writing the countdown in words or moving it to an id escapes the check. Pressure copy in any form fails.'))
+  checks.push(diag(!/\b(must accept|you have no choice|accept to continue|enable cookies to use|by closing you accept|accept all to continue|consent required to continue|only use the site if|or leave the site)\b/i.test(html),
+    'No cookie-wall / forced-continuity copy',
+    'Misconception: paraphrasing “must accept” as “only use the site if…” is still a cookie wall. Refusal must be possible.'))
+  checks.push(diag(htmlTags(html).some((t) => /^<a\b/i.test(t) && /^(?!#).*?(privacy|cookie)/i.test(htmlAttr(t, 'href') ?? '')),
+    'A real <a href> privacy / cookie-policy link is present (not just the word “privacy” in prose)',
+    'Misconception: mentioning privacy in a sentence is transparency. It needs a working link.'))
+  return checks
 }
 
 function verifyProject3(draft: string): CheckResult[] {
+  // Sequence-strict, all four signals every time: default → accept → reject
+  // → revoke must emit exactly four calls, in order. Existence of one
+  // granting update somewhere proves nothing; neither does denying only
+  // two of the four signals on reject/revoke.
   const checks: CheckResult[] = []
-  const log: unknown[][] = []
-  const gtag = (...args: unknown[]) => { log.push(args) }
-  try {
-    // eslint-disable-next-line no-new-func
-    const fn = new Function('gtag', `"use strict";\n${draft}\n dispatchConsentMode('default'); dispatchConsentMode('accept'); dispatchConsentMode('reject'); dispatchConsentMode('revoke');`)
-    fn(gtag)
-  } catch (e) {
-    return [{ ok: false, label: `dispatchConsentMode threw: ${e instanceof Error ? e.message : String(e)}` }]
+  const SIGNALS = ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization']
+  const runSeq = (actions: string[]): unknown[][] | null => {
+    const log: unknown[][] = []
+    const gtag = (...args: unknown[]) => { log.push(args) }
+    try {
+      // eslint-disable-next-line no-new-func
+      const fn = new Function('gtag', `"use strict";\n${draft}\n${actions.map((a) => `dispatchConsentMode(${JSON.stringify(a)});`).join('\n')}`)
+      fn(gtag)
+      return log
+    } catch { return null }
   }
-  const first = log[0]
-  checks.push({ ok: !!first && first[0] === 'consent' && first[1] === 'default', label: 'First call is gtag("consent","default",…) — denied baseline before tags load' })
-  const defObj = (first?.[2] ?? {}) as Record<string, string>
-  checks.push({ ok: ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization'].every((k) => defObj[k] === 'denied'), label: 'Default denies all four Consent Mode v2 signals' })
-  const granted = log.some((c) => c[0] === 'consent' && c[1] === 'update' && (c[2] as any)?.analytics_storage === 'granted')
-  checks.push({ ok: granted, label: '"accept" produces an update granting analytics_storage' })
-  const lastDeny = [...log].reverse().find((c) => c[0] === 'consent' && c[1] === 'update' && (c[2] as any)?.ad_storage === 'denied' && (c[2] as any)?.analytics_storage === 'denied')
-  checks.push({ ok: !!lastDeny, label: '"reject" AND "revoke" end in denied ad_storage + analytics_storage (revocation is reversible-consistent)' })
-  checks.push({ ok: log.length >= 4, label: `Dispatcher logs every action (found ${log.length} gtag calls, need ≥ 4)` })
+  const matches = (call: unknown[] | undefined, mode: string, state: string) =>
+    !!call && call[0] === 'consent' && call[1] === mode &&
+    SIGNALS.every((k) => (call[2] as Record<string, string>)[k] === state)
+  const log = runSeq(['default', 'accept', 'reject', 'revoke'])
+  if (!log) return [{ ok: false, label: 'dispatchConsentMode threw — re-read Lab 7’s two-verb model (default once, update on action).' }]
+  checks.push(diag(log.length === 4 && matches(log[0], 'default', 'denied'),
+    'Sequence: default first, ALL FOUR signals denied (incl. ad_user_data + ad_personalization)',
+    'Misconception: defaulting only the two obvious signals. The baseline denies every Consent Mode signal.'))
+  checks.push(diag(matches(log[1], 'update', 'granted'),
+    'Sequence: accept grants ALL FOUR signals, set per-signal (no shared toggle)',
+    'Misconception: one grant flag for everything. Accept must set each signal individually.'))
+  checks.push(diag(matches(log[2], 'update', 'denied'),
+    'Sequence: reject denies ALL FOUR signals',
+    'Misconception: revoking only ad_storage/analytics_storage. ad_user_data and ad_personalization are still personal data.'))
+  checks.push(diag(matches(log[3], 'update', 'denied'),
+    'Sequence: revoke (withdrawal) ends denied on ALL FOUR signals, exactly like reject',
+    'Misconception: withdrawal is weaker than rejection. Art. 7(3): withdrawal must be as easy as giving consent.'))
+  const log2 = runSeq(['default', 'revoke', 'accept'])
+  checks.push(diag(!!log2 && log2.length === 3 && matches(log2[0], 'default', 'denied') && matches(log2[1], 'update', 'denied') && matches(log2[2], 'update', 'granted'),
+    'Sequence default→revoke→accept ends granted (last action wins, no sticky denial)',
+    'Misconception: once denied, always denied. Each action emits a fresh full update.'))
   return checks
 }
 
@@ -195,6 +336,22 @@ const FINAL_EXAM_CASES: { ev: ConsentEvent; expect: 'FIRE' | 'DROP'; rule: strin
   { ev: { region: 'JP', gpc: false, usap: '1NNN', tcString: null, consent: null, category: 'analytics' }, expect: 'FIRE', rule: 'R6: no consent trigger and no external send — allow' },
 ]
 
+/** Distinctive reason terms per rule family: a generic "FIRE"/"DROP" reason
+ *  (or the word "consent" alone) cannot pass. */
+function reasonTerms(rule: string): string[] {
+  if (rule.startsWith('R1')) return ['essential', 'exempt', 'strictly']
+  if (rule.startsWith('R2')) return ['gpc', 'opt-in', 'tcf']
+  if (rule.startsWith('R3')) return ['opt-in', 'tcf', 'consent']
+  if (rule.startsWith('R4')) return ['usp', 'opt-out', 'malformed']
+  if (rule.startsWith('R5')) return ['pipl', 'explicit', 'consent']
+  if (rule.includes('Art. 31')) return ['31']
+  if (rule.includes('Art. 28')) return ['28', 'notice', '外部送信']
+  if (rule.includes('Art. 20')) return ['20']
+  if (rule.includes('self-return')) return ['self-return', 'first-party']
+  if (rule.includes('外部送信')) return ['外部送信', 'notice', 'first-party', 'allow']
+  return ['japan', 'allow', 'notice']
+}
+
 function verifyProject5(draft: string): CheckResult[] {
   const checks: CheckResult[] = []
   FINAL_EXAM_CASES.forEach((c, i) => {
@@ -202,12 +359,24 @@ function verifyProject5(draft: string): CheckResult[] {
       draft,
       `const ev = ${JSON.stringify(c.ev)}; return decide(ev);`,
     )
-    const ok = r.ok && !!r.value && r.value.action === c.expect && typeof r.value.reason === 'string' && r.value.reason.length > 0
-    checks.push({
-      ok,
-      label: `Case ${i + 1} (${c.ev.region}/${c.ev.category}, expected ${c.expect}): ${ok ? 'correct' : r.ok ? `you returned action="${r.value?.action ?? '—'}" — ${c.rule}` : `decide() threw: ${r.error}`}`,
-    })
+    const reason = typeof r.value?.reason === 'string' ? r.value.reason : ''
+    const reasonOk = reason.length > 0 && reasonTerms(c.rule).some((t) => reason.toLowerCase().includes(t.toLowerCase()))
+    const ok = r.ok && !!r.value && r.value.action === c.expect && reasonOk
+    checks.push(diag(ok,
+      `Case ${i + 1} (${c.ev.region}/${c.ev.category}, expected ${c.expect}) — action and reason name the rule`,
+      r.ok
+        ? `Misconception: action="${r.value?.action ?? '—'}" or a reason that does not name the governing rule. ${c.rule} — make the reason cite the rule (e.g. Art. 31 / TCF / USP / GPC).`
+        : `decide() threw: ${r.error}`))
   })
+  // TCF shape probes (beyond FINAL_EXAM_CASES): a non-null placeholder string
+  // is not a TCF string. With consent granted, malformed tcStrings must DROP.
+  for (const bad of ['garbage', '', '1YNN']) {
+    const probe = { region: 'EU', gpc: false, usap: '1NNN', tcString: bad, consent: { analytics: true, marketing: true }, category: 'marketing' }
+    const r = runLearner<{ action?: string }>(draft, `return decide(${JSON.stringify(probe)});`)
+    checks.push(diag(r.ok && r.value?.action === 'DROP',
+      `TCF probe: tcString=${JSON.stringify(bad)} with consent granted → DROP (a non-null string is not a TCF string)`,
+      'Misconception: any truthy tcString counts as TCF. Validate the shape (real TCF strings are base64-like, starting with "C"); fail closed otherwise.'))
+  }
   return checks
 }
 
@@ -231,7 +400,9 @@ function saveConsent(categories) {
   return null;
 }
 function shouldShowBanner(saved, currentVersion) {
-  // TODO: null -> true; stale version -> true; >12 months -> true; else false
+  // TODO: null/malformed -> true; stale version -> true; else false.
+  // Age alone NEVER expires EU/UK consent (12 months is a US opt-out
+  // re-ask window only).
   return true;
 }
 
@@ -346,10 +517,9 @@ function saveConsent(categories) {
 }
 
 function shouldShowBanner(saved, currentVersion) {
-  if (!saved) return true;
-  if (saved.version < currentVersion) return true;
-  if (Date.now() - saved.timestamp > 365 * 86400000) return true;
-  return false;
+  if (!saved || typeof saved !== 'object') return true;               // never asked / malformed
+  if (typeof saved.version !== 'number' || saved.version < currentVersion) return true; // policy changed
+  return false; // age alone never expires EU/UK consent
 }
 
 function shouldHonorGPC(nav) {
@@ -390,7 +560,14 @@ const bannerConfig = {
   });
 }`,
 
-  proj4: JSON.stringify(Object.fromEntries(SCENARIOS.map((s) => [s.id, s.key])), null, 2),
+  proj4: JSON.stringify(Object.fromEntries([
+    ...SCENARIOS.map((s) => [s.id, s.key]),
+    ['s1_fix', 'Block the Meta pixel until marketing consent is recorded (text/plain until granted).'],
+    ['s2_fix', 'Make Reject a real, equally weighted button beside Accept; remove micro-text styling.'],
+    ['s4_fix', 'Store version, timestamp, and consentId with every decision so it is audit-grade.'],
+    ['s5_fix', 'Re-prompt on material policy change and stop granting from stale-version receipts.'],
+    ['s7_fix', 'Make the close button inert; only explicit Accept/Reject record consent.'],
+  ]), null, 2),
 
   proj5: `function decide(event) {
   // R1: strictly-necessary exemption — never gated.
@@ -441,7 +618,9 @@ const bannerConfig = {
   if (event.region === 'EU' || event.region === 'UK') {
     // R3: prior opt-in. Fail closed on missing consent OR missing TCF string.
     const granted = event.consent?.[event.category] === true;
-    const hasTcf = typeof event.tcString === 'string' && event.tcString.length > 0;
+    // A TCF string is base64-like, 9+ chars, starting "C" (real) or "T"
+    // (this course's TCP_STRING placeholder); any other truthy string fails closed.
+    const hasTcf = typeof event.tcString === 'string' && /^[CT][0-9A-Za-z_-]{8,}$/.test(event.tcString);
     if (granted && hasTcf) {
       return { action: 'FIRE', reason: 'EU/UK opt-in satisfied: consent + TCF present.' };
     }
@@ -474,21 +653,41 @@ const bannerConfig = {
 }`,
 }
 
-const P_HINTS: Record<string, string> = {
-  proj1: 'You have already written every piece of this in Labs 3–6. Assemble them: the loader loop, the receipt factory, the guard-clause banner check, the GPC boolean, and the corrected region config. Run "Verify" — each test maps to one function.',
-  proj2: 'Delete the timer paragraph and the cookie-wall sentence. Uncheck/remove the pre-ticked input. Convert the "no thanks" anchor into a styled <button data-action="reject">. Make ✕ inert (data-action="close" only). Add a link to the cookie policy — transparency is a legal requirement, not decoration.',
-  proj3: 'The dispatcher is a two-branch function. "default" fires once with all-denied; every other action maps to an update where state = granted iff action === "accept". Note "revoke" must behave like "reject" — withdrawal of consent is as easy as giving it (GDPR Art. 7(3)).',
-  proj4: 'Read each scenario as an auditor: who is the data subject (EU vs US regime)? What storage was written, when, and under what basis? "Blocker" means an active violation that would not survive a DPA complaint; "fail" means a defect to remediate before launch; "pass" means the pattern is correct.',
-  proj5: 'Order of evaluation is everything. Check R1 (essential) first, then the JP branch (R6 — before any GPC logic, because GPC is inert under APPI), then R2 (GPC — US only, not a global override), then branch on region. The traps: EU needs consent AND a TCF string (fail closed on either), and US needs a *well-formed* USP before you trust it — "1YNN" means opt-out offered, opted out of neither (FIRE), while "1YYN"/"1YNY" are real opt-outs (DROP); Japan is notice-first — an external send is FIRE on a published notice, consent is only for Art. 31 matching (domestic counts), Art. 28 personal-data transfers (consent AND pre-disclosure), and sensitive data. Write the region branches as early-returns — the verifier checks 25 cases, one per rule combination.',
+const P_HINTS: Record<string, string[]> = {
+  proj1: [
+    'Every piece already exists in Labs 3–6 — this is integration, not new theory.',
+    'Assemble the loader, receipt factory, re-prompt guard, GPC boolean and region config, then make one function’s output feed the next.',
+    'loadTrackers gates per category (essential always). shouldShowBanner: null/malformed → true; version missing or < current → true; else false (age alone never expires). shouldHonorGPC: !!(nav && nav.globalPrivacyControl === true). EU blocking opt-in, US non-blocking opt-out + footerLink.',
+  ],
+  proj2: [
+    'Fix choice symmetry and consent integrity — dismissal must never record a decision.',
+    'Audit each defect class in turn: pre-ticked state, reject control, close handler, pressure copy, discoverability of the policy.',
+    'Reject becomes a <button data-action="reject"> sharing Accept’s sizing/padding; delete checked; ✕ gets data-action="close" with no consent handler; drop timer/forced-continuity copy; add a real <a href="/privacy"> link.',
+  ],
+  proj3: [
+    'Baseline first, then one update per action — every action covers every signal.',
+    'Only the first call differs in verb; all later calls share one shape, with the state derived from the action.',
+    'if (action === "default") gtag("consent","default", all four denied); else state = action === "accept" ? granted : denied for all four (reject and revoke identical — Art. 7(3)).',
+  ],
+  proj4: [
+    'Severity first: is the violation live, fixable before launch, or correct as-is?',
+    'For each scenario ask who the visitor is, what was written and when, and whether consent could even have been valid.',
+    'Blocker: pixel before consent, dismissal writing cookies. Fail: asymmetric reject, boolean-only receipts, stale-version grants. Pass: GPC honored, essential-only exemption, US footer opt-out. Defective scenarios need a concrete remediation note (≥20 chars).',
+  ],
+  proj5: [
+    'Order of evaluation decides the traps — exemption, then Japan, then GPC, then region.',
+    'Each region branch is a conjunction of guards that fails closed; write early returns and make every reason name its rule.',
+    'R1 essential → FIRE. JP: sensitive (Art. 20) / recipientMatches (Art. 31, domestic too) / personal+foreign+!adequate+!equivalent (Art. 28, consent AND disclosureGiven) → consent-gated; external send, not self-return → FIRE (notice). US: gpc+marketing → DROP; USP must match /^1[YN][YN][YN]$/, chars 2/3 Y → DROP. EU/UK: consent AND tcString matching /^[CT][0-9A-Za-z_-]{8,}$/ else DROP. CN: explicit consent only.',
+  ],
 }
 
 export const PROJECTS: ProjectDef[] = [
   {
     id: 'proj1', index: 1, title: 'Build a Mini CMP SDK', estTime: '45 min',
     brief: (
-      <p>The capstone build: assemble everything from Labs 3–6 into one production-shaped consent engine module — prior script blocking, consent receipts with versioning + 12-month expiry, GPC handling, and regional config. This is the artifact you put in a portfolio and talk about in interviews.</p>
+      <p>The capstone build: assemble everything from Labs 3–6 into one production-shaped consent engine module — prior script blocking, consent receipts with versioning, GPC handling, and regional config. The verifier also runs one end-to-end flow: a saved receipt re-shows nothing and drives the loader with exactly its categories. This is the artifact you put in a portfolio and talk about in interviews.</p>
     ),
-    milestones: ['loadTrackers passes all-false / all-true scenarios', 'saveConsent emits an audit-grade receipt', 'shouldShowBanner handles null, stale version, expiry', 'GPC honored gracefully', 'Regional config correct'],
+    milestones: ['loadTrackers passes partial-grant scenarios', 'saveConsent emits an audit-grade receipt', 'shouldShowBanner handles null, stale version, and malformed receipts (age alone never expires)', 'GPC honored gracefully', 'Regional config correct', 'Receipt drives the loader end-to-end'],
     verify: verifyProject1,
     starter: P_STARTERS.proj1,
     solution: P_SOLUTIONS.proj1,
@@ -519,9 +718,9 @@ export const PROJECTS: ProjectDef[] = [
   {
     id: 'proj4', index: 4, title: 'Launch-Readiness Audit', estTime: '20 min',
     brief: (
-      <p>The skill that gets you paid: reading a live setup and calling it. Eight scenarios, three verdicts each — Compliant, Non-compliant, or Blocker. Your score is the audit.</p>
+      <p>The skill that gets you paid: reading a live setup and calling it. Eight scenarios, three verdicts each — Compliant, Non-compliant, or Blocker — plus a remediation note for every defective one. Your score is the audit.</p>
     ),
-    milestones: ['8/8 correct verdicts'],
+    milestones: ['8/8 correct verdicts', 'Remediation note for every Non-compliant / Blocker scenario'],
     verify: verifyProject4,
     starter: P_STARTERS.proj4,
     solution: P_SOLUTIONS.proj4,
@@ -542,7 +741,7 @@ export const PROJECTS: ProjectDef[] = [
 
 export function getProjectStarter(id: string) { return P_STARTERS[id] ?? '' }
 export function getProjectSolution(id: string) { return P_SOLUTIONS[id] ?? '' }
-export function getProjectHint(id: string) { return P_HINTS[id] ?? '' }
+export function getProjectHint(id: string): string[] { return P_HINTS[id] ?? [] }
 
 /* Re-export for App wiring */
 export const _ProjectTaskComponents: Record<string, React.ComponentType<TaskProps>> = {
