@@ -22,7 +22,7 @@
     "desktop": "vite build && node scripts/check-dist-relative-paths.mjs && electron .",
     "dist:win": "vite build && node scripts/check-dist-relative-paths.mjs && electron-builder --win",
     "dist:linux": "vite build && node scripts/check-dist-relative-paths.mjs && electron-builder --linux",
-    "verify": "node scripts/verify-all-lessons.mjs && node scripts/verify-lab14.mjs && node scripts/verify-labs-projects.mjs && node scripts/verify-scan-negatives.mjs && node scripts/verify-engine-gating.mjs && node scripts/check-memoization.mjs"
+    "verify": "node scripts/verify-all-lessons.mjs && node scripts/verify-lab14.mjs && node scripts/verify-labs-projects.mjs && node scripts/verify-scan-negatives.mjs && node scripts/verify-engine-gating.mjs && node scripts/check-memoization.mjs && node scripts/verify-labs.mjs"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
