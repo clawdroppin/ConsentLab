@@ -173,15 +173,15 @@ List the six data subject rights a DSAR pipeline must handle (access, rectificat
 ? Arts. 15-21: access, rectify, erase, restrict, port, object. (CCPA adds Know/Delete/Correct/Opt-out.) A DSAR pipeline needs one identity-verification step and then purpose-built handling per right — access is an export from receipts + ROPA, erasure is deletion plus vendor notification, objection is an opt-out wired into the same state machine as consent withdrawal. The EU deadline is one month, extendable by two for complex or numerous requests only with timely notice — the fixed 720/1080-hour figures in the exercises are routing simplifications, not the full rule.
 
 @@flashcards
-Art 33 :: 72h breach notification to the authority, from awareness (phased if needed)
-DSAR deadline :: EU one month, +2 months only for complex/numerous requests with timely notice
-Art 34 :: data-subject notification when high risk
-DSAR :: data subject access request — access/rectify/erase/restrict/port/object
-Cookie wall :: content blocked until consent — lawful only with genuine alternative
-Consent-or-pay :: pay-per-use model — needs real, proportionate alternative
-Objection (Art 21) :: legitimate-interests processing must honor objection ≈ opt-out
-Incident drill :: quarterly simulate-breach runbook — hours vs weeks response
-Retention enforcement :: delete on schedule — makes DSAR a query, not investigation
+A breach is discovered Friday and forensics finish Monday — when does the 72-hour authority clock start, and may you phase the report? :: 72h breach notification to the authority, from awareness (phased if needed)
+A complex, numerous DSAR cannot be answered in one month — what extension is allowed, and what must you do first? :: EU one month, +2 months only for complex/numerous requests with timely notice
+A breach is likely to result in high risk to people — who else must be notified, under which article? :: data-subject notification when high risk
+A visitor asks to access, rectify, erase, restrict, port or object to their data — what is that request, and which rights does it bundle? :: data subject access request — access/rectify/erase/restrict/port/object
+Content is blocked until consent, with no real alternative — when is a cookie wall lawful, and what must the alternative look like? :: content blocked until consent — lawful only with genuine alternative
+You offer a pay-per-use alternative to consent — what must that model provide to stay proportionate? :: pay-per-use model — needs real, proportionate alternative
+Processing rests on legitimate interests and a data subject objects — what does that objection effectively do? :: legitimate-interests processing must honor objection ≈ opt-out
+Your team has never rehearsed a breach and would take weeks — what quarterly practice turns hours versus weeks into a measured response? :: quarterly simulate-breach runbook — hours vs weeks response
+A DSAR becomes a days-long investigation because old data is never deleted — what makes a DSAR a query instead? :: delete on schedule — makes DSAR a query, not investigation
 
 @@exercise Warm-up: SLA hours by region — and unknown regions fail closed
 EU GDPR gives 30 days (720 hours) to answer a DSAR; CCPA gives 45 days (1080 hours). This is a routing simplification: the real EU rule is one month, extendable by two months for complex or numerous requests with timely notice, and verification must be proportionate. Write `slaHours(region)` that returns `720` for `'EU'`, `1080` for `'US'`, and `null` for **any other value** — an unknown region must be flagged for legal review, never silently given a US clock.

@@ -143,14 +143,14 @@ List the three Core Web Vitals metrics a consent banner can damage (hint: the bi
 ? The big three are LCP (a render-blocking CMP delays the largest paint), CLS (a late-popping overlay shifts layout), and INP (heavy consent JS delays the next paint after an interaction). Naming only two, or substituting FID or TTI for INP, fails the stem: those are retired/superseded metrics, and the banner's damage runs through exactly these three.
 
 @@flashcards
-Fail-closed :: CMP script failed → nothing non-essential fires; site stays usable
-Virtual pageview :: SPA route change = analytics event, gated by consent
-Focus trap :: keyboard focus cycles inside the banner dialog while open
-aria-modal :: marks the banner as a modal for assistive tech
-CLS :: layout shift from a late-popping overlay — reserve space or fixed bar
-prefers-reduced-motion :: honor it for banner slide-ins
-Hydration flash :: banner visible to already-consented users — read state pre-paint
-Test matrix :: region × GPC × visit-type × a11y = the production QA plan
+The CMP script fails to load, so nothing non-essential may fire — what posture is that, and what stays usable? :: CMP script failed → nothing non-essential fires; site stays usable
+An SPA route change never reloads the page, but analytics should still see a pageview — what is that, and what gates it? :: SPA route change = analytics event, gated by consent
+While the banner dialog is open, keyboard focus must cycle inside it — what is that accessibility behavior? :: keyboard focus cycles inside the banner dialog while open
+Assistive technology must know the banner is a modal dialog — which ARIA attribute marks it? :: marks the banner as a modal for assistive tech
+The banner pops in late and pushes the hero down — which Core Web Vital is that, and what prevents it? :: layout shift from a late-popping overlay — reserve space or fixed bar
+A visitor prefers reduced motion, so the banner slide-in should be toned down — which media query do you honor? :: honor it for banner slide-ins
+Already-consented users see the banner flash before state loads — how do you read state before paint to avoid it? :: banner visible to already-consented users — read state pre-paint
+Production QA must cover region, GPC, visit type and accessibility together — what is that plan called? :: region × GPC × visit-type × a11y = the production QA plan
 
 @@text
 ## Worked example — audit a banner that fails exactly two checks

@@ -181,16 +181,16 @@ Given `Sec-GPC: 1` only (no JS), state **Colorado**, consent `{ marketing: true,
 = active, marketing blocked, analytics allowed, badge shown — France: marketing follows consent, no badge
 ? Colorado is applicable, so the header channel blocks marketing while analytics (not a sale/share) follows consent; the badge appears only because the house convention is enabled, not because the law verified requires it. In France the same header is legally inert — a resolver that answers identically for both states is state-blind.
 @@flashcards
-GPC :: Global Privacy Control — navigator.globalPrivacyControl + Sec-GPC header
-Sec-GPC :: the HTTP header form of GPC — server-readable, survives JS blocking
-GPC as floor :: GPC can only tighten consent state, never loosen it
-GPC state gate :: applicability first (CA and other states on phased schedules), then the signal — inert in the EU/Japan
-Visible confirmation :: house convention (NOT a verified California requirement) — a visible "GPC Signal Honored" badge; G1 re-check 2026-12-21 found no such duty in OAG/CPPA pages fetched
-Permissions-Policy :: server header denying browser features site-wide — parsed as allowlists: () denied, (*) all, ("self") own origin
-interest-cohort=() :: the defunct Permissions-Policy value that disabled the historical FLoC/Topics APIs
-Privacy Sandbox :: DEPRECATED/REMOVED former Google cookie-replacement API suite — privacysandbox.com is a historical archive (updated 2026-12-17); teach as history, not a live adapter
-ITP :: Safari's Intelligent Tracking Prevention — ITP 2.1 caps ALL persistent document.cookie (first and third party) at 7 days; ITP 2.2 tightens to 1 day after cross-site-tracker navigation with a query/fragment — persistence risk
-CHIPS / FedCM :: unverified peers — status not individually re-verified in the G1 check; re-check vendor docs before use
+A visitor's browser signals an opt-out in both JavaScript and an HTTP header — which signal is that, and what are its two forms? :: Global Privacy Control — navigator.globalPrivacyControl + Sec-GPC header
+JavaScript is blocked, but the server still sees an opt-out header — which header form of GPC is that, and why does it survive JS blocking? :: the HTTP header form of GPC — server-readable, survives JS blocking
+GPC arrives while another signal suggests granting marketing — can GPC ever loosen consent state? :: GPC can only tighten consent state, never loosen it
+GPC should be honored in California but ignored in the EU and Japan — what two checks do you apply before acting on it? :: applicability first (CA and other states on phased schedules), then the signal — inert in the EU/Japan
+You show a 'GPC Signal Honored' badge after the signal — is that a verified California legal requirement, and what should you say about it? :: house convention (NOT a verified California requirement) — a visible "GPC Signal Honored" badge; G1 re-check 2026-12-21 found no such duty in OAG/CPPA pages fetched
+You want a server header to deny browser features site-wide, parsed as allowlists — which header, and what do (), (*) and ('self') mean? :: server header denying browser features site-wide — parsed as allowlists: () denied, (*) all, ("self") own origin
+An old Permissions-Policy header disables the historical FLoC/Topics APIs — which value did that, and is it still a live API to support? :: the defunct Permissions-Policy value that disabled the historical FLoC/Topics APIs
+A vendor pitches Privacy Sandbox APIs as the live cookie replacement — what is their current status, and how should you teach them? :: DEPRECATED/REMOVED former Google cookie-replacement API suite — privacysandbox.com is a historical archive (updated 2026-12-17); teach as history, not a live adapter
+A first-party persistent document.cookie vanishes after a week in Safari — which versioned rule caps it, and when does it tighten to one day? :: Safari's Intelligent Tracking Prevention — ITP 2.1 caps ALL persistent document.cookie (first and third party) at 7 days; ITP 2.2 tightens to 1 day after cross-site-tracker navigation with a query/fragment — persistence risk
+A vendor relies on CHIPS or FedCM, but neither was individually re-verified in the last check — what do you do before building on them? :: unverified peers — status not individually re-verified in the G1 check; re-check vendor docs before use
 
 @@exercise Warm-up: Is GPC active?
 GPC arrives on two channels: the JS property and the HTTP header. Write `isGpcActive(navGPC, secGPCHeader)` that returns `true` when `navGPC === true` OR `secGPCHeader === '1'`, `false` otherwise (note: `navGPC` may be `undefined`, and the header may be `undefined` or any other string).

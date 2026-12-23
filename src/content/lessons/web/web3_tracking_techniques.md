@@ -135,14 +135,14 @@ List (comma-separated, in this order) the four DevTools surfaces you check to in
 ? The four surfaces are complementary: Network shows requests, Application shows per-origin storage, `performance.getEntriesByType("resource")` gives a scripted URL inventory, and `Set-Cookie` is the header that creates cookies. Listing only the Network tab and Application panel misses the scripted inventory and the header that creates the state; reciting them in a different order without the API call is incomplete.
 
 @@flashcards
-fingerprinting :: stable ID derived from environment (canvas, fonts, screen) — no storage needed
-pixel / beacon :: a request IS the tracker — blocking means never issuing it
-ETag probing :: identity hidden in HTTP cache entries, read back later
-CNAME cloaking :: DNS CNAME makes a 3rd-party tracker look first-party
-state flushing :: ID mirrored across cookie+storage+IndexedDB; rejection must clear all copies
-server-side tracking :: browser never sees the tracker; consent must gate data sent server-side
-performance.getEntriesByType("resource") :: scripted inventory of every URL the page fetched
-block the script, not the cookie :: the golden rule — unexecuted SDKs can't fingerprint
+A script identifies a device from canvas, fonts and screen signals without storing a cookie — what technique is that, and why does the absence of storage not save it? :: stable ID derived from environment (canvas, fonts, screen) — no storage needed
+A 1x1 image request itself is the tracker — what is that, and what does blocking mean when the request IS the tracking? :: a request IS the tracker — blocking means never issuing it
+Identity is hidden in HTTP cache entries and read back later — what technique is that? :: identity hidden in HTTP cache entries, read back later
+A tracker hides behind a CNAME on your own subdomain, looking first-party — what is that, and how do you spot it? :: DNS CNAME makes a 3rd-party tracker look first-party
+An ID is mirrored across cookie, storage and IndexedDB, so rejection must clear every copy — what is that persistence pattern? :: ID mirrored across cookie+storage+IndexedDB; rejection must clear all copies
+The browser never sees the tracker, but your server sends the data onward — what is that, and where must consent gate it? :: browser never sees the tracker; consent must gate data sent server-side
+You need a scripted inventory of every URL the page fetched — which Performance API call gives you that? :: scripted inventory of every URL the page fetched
+Deleting cookies after a script has fingerprinted the visitor does not undo the fingerprint — what golden rule follows? :: the golden rule — unexecuted SDKs can't fingerprint
 
 @@text
 ## Worked example — spot the analytics call in a list of URLs

@@ -832,8 +832,9 @@ function verifyLab12(draft: string): CheckResult[] {
   const head = makeEl('head')
   const body = makeEl('body')
   const windowListeners: FakeEl['listeners'] = []
+  let windowListenerTotal = 0
   const windowStub: Record<string, unknown> = {
-    addEventListener(t: string, h: unknown, o?: { signal?: AbortSignal }) { windowListeners.push({ type: t, handler: h, signal: o?.signal }) },
+    addEventListener(t: string, h: unknown, o?: { signal?: AbortSignal }) { windowListenerTotal++; windowListeners.push({ type: t, handler: h, signal: o?.signal }) },
     removeEventListener(t: string, h: unknown) {
       const i = windowListeners.findIndex((l) => l.type === t && l.handler === h)
       if (i >= 0) windowListeners.splice(i, 1)
@@ -871,8 +872,10 @@ function verifyLab12(draft: string): CheckResult[] {
     if (typeof hook === 'function') { try { (hook as () => void)() } catch { /* teardown errors do not clean up */ } break }
   }
   // All window listeners must end aborted (AbortController) or removed
-  // (removeEventListener) after teardown; live listeners = leak.
-  const cleanupOk = spaOk && windowListeners.every((l) => l.signal?.aborted === true)
+  // (removeEventListener) after teardown; live listeners = leak. Require at
+  // least one listener to have been registered: history interception alone
+  // registers none, so every() over an empty list must not pass vacuously.
+  const cleanupOk = spaOk && windowListenerTotal > 0 && windowListeners.every((l) => l.signal?.aborted === true)
   const checks: CheckResult[] = []
   checks.push(diag(scriptOk,
     'Loader injects tags non-blocking (async/defer) — nothing render-blocking in <head>',

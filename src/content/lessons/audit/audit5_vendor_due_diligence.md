@@ -150,16 +150,16 @@ A vendor in a third country shows you signed SCCs and asks for sign-off. Name th
 ? The SCCs alone prove the template was chosen. Post-Schrems II they must be paired with a Transfer Impact Assessment (and supplementary measures where the destination law is weak), and the signature must bind the processing entity, not a parent. Naming only "SCCs" is the presence trap; naming only the TIA misses the signatory trap.
 
 @@flashcards
-DPA :: data processing agreement — the Art. 28(3) contract without which using a processor is unlawful per se
-Controller :: the entity that determines purposes and means of processing — bears GDPR liability for the whole vendor chain
-Processor :: the entity processing data on the controller's behalf (CMP vendor, analytics, cloud) — bound by the DPA
-Sub-processor :: a processor's processor — changes require controller authorization and a right to object
-Art. 28(3) :: the eight mandatory DPA clauses: instructions, confidentiality, security, sub-processors, DSR help, breach notice, deletion/return, audit rights
-Clause present != clause sufficient :: headings prove presence only; hours, named lists, and evidence need legal/DPO review
-Joint controller :: Art. 26 arrangement when two parties jointly decide purposes/means — not a DPA substitute
-SCCs :: Standard Contractual Clauses — Commission template for third-country transfers; post-Schrems II requires a TIA alongside
-Breach SLA :: the contracted hours within which a vendor must notify YOU of a breach — protects your own 72-hour Art. 33 window
-72-hour rule :: Art. 33 — controller notifies the supervisory authority within 72h of becoming aware of a personal-data breach
+You use a processor with no data processing agreement at all — is that merely informal, or unlawful per se, and which article's contract is missing? :: data processing agreement — the Art. 28(3) contract without which using a processor is unlawful per se
+Two companies use a vendor, but one determines purposes and means — who bears GDPR liability for the whole chain? :: the entity that determines purposes and means of processing — bears GDPR liability for the whole vendor chain
+A CMP vendor, analytics tool or cloud host processes data only on your instructions — what role is that, and what binds it? :: the entity processing data on the controller's behalf (CMP vendor, analytics, cloud) — bound by the DPA
+A processor adds another processor without your authorization — who is that second entity, and what rights must you retain? :: a processor's processor — changes require controller authorization and a right to object
+Your DPA is missing mandatory clauses on instructions, confidentiality, sub-processors and audit rights — which article lists the eight, and why must they all be present? :: the eight mandatory DPA clauses: instructions, confidentiality, security, sub-processors, DSR help, breach notice, deletion/return, audit rights
+A DPA has a 'breach notice' heading but no hours or named contacts — why is presence not sufficiency? :: headings prove presence only; hours, named lists, and evidence need legal/DPO review
+Two parties jointly decide purposes and means, so a one-way DPA does not fit — which article's arrangement applies instead? :: Art. 26 arrangement when two parties jointly decide purposes/means — not a DPA substitute
+You transfer personal data to a third country with a Commission template contract but no impact assessment — what is missing after Schrems II? :: Standard Contractual Clauses — Commission template for third-country transfers; post-Schrems II requires a TIA alongside
+Your vendor notifies you after four days, blowing your 72-hour window — what contracted hours should have protected you? :: the contracted hours within which a vendor must notify YOU of a breach — protects your own 72-hour Art. 33 window
+You become aware of a personal-data breach — how long until the supervisory authority must be notified, and when does the clock start? :: Art. 33 — controller notifies the supervisory authority within 72h of becoming aware of a personal-data breach
 
 @@exercise Warm-up: Find the DPA gaps
 Write `dpaClauseGaps(dpa)` where `dpa` is an object with boolean keys for the eight required clauses. Return an array of the MISSING clause names, in this exact order: `instructions`, `confidentiality`, `security`, `subProcessors`, `dsrAssistance`, `breachNotification`, `deletionReturn`, `auditRights`. A complete DPA returns `[]`.

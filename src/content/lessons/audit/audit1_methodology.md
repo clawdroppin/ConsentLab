@@ -114,15 +114,15 @@ List the five stages of the audit pipeline in order (scope, inventory, classify,
 ? Scope → inventory/discover → classify → test → report. Reciting the order is not enough: a pipeline that jumps from inventory straight to report (no classify, no test matrix) produces findings with no legal basis and no artifact — the two failures this lesson exists to prevent. The second accepted form says "discover" for inventory; both name the same stage.
 
 @@flashcards
-Audit pipeline :: scope → inventory → classify → test → report
-HAR export :: timestamped record of every request — the gold-standard evidence
-Initiator attribution :: proving which script fired a beacon
-Severity language :: Critical/High/Medium/Low with legal citations
-Reject parity :: reject must be one click, same layer (CNIL 2021)
-Cookie wall :: bundling consent with service access — Critical finding
-Reproducibility :: a stranger must be able to replay your audit
-Evidence chain :: artifact + citation + severity = finding
-Scenario: title says "before consent" :: grade the HAR timestamp and initiator, never the title wording
+You inherit a messy site and must audit it without missing the pre-consent firing — in what order do scope, inventory, classification, testing and reporting fit together? :: scope → inventory → classify → test → report
+You need timestamped proof of every request, not a screenshot a teammate could stage — what evidence format is the gold standard? :: timestamped record of every request — the gold-standard evidence
+A beacon fires before consent, but the owner claims it was not their script — how do you prove which script created the request? :: proving which script fired a beacon
+Your report must let a DPO prioritize fixes, not just list bugs — what severity language and legal citations should findings carry? :: Critical/High/Medium/Low with legal citations
+Reject is buried three clicks deep while Accept is one big button — what parity rule (CNIL 2021) does that violate? :: reject must be one click, same layer (CNIL 2021)
+A site blocks all content until the visitor accepts cookies — what kind of finding is that, and how severe? :: bundling consent with service access — Critical finding
+Another auditor cannot replay your test steps and gets a different result — what quality rule did you break? :: a stranger must be able to replay your audit
+A finding states only 'tracker bad' with no proof or citation — what must a reportable finding combine? :: artifact + citation + severity = finding
+A HAR entry is titled 'before consent' by the site, but its timestamp is after the banner choice — what do you grade? :: grade the HAR timestamp and initiator, never the title wording
 
 @@exercise Warm-up: Is this finding admissible?
 An audit finding is only admissible with attached evidence AND a legal citation. Write `isAdmissible(finding)` that returns `true` when `finding.evidence` is a non-empty array AND `finding.citation` is a non-empty (trimmed) string — otherwise `false` (never throw on missing fields).

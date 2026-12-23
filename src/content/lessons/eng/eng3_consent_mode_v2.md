@@ -179,14 +179,14 @@ Write the gtag call (object form) that sets all four Consent Mode v2 signals to 
 ? The default command sets all four signals to denied before any tag fires. Omitting one signal leaves it at browser default (the failure this drill tests); using `update` instead of `default` is the wrong command for the pre-action baseline; granting any signal in a default is the inverted baseline. The two accepted answers differ only in whitespace.
 
 @@flashcards
-ad_storage :: Consent Mode signal — advertising cookies (Ads/DoubleClick)
-analytics_storage :: Consent Mode signal — analytics cookies (GA4)
-ad_user_data :: Consent Mode signal — user-provided data to Google for ads; distinct decision, not implied by marketing
-ad_personalization :: Consent Mode signal — personalized ads/remarketing
-default denied :: the pre-consent baseline; set before any tag fires
-wait_for_update :: ms grace window for persisted-consent updates on return visits
-update command :: gtag('consent','update',{...}) — the grant/revoke dispatch
-Cookieless ping :: GA4 fallback when analytics_storage is denied — modeled, not identified
+A visitor denies advertising cookies but grants analytics — which Consent Mode signal controls advertising cookies, and what does it govern? :: Consent Mode signal — advertising cookies (Ads/DoubleClick)
+GA4 must be blocked until analytics is granted — which Consent Mode signal controls analytics cookies? :: Consent Mode signal — analytics cookies (GA4)
+Marketing consent alone does not imply sending user-provided data to Google for ads — which distinct decision controls that? :: Consent Mode signal — user-provided data to Google for ads; distinct decision, not implied by marketing
+Personalized ads and remarketing need their own switch, separate from basic ad storage — which signal is that? :: Consent Mode signal — personalized ads/remarketing
+Before any tag fires and before any choice, the pre-consent baseline must be set — what is it, and when? :: the pre-consent baseline; set before any tag fires
+A returning visitor's persisted consent must update before tags fire, but there is a grace window — which setting controls that window in milliseconds? :: ms grace window for persisted-consent updates on return visits
+After a real choice, you must dispatch the new granted/denied state to tags — which gtag command does that? :: gtag('consent','update',{...}) — the grant/revoke dispatch
+Analytics is denied, but GA4 still wants modeled, non-identified measurement — what fallback is that? :: GA4 fallback when analytics_storage is denied — modeled, not identified
 
 @@text
 ## Worked example — a split decision that must stay split

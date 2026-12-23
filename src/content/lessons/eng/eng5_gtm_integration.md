@@ -110,14 +110,14 @@ In Google Tag Manager vocabulary, what do you call a unit of code (a Google tag,
 ? The unit is a tag: a Google tag, pixel or Custom HTML block that fires when its trigger matches. "Trigger" is the when-rule, not the unit itself, and "variable" is a value, not code. The four accepted answers name the same unit with different phrasing — a trigger name alone fails the stem.
 
 @@flashcards
-dataLayer :: window.dataLayer — the array bus where the site pushes events and GTM's triggers/variables read them
-Tag :: a unit of code in GTM (Google tag, pixel, Custom HTML) that fires when its trigger matches
-Trigger :: the GTM rule deciding WHEN a tag fires — pageview, click, custom event, or consent state
-Custom HTML template :: GTM mechanism for embedding the CMP inside the container — travels with the tags, no site deploy needed
-Consent Mode v2 :: the four gtag consent signals (analytics_storage, ad_storage, ad_user_data, ad_personalization) that shape how Google tags behave
-Consent preview :: GTM debug mode that simulates consent states so tag behavior can be verified before rollout
-Server container :: GTM container hosted on your own subdomain — moves firing server-side; consent is STILL required (cookies land on the device)
-Consent update :: the gtag('consent','update',...) call / dataLayer event that propagates a new decision to every waiting tag — revocation included
+The site pushes events that GTM triggers and variables read — which array bus carries them? :: window.dataLayer — the array bus where the site pushes events and GTM's triggers/variables read them
+A GTM unit of code — Google tag, pixel or Custom HTML — must fire only when its trigger matches — what is that unit called? :: a unit of code in GTM (Google tag, pixel, Custom HTML) that fires when its trigger matches
+A GTM tag must fire on a pageview, click, custom event or consent state — which rule decides WHEN it fires? :: the GTM rule deciding WHEN a tag fires — pageview, click, custom event, or consent state
+You must embed the CMP inside the GTM container without a site deploy — which GTM mechanism travels with the tags? :: GTM mechanism for embedding the CMP inside the container — travels with the tags, no site deploy needed
+GTM tags must obey four gtag consent signals — which are they, and what do they shape? :: the four gtag consent signals (analytics_storage, ad_storage, ad_user_data, ad_personalization) that shape how Google tags behave
+You want to simulate consent states in GTM debug mode before rollout — what is that verification mode called? :: GTM debug mode that simulates consent states so tag behavior can be verified before rollout
+You host the GTM container on your own subdomain to move firing server-side — does that remove consent duties? :: GTM container hosted on your own subdomain — moves firing server-side; consent is STILL required (cookies land on the device)
+A visitor revokes consent, and every waiting tag must learn the new state — which gtag call or dataLayer event propagates it? :: the gtag('consent','update',...) call / dataLayer event that propagates a new decision to every waiting tag — revocation included
 
 @@text
 ## Worked example — consent arrives in the middle of the queue

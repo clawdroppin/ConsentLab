@@ -174,16 +174,16 @@ Name the CCPA/CPRA rights beyond Know/Delete/Correct that a CMP must surface, ke
 ? CCPA/CPRA core: separate opt-outs of sale (monetary or other valuable consideration) and sharing (cross-context behavioral advertising, with or without consideration), plus Right to Limit for sensitive PI. A targeted-advertising opt-out is a Colorado-type state right, not a CCPA core right. A list that merges sale and sharing into one right, or calls Limit an opt-in, has missed exactly the distinctions this lesson tests; a list that adds targeted advertising to CCPA core has imported another state's right.
 
 @@flashcards
-CCPA/CPRA :: California's opt-out privacy law — Know, Delete, Correct, Opt-out of Sale/Sharing, Limit sensitive PI
-Sale vs Sharing :: distinct: sale = monetary or other valuable consideration; sharing = cross-context behavioral advertising, with or without consideration
-Sensitive PI :: CPRA Right to Limit Use of Sensitive PI — limit use to what is reasonably necessary; not a general opt-in, and separate from the sale/share opt-out
-Targeted-advertising opt-out :: Colorado-type state right (CO/CT/VA...), not a CCPA/CPRA core right
-12-month rule :: US opt-out re-ask window only — opt-out preferences honored ≥12 months before re-prompting; not consent expiry
-GPC in California :: AB 1222/CPRA regs — must treat GPC as valid sale/share opt-out (applicable-state, not a global override)
-USP :: legacy 4-char string (deprecated GPP section 6): version, offered, sale opt-out, share opt-out — 1YNN = offered, opted out of neither
-Minor opt-in :: CA: prior authorization for sale/share under 16 (parental under 13); CT/DE/UT: targeted-advertising opt-in for known minors under 18 (CT also sale/profiling)
-Universal opt-out :: state laws recognizing GPC-style signals as binding — phased in, state by state
-In-scope decision :: thresholds (revenue, 100k consumers, 50% sale revenue) gate CCPA duties
+A California visitor asks what rights they have — which opt-out law bundles Know, Delete, Correct, opt-out of sale/sharing and limit sensitive PI? :: California's opt-out privacy law — Know, Delete, Correct, Opt-out of Sale/Sharing, Limit sensitive PI
+A disclosure to an ad platform for cross-context behavioral advertising involves no payment — is that a sale, sharing, or both, and how do the definitions differ? :: distinct: sale = monetary or other valuable consideration; sharing = cross-context behavioral advertising, with or without consideration
+A California site uses precise geolocation beyond what is reasonably necessary — what right applies, and is it a general opt-in? :: CPRA Right to Limit Use of Sensitive PI — limit use to what is reasonably necessary; not a general opt-in, and separate from the sale/share opt-out
+Colorado, Connecticut and Virginia give a targeted-advertising opt-out right — is that a CCPA/CPRA core right? :: Colorado-type state right (CO/CT/VA...), not a CCPA/CPRA core right
+You honor a US opt-out for six months and re-ask — what window governs re-asking, and is that consent expiry? :: US opt-out re-ask window only — opt-out preferences honored ≥12 months before re-prompting; not consent expiry
+A California browser sends GPC — which authority's rules require treating it as a valid sale/share opt-out, and is it a global override? :: AB 1222/CPRA regs — must treat GPC as valid sale/share opt-out (applicable-state, not a global override)
+A legacy four-character US string arrives as 1YNN — what does each character encode, and what has the user done? :: legacy 4-char string (deprecated GPP section 6): version, offered, sale opt-out, share opt-out — 1YNN = offered, opted out of neither
+A 15-year-old is targeted by ads and their data is sold — which state rules require prior authorization or opt-in for minors, and at what ages? :: CA: prior authorization for sale/share under 16 (parental under 13); CT/DE/UT: targeted-advertising opt-in for known minors under 18 (CT also sale/profiling)
+State laws recognize GPC-style signals as binding, phased in state by state — what is that pattern called? :: state laws recognizing GPC-style signals as binding — phased in, state by state
+A small site wonders whether CCPA duties apply — which revenue, consumer-count and sale-revenue thresholds gate them? :: thresholds (revenue, 100k consumers, 50% sale revenue) gate CCPA duties
 
 @@text
 ## Worked example — classify two vendor transfers, then run one minor case
