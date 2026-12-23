@@ -1,7 +1,7 @@
 {
   "name": "consentlab",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "ConsentLab — a self-guided, interactive platform for mastering cookie consent engineering (2026-compliant)",
   "author": "clawdroppin",
