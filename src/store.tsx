@@ -90,7 +90,7 @@ interface Persisted {
   drafts: Record<string, string>
   flashLeitner: Record<string, CardState>
   streak: { count: number; lastDay: string }
-  quizStats: Record<string, { correct: number; wrong: number }>
+  quizStats: Record<string, { correct: number; wrong: number; firstTry?: number }>
   drillPass: Record<string, boolean>
   exercisePass: Record<string, boolean>
   visitedLessons: string[]
@@ -183,7 +183,7 @@ interface StoreShape {
   flashLeitner: Record<string, CardState>
   gradeFlash: (cardId: string, known: boolean) => void
   streak: { count: number; lastDay: string }
-  quizStats: Record<string, { correct: number; wrong: number }>
+  quizStats: Record<string, { correct: number; wrong: number; firstTry?: number }>
   recordQuizAnswer: (qid: string, correct: boolean) => void
   drillPass: Record<string, boolean>
   markDrillPass: (key: string) => void
@@ -229,7 +229,7 @@ interface ProgressShape {
   flashLeitner: Record<string, CardState>
   gradeFlash: (cardId: string, known: boolean) => void
   streak: { count: number; lastDay: string }
-  quizStats: Record<string, { correct: number; wrong: number }>
+  quizStats: Record<string, { correct: number; wrong: number; firstTry?: number }>
   recordQuizAnswer: (qid: string, correct: boolean) => void
   drillPass: Record<string, boolean>
   markDrillPass: (key: string) => void
@@ -370,7 +370,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [drafts, setDrafts] = useState<Record<string, string>>(initial.drafts)
   const [flashLeitner, setFlashLeitner] = useState<Record<string, CardState>>(initial.flashLeitner)
   const [streak, setStreak] = useState(initial.streak)
-  const [quizStats, setQuizStats] = useState<Record<string, { correct: number; wrong: number }>>(initial.quizStats)
+  const [quizStats, setQuizStats] = useState<Record<string, { correct: number; wrong: number; firstTry?: number }>>(initial.quizStats)
   const [drillPass, setDrillPass] = useState<Record<string, boolean>>(initial.drillPass)
   const [exercisePass, setExercisePass] = useState<Record<string, boolean>>(initial.exercisePass)
   const [activeLesson, setActiveLesson] = useState<string | null>(null)
@@ -600,7 +600,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const recordQuizAnswer = useCallback((qid: string, correct: boolean) => {
     setQuizStats((prev) => {
-      const cur = prev[qid] ?? { correct: 0, wrong: 0 }
+      const cur = prev[qid]
+      // First recorded attempt for this id is the first try: only a correct
+      // first attempt earns firstTry. Later correct answers still count
+      // toward stats/weak-topic tracking, but cannot retroactively turn a
+      // miss into mastery by retrying after seeing the explanation.
+      if (!cur) {
+        return { ...prev, [qid]: { correct: correct ? 1 : 0, wrong: correct ? 0 : 1, firstTry: correct ? 1 : 0 } }
+      }
       return { ...prev, [qid]: correct ? { ...cur, correct: cur.correct + 1 } : { ...cur, wrong: cur.wrong + 1 } }
     })
     touchStreak()
@@ -620,13 +627,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /**
    * Mastery across the WHOLE curriculum: labs + projects + every lesson's
    * exercises, quizzes and drills. Only lesson-keyed stats ('L:' prefix)
-   * count, each once ("got it right at least once"), so retakes and review-
-   * bank answers can't inflate the score.
+   * count, each once, so review-bank answers can't inflate the score.
+   * Lesson quizzes require a correct FIRST attempt (firstTry), so
+   * remounting and retrying after the explanation cannot brute-force
+   * mastery. Legacy entries recorded before firstTry existed keep their
+   * ever-correct credit; new attempts are judged on the first try only.
    */
   const mastery = useMemo(() => {
     const lessonDone =
       Object.entries(exercisePass).filter(([k, v]) => k.startsWith('L:') && v).length +
-      Object.entries(quizStats).filter(([k, v]) => k.startsWith('L:') && v.correct > 0).length +
+      Object.entries(quizStats).filter(([k, v]) => k.startsWith('L:') && (v.firstTry !== undefined ? v.firstTry > 0 : v.correct > 0)).length +
       Object.entries(drillPass).filter(([k, v]) => k.startsWith('L:') && v).length
     const done = labsDone.filter(Boolean).length + projectsDone.filter(Boolean).length + lessonDone
     const total = LABS.length + PROJECTS.length + TOTAL_EXERCISES + TOTAL_QUIZZES + TOTAL_DRILLS

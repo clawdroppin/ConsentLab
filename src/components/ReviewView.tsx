@@ -49,7 +49,7 @@ export default function ReviewView() {
   const [topic, setTopic] = useState<string>('All')
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
 
-  const drillTopic = (t: string) => { setTopic(t); setMode('cards') }
+  const drillTopic = (t: string) => { setTopic(t); setMode('drill') }
 
   const modes: { id: Mode; label: string; icon: React.ReactNode }[] = [
     { id: 'cards', label: 'Flashcards', icon: <Brain className="mr-1 inline h-3.5 w-3.5" /> },
@@ -132,6 +132,10 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
   const [flipped, setFlipped] = useState(false)
   const [session, setSession] = useState<string[] | null>(null) // active due-session card ids
   const [sessionDone, setSessionDone] = useState(0)
+  // Missed cards re-enter this visit: appended once to the active deck
+  // (due session or topic deck) instead of only resurfacing days later.
+  const [extraIds, setExtraIds] = useState<string[]>([])
+  const requeuedRef = useRef<Set<string>>(new Set())
 
   const allCards = useDeckCards(s.visitedLessons)
   const topics = useMemo(() => ['All', ...Array.from(new Set(allCards.map((c) => c.topic)))], [allCards])
@@ -145,25 +149,34 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
 
   const deck = useMemo(() => {
     if (session) return session.map((id) => allCards.find((c) => c.id === id)!).filter(Boolean)
-    return topic === 'All' ? allCards : allCards.filter((c) => c.topic === topic)
-  }, [session, topic, allCards])
+    const base = topic === 'All' ? allCards : allCards.filter((c) => c.topic === topic)
+    const extras = extraIds.map((id) => allCards.find((c) => c.id === id)).filter((c): c is DeckCard => !!c)
+    return [...base, ...extras]
+  }, [session, topic, allCards, extraIds])
 
   const card = deck.length ? deck[idx % deck.length] : null
   const state = card ? s.flashLeitner[card.id] : undefined
 
   const startSession = () => {
     const due = shuffle(allCards.filter((c) => (s.flashLeitner[c.id]?.due ?? 0) <= now)).slice(0, 20)
+    requeuedRef.current = new Set()
+    setExtraIds([])
     setSession(due.map((c) => c.id))
     setIdx(0)
     setFlipped(false)
     setSessionDone(0)
   }
 
-  const endSession = () => { setSession(null); setIdx(0); setFlipped(false) }
+  const endSession = () => { requeuedRef.current = new Set(); setExtraIds([]); setSession(null); setIdx(0); setFlipped(false) }
 
   const grade = (known: boolean) => {
     if (!card) return
     s.gradeFlash(card.id, known)
+    if (!known && !requeuedRef.current.has(card.id)) {
+      requeuedRef.current.add(card.id)
+      if (session) setSession((prev) => (prev ? [...prev, card.id] : prev))
+      else setExtraIds((prev) => [...prev, card.id])
+    }
     setFlipped(false)
     if (session) setSessionDone((v) => v + 1)
     setIdx((i) => (i + 1) % deck.length)
@@ -214,7 +227,7 @@ function Flashcards({ topic, setTopic }: { topic: string; setTopic: (t: string) 
           <button
             key={t}
             aria-pressed={topic === t}
-            onClick={() => { setTopic(t); setIdx(0); setFlipped(false) }}
+            onClick={() => { setTopic(t); setIdx(0); setFlipped(false); setExtraIds([]); requeuedRef.current = new Set() }}
             className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${
               topic === t ? 'border-cyan-500/60 bg-cyan-500/15 text-cyan-300' : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
             }`}
@@ -319,6 +332,11 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
   const [deckKey, setDeckKey] = useState(0)
+  const [totalUnique, setTotalUnique] = useState(deck.length)
+  // First-try scoring + one in-deck requeue per miss, so a typed miss
+  // comes back in this session instead of only via the next Leitner pass.
+  const seenRef = useRef<Set<string>>(new Set())
+  const requeuedRef = useRef<Set<string>>(new Set())
 
   const topics = useMemo(
     () => ['All', ...Array.from(new Set([
@@ -332,7 +350,7 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
   )
   const item = deck.length ? deck[idx % deck.length] : null
 
-  const rebuild = (t: string) => { setTopic(t); setDeck(buildDrillDeck(t, s.visitedLessons)); setIdx(0); setInput(''); setResult(null); setScore(0); setFinished(false); setDeckKey((k) => k + 1) }
+  const rebuild = (t: string) => { const d = buildDrillDeck(t, s.visitedLessons); seenRef.current = new Set(); requeuedRef.current = new Set(); setTopic(t); setDeck(d); setTotalUnique(d.length); setIdx(0); setInput(''); setResult(null); setScore(0); setFinished(false); setDeckKey((k) => k + 1) }
 
   if (deck.length === 0) {
     return (
@@ -347,7 +365,12 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
     if (!item || result !== null) return
     const ok = drillMatch(input, item.answer)
     setResult(ok)
-    if (ok) setScore((v) => v + 1)
+    if (ok) {
+      if (!seenRef.current.has(item.id)) { seenRef.current.add(item.id); setScore((v) => v + 1) }
+    } else if (!requeuedRef.current.has(item.id)) {
+      requeuedRef.current.add(item.id)
+      setDeck((prev) => [...prev, item])
+    }
     if (item.kind === 'quiz') s.recordQuizAnswer(item.id, ok)
     else s.gradeFlash(item.id, ok)
   }
@@ -360,12 +383,12 @@ function DrillRunner({ topic, setTopic }: { topic: string; setTopic: (t: string)
   }
 
   if (finished) {
-    const pct = deck.length ? Math.round((score / deck.length) * 100) : 0
+    const pct = totalUnique ? Math.round((score / totalUnique) * 100) : 0
     return (
       <div role="status" aria-live="polite" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
         <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
-        <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{deck.length} recalled from memory ({pct}%)</div>
-        <p className="mt-1 text-[13px] text-slate-400">Typed recall beats recognition — anything you missed is now back in your Leitner queue.</p>
+        <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{totalUnique} recalled first-try from memory ({pct}%)</div>
+        <p className="mt-1 text-[13px] text-slate-400">Typed recall beats recognition — misses were requeued in this session and are back in your Leitner queue.</p>
         <button onClick={() => rebuild(topic)} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">Drill again</button>
       </div>
     )
@@ -484,15 +507,23 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, phase])
 
-  const start = () => {
-    const pool = buildExamPool()
+  const start = (only?: ExamQ[]) => {
+    const pool = only ?? buildExamPool()
     if (pool.length === 0) {
       // Stay on setup: entering 'running' with qs=[] would crash on qs[idx].
       setPoolEmpty(true)
       return
     }
     setPoolEmpty(false)
-    const picked = shuffle(pool).slice(0, Math.min(EXAM_LEN, pool.length))
+    // Weak-topic weighting: lead with topics the learner has missed at
+    // least as often as they have hit them, then fill from the rest.
+    const isWeak = (q: ExamQ) => {
+      const st = s.quizStats[q.id]
+      return !!st && st.wrong > 0 && st.wrong >= st.correct
+    }
+    const weak = shuffle(pool.filter(isWeak))
+    const rest = shuffle(pool.filter((q) => !isWeak(q)))
+    const picked = [...weak.slice(0, Math.ceil(EXAM_LEN / 2)), ...rest].slice(0, Math.min(EXAM_LEN, pool.length))
     setQs(picked)
     setAnswers(new Array(picked.length).fill(null))
     setIdx(0)
@@ -542,7 +573,7 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
           {EXAM_LEN} random questions from the curated bank <b>and every lesson quiz</b> · {EXAM_SECONDS / 60} minutes · no feedback until you submit.
           Simulates audit pressure: recall under time, then review every miss.
         </p>
-        <button onClick={start} disabled={poolEmpty} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400">Start exam</button>
+        <button onClick={() => start()} disabled={poolEmpty} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-5 py-2.5 text-[13.5px] font-bold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-400">Start exam</button>
         {poolEmpty && (
           <p role="status" aria-live="polite" className="mt-3 text-[13px] font-semibold text-amber-300">
             No exam questions are available yet — finish a lesson or two so its quiz joins the pool, then come back.
@@ -573,6 +604,9 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
                 <button key={t} onClick={() => onDrillTopic(t)} className="rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[12px] font-semibold text-amber-300 hover:bg-amber-500/20">{t} →</button>
               ))}
             </div>
+          )}
+          {missed.length > 0 && (
+            <button onClick={() => start(missed)} className="mt-4 mr-2 rounded-md bg-amber-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-amber-800">Retry {missed.length} missed</button>
           )}
           <button onClick={() => setPhase('setup')} className="mt-4 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">New exam</button>
         </div>
@@ -641,30 +675,57 @@ function ExamRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
 /* Quiz runner — per-question stats feed weak-topic drills               */
 /* ------------------------------------------------------------------ */
 
+function buildQuizQueue(quizStats: Record<string, { correct: number; wrong: number; firstTry?: number }>): typeof QUIZ {
+  const isWeak = (q: (typeof QUIZ)[number]) => {
+    const st = quizStats[q.id]
+    return !!st && st.wrong > 0 && st.wrong >= st.correct
+  }
+  // Weak items first (shuffled within each group), then the rest shuffled:
+  // misses surface early instead of cycling the bank in file order.
+  return [...shuffle(QUIZ.filter(isWeak)), ...shuffle(QUIZ.filter((q) => !isWeak(q)))]
+}
+
 function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   const s = useProgress()
+  const [queue, setQueue] = useState<typeof QUIZ>(() => buildQuizQueue({}))
   const [idx, setIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState(0)
   const [finished, setFinished] = useState(false)
+  const [totalUnique] = useState(QUIZ.length)
+  const seenRef = useRef<Set<string>>(new Set())
+  const requeuedRef = useRef<Set<string>>(new Set())
 
-  const q = QUIZ.length ? QUIZ[idx % QUIZ.length] : undefined
+  const q = queue.length ? queue[idx % queue.length] : undefined
 
   const pick = (i: number) => {
     if (picked !== null || !q) return
     setPicked(i)
     const correct = i === q.answer
-    if (correct) setScore((v) => v + 1)
+    const firstTry = !seenRef.current.has(q.id)
+    seenRef.current.add(q.id)
+    if (correct && firstTry) setScore((v) => v + 1)
+    if (!correct && !requeuedRef.current.has(q.id)) {
+      // Miss re-enters this session (once, at the end) for a second try;
+      // the requeued correct answer does not inflate the first-try score.
+      requeuedRef.current.add(q.id)
+      setQueue((prev) => [...prev, q])
+    }
     s.recordQuizAnswer(q.id, correct)
   }
 
   const next = () => {
-    if (idx + 1 >= QUIZ.length) { setFinished(true); return }
+    if (idx + 1 >= queue.length) { setFinished(true); return }
     setIdx((v) => v + 1)
     setPicked(null)
   }
 
-  const restart = () => { setIdx(0); setPicked(null); setScore(0); setFinished(false) }
+  const restart = () => {
+    seenRef.current = new Set()
+    requeuedRef.current = new Set()
+    setQueue(buildQuizQueue(s.quizStats))
+    setIdx(0); setPicked(null); setScore(0); setFinished(false)
+  }
 
   // Weak topics from lifetime quiz stats: topics where wrong answers dominate.
   // Includes lesson-quiz misses aggregated by their @@concepts tags.
@@ -703,11 +764,11 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   }
 
   if (finished) {
-    const pct = Math.round((score / QUIZ.length) * 100)
+    const pct = totalUnique ? Math.round((score / totalUnique) * 100) : 0
     return (
       <div role="status" aria-live="polite" className="rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
         <div className="text-3xl">{pct >= 80 ? '🏆' : pct >= 50 ? '📈' : '📚'}</div>
-        <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{QUIZ.length} correct ({pct}%)</div>
+        <div className="mt-2 text-xl font-extrabold text-slate-100">{score}/{totalUnique} correct first-try ({pct}%)</div>
         <p className="mt-1 text-[13px] text-slate-400">
           {pct >= 80
             ? 'Audit-ready. Go build the capstone projects.'
@@ -737,11 +798,11 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between text-[11.5px] text-slate-400">
-        <span>Question {(idx % QUIZ.length) + 1} / {QUIZ.length} · {q.topic}</span>
-        <span className="font-mono text-cyan-300">score {score}</span>
+        <span>Question {(idx % queue.length) + 1} / {queue.length} · {q.topic}</span>
+        <span className="font-mono text-cyan-300">first-try score {score}</span>
       </div>
       <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-slate-800">
-        <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${((idx % QUIZ.length) / QUIZ.length) * 100}%` }} />
+        <div className="h-full rounded-full bg-cyan-500 transition-all" style={{ width: `${((idx % queue.length) / queue.length) * 100}%` }} />
       </div>
 
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
@@ -774,7 +835,7 @@ function QuizRunner({ onDrillTopic }: { onDrillTopic: (t: string) => void }) {
 
       {picked !== null && (
         <button onClick={next} className="mt-3 flex items-center gap-1 rounded-md bg-cyan-700 min-h-11 px-4 py-2 text-[13px] font-bold text-white hover:bg-cyan-800">
-          {idx + 1 >= QUIZ.length ? 'See results' : 'Next question'} <ChevronRight className="h-4 w-4" />
+          {idx + 1 >= queue.length ? 'See results' : 'Next question'} <ChevronRight className="h-4 w-4" />
         </button>
       )}
     </div>

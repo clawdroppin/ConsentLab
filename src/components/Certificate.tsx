@@ -43,12 +43,12 @@ function drawCertificate(name: string, dateStr: string): string {
     770, '400 30px system-ui, sans-serif', '#94a3b8',
   )
   center(
-    'covering GDPR/ePrivacy, CPRA/CPRA, GPC, IAB TCF 2.2, GPP/USP, server-side consent relay, and CMP architecture',
+    'covering GDPR/ePrivacy, CCPA/CPRA, GPC, IAB TCF, GPP/USP, Japan APPI / 外部送信規律, server-side consent relay, and CMP architecture',
     820, '400 26px system-ui, sans-serif', '#64748b',
   )
 
   center(`Issued ${dateStr}`, 950, '400 26px ui-monospace, monospace', '#64748b')
-  center('All exercises verified by real code execution — not attendance.', 1000, 'italic 400 22px system-ui, sans-serif', '#475569')
+  center('Labs and projects verified by automated checks — not attendance.', 1000, 'italic 400 22px system-ui, sans-serif', '#475569')
 
   // Seal
   x.beginPath(); x.arc(W - 200, H - 200, 80, 0, Math.PI * 2)
@@ -89,7 +89,7 @@ export default function Certificate() {
           <p className="mt-0.5 text-[12.5px] text-slate-400">
             {allDone
               ? `All ${LABS.length} labs and ${PROJECTS.length} capstones verified. Claim your certificate — it renders as a real PNG you can keep, post, or put on a résumé.`
-              : `Locked — complete all ${LABS.length} labs and ${PROJECTS.length} capstones to unlock (${s.labsDone.filter(Boolean).length + s.projectsDone.filter(Boolean).length}/${LABS.length + PROJECTS.length} done).`}
+              : `Locked — complete all ${LABS.length} labs and ${PROJECTS.length} capstones to unlock (${s.labsDone.filter(Boolean).length + s.projectsDone.filter(Boolean).length}/${LABS.length + PROJECTS.length} done · curriculum mastery ${s.mastery}%).`}
           </p>
         </div>
         {allDone ? <Download className="h-5 w-5 text-slate-400" /> : <Lock className="h-5 w-5 text-slate-400" />}
