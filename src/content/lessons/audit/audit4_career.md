@@ -116,14 +116,14 @@ Name the four portfolio artifacts recommended for a CMP career, in order (CMP en
 ? The four: ship the CMP engine, publish an audit report, write an integration guide, contribute open source. The point is variety of proof — an engine shows code, a report shows judgment, a guide shows communication, and a contribution shows collaboration; a stack of certifications alone shows none of those.
 
 @@flashcards
-Privacy Engineer :: the role title that consolidates law + code + audit skills
-CIPP/E :: IAPP European privacy cert — the recognized baseline
-CIPP/US :: IAPP US privacy cert
-Portfolio artifact :: published audit report > any certificate
-Consent-gated testing :: the compliant A/B pattern — only consenting users
-Translator mindset :: privacy engineers translate law, code, and marketing
-90-day plan :: tracks → artifact → cert → applications
-Audit log discipline :: record everything, prove everything, assume nothing
+A role consolidates law, code and audit skills for consent systems — what is that title? :: the role title that consolidates law + code + audit skills
+You want the recognized baseline European privacy certificate from IAPP — which one is it? :: IAPP European privacy cert — the recognized baseline
+You want the US-focused IAPP privacy certificate — which one is it? :: IAPP US privacy cert
+A certificate alone does not prove you can audit a site — what portfolio artifact outweighs any certificate? :: published audit report > any certificate
+You want to A/B test a new banner, but only consenting users should be in the experiment — what is the compliant pattern? :: the compliant A/B pattern — only consenting users
+Privacy engineers sit between lawyers, engineers and marketers — what mindset translates all three? :: privacy engineers translate law, code, and marketing
+You want tracks, an artifact, a certificate and applications in ninety days — what does that sequence look like? :: tracks → artifact → cert → applications
+You assume nothing and record everything so a finding can be proved later — what discipline is that? :: record everything, prove everything, assume nothing
 
 @@exercise Warm-up: Does the answer mention a concept?
 First, practice the primitive: write `mentions(answer, needles)` — a building block only. On its own it is exactly what the final exercise fixes: a single substring hit is not evidence that an answer is right. that takes a string `answer` and an array of strings `needles`, and returns `true` when the lowercased answer contains ANY needle (case-insensitive). Return `false` for empty/missing answers or an empty `needles` array.

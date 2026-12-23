@@ -154,14 +154,14 @@ Write the data attribute pair that (a) classifies a script as marketing and (b) 
 ? The pair is `data-category` (which consent decision gates this tag) plus `data-src` (the real URL held inert until promotion). A partial answer using only `src` fails the stem: that triggers the fetch the pattern exists to prevent. Unquoted values are legal HTML, so the second accepted answer differs only in quoting — the attribute *names* are what must be exact.
 
 @@flashcards
-type="text/plain" :: the inert-script pattern — browser treats it as a data block, not executable code
-data-src :: holds the real tracker URL until promotion; house convention — do not rely on src being unfetched in every browser/optimizer
-Promotion :: swapping type/src to activate a blocked tag after consent
-Idempotent loader :: guard against double-firing when promoted twice
-data-category :: the taxonomy link between UI toggles, consent state, and tags
-GTM Consent Mode :: gtag('consent','update') gates tags inside a loaded container
-Prior blocking :: the only way to guarantee a beacon never fires
-Cold-load audit :: zero non-essential network requests before any interaction
+A marketing script must sit in the page without executing until consent — which inert type makes the browser treat it as a data block, not code? :: the inert-script pattern — browser treats it as a data block, not executable code
+You keep the real tracker URL in an attribute until promotion, rather than relying on src never being fetched — which house-convention attribute holds it? :: holds the real tracker URL until promotion; house convention — do not rely on src being unfetched in every browser/optimizer
+Consent is granted, so an inert tag must finally execute — what is that activation step called, and what does it change? :: swapping type/src to activate a blocked tag after consent
+A promoted tag fires twice because the loader ran twice — what property should the loader have to prevent double-firing? :: guard against double-firing when promoted twice
+UI toggles, consent state and individual tags must share one taxonomy link — which attribute ties them together? :: the taxonomy link between UI toggles, consent state, and tags
+Tags live inside a loaded GTM container, so gtag consent updates must gate them — which mechanism does that? :: gtag('consent','update') gates tags inside a loaded container
+You must guarantee a beacon never fires before consent — which architecture is the only way, and why? :: the only way to guarantee a beacon never fires
+Before any user interaction, the Network tab must show zero non-essential requests — what audit is that? :: zero non-essential network requests before any interaction
 
 @@text
 ## Worked example — promote only what consent actually grants, twice

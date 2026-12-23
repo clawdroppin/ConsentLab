@@ -193,21 +193,21 @@ Decide from this decoded Core String: `vendorConsents: { "347": 0, "512": 1 }`, 
 ? Vendor gate first: 347 has no vendor consent, so Purpose 1's purpose consent (and even its LI bit) cannot rescue it — the Purpose-1-bypass error. 512 passes the vendor gate and both purposes are consented. A purpose-only reading fires 347 wrongly; a vendor-only reading blocks 512 wrongly.
 
 @@flashcards
-TCF :: IAB Transparency & Consent Framework — EEA/UK programmatic consent
-TCF v2.4 :: current framework version (May 2026) — purposes, special purposes, features, special features, vendors
-Consent string :: dot-separated base64url segments: Core String.Disclosed Vendors[.Publisher TC] carrying vendor/purpose consent + legitimate-interest bits
-GPP :: Global Privacy Platform 1.0 (no 1.1 core) — required header + versioned sections (IDs 1–27), ~-joined, decoded per section
-USNat :: GPP section 7 — single MSPA US National common signal, not per-state opt-outs
-US state sections :: GPP sections 8–27 — one per state (8 usca, 10 usco, 12 usct, 16 ustx…)
-USP :: legacy 4-char US Privacy String (deprecated GPP section 6 uspv1): version, offered, sale opt-out, share opt-out
-1YNN :: USP: version 1, opt-out offered, opted out of neither sale nor share — not an opt-out
-GPC :: browser signal (navigator.globalPrivacyControl / Sec-GPC: 1) — applicable-state sale/share opt-out, not a GPP section, not a global override
-GVL :: Global Vendor List — the live registry of TCF vendors (names checked 2026-12-21, vendorListVersion 190)
-Purposes vs Features :: purposes = the why (legal bases); features = the how (technical capabilities)
-Purpose 1 :: "Store and/or access information on a device" — still gated on vendor consent, no bypass
-Purpose 10 :: "Develop and improve services" — not geolocation
-Special Feature 1 :: "Use precise geolocation data" — own opt-in in specialFeatureOptins
-Decoded core, vendor 347 consent 0, Purpose 3 consent 1 :: block — the vendor gate runs before purpose coverage
+A European publisher must tell each ad vendor whether it may run, in a format every vendor decodes the same way — which framework and vocabulary supplies that? :: IAB Transparency & Consent Framework — EEA/UK programmatic consent
+A vendor's docs cite an older framework version for purposes, features and vendors — which version is current, and what does it cover? :: current framework version (May 2026) — purposes, special purposes, features, special features, vendors
+Your CMP must emit one portable string carrying vendor consent, purpose consent and legitimate-interest bits — how is that TC string structured? :: dot-separated base64url segments: Core String.Disclosed Vendors[.Publisher TC] carrying vendor/purpose consent + legitimate-interest bits
+You must serve US state signals and the EU TC string through one required header — which umbrella platform, and how are its sections joined and decoded? :: Global Privacy Platform 1.0 (no 1.1 core) — required header + versioned sections (IDs 1–27), ~-joined, decoded per section
+A GPP payload has a section 7 signal covering many US states at once instead of per-state opt-outs — what is that section? :: GPP section 7 — single MSPA US National common signal, not per-state opt-outs
+You need a separate GPP section for Colorado and Texas, not one US-wide flag — which section range is per-state, and what are a couple of examples? :: GPP sections 8–27 — one per state (8 usca, 10 usco, 12 usct, 16 ustx…)
+A legacy US signal arrives as exactly four characters before GPP section 6 is retired — what does each character encode? :: legacy 4-char US Privacy String (deprecated GPP section 6 uspv1): version, offered, sale opt-out, share opt-out
+You decode a legacy USP string as 1YNN — what has the user actually done? :: USP: version 1, opt-out offered, opted out of neither sale nor share — not an opt-out
+A browser sends navigator.globalPrivacyControl = true in the US but not in Berlin — what kind of signal is this, and is it a GPP section or a global override? :: browser signal (navigator.globalPrivacyControl / Sec-GPC: 1) — applicable-state sale/share opt-out, not a GPP section, not a global override
+Your vendor gate must check against the live registry of TCF vendors rather than a hard-coded list — which registry, and how fresh was it at the last check? :: Global Vendor List — the live registry of TCF vendors (names checked 2026-12-21, vendorListVersion 190)
+A teammate treats 'use precise geolocation' as a purpose — why is that the wrong bucket, and how do purposes and features differ? :: purposes = the why (legal bases); features = the how (technical capabilities)
+A vendor argues Purpose 1, 'store and/or access information on a device', bypasses its vendor consent — does it? :: "Store and/or access information on a device" — still gated on vendor consent, no bypass
+A teammate maps precise geolocation to Purpose 10 — what does Purpose 10 actually cover? :: "Develop and improve services" — not geolocation
+You need a separate opt-in just for precise geolocation, distinct from purpose consent — where does it live? :: "Use precise geolocation data" — own opt-in in specialFeatureOptins
+Decoded core: vendor 347 consent is 0 but Purpose 3 consent is 1 — may vendor 347 fire? :: block — the vendor gate runs before purpose coverage
 
 @@exercise Name the segments of a TC string
 A raw TC string is dot-separated base64url segments in fixed order: Core String, then Disclosed Vendors (mandatory since TCF 2.3), then optional Publisher TC. Write `tcSegmentKinds(raw)` returning `["core", "disclosed-vendors"]` for a two-segment string, `["core", "disclosed-vendors", "publisher-tc"]` for three, and `[]` for anything malformed (not a string, fewer than two segments, or any empty segment) — fail closed, never guess a missing segment.

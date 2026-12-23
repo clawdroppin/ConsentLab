@@ -109,9 +109,9 @@ Under ITP 2.1, the 7-day cap on persistent `document.cookie` applies to:
 ? ITP 2.1 (2019) capped *all* persistent `document.cookie` at 7 days, first-party included — party is not the variable. "Only third-party" and "interaction lifts the cap" both import the ITP 1.0 classified-domain purge (30 days without interaction) into the wrong version. "Only domains classified as trackers" is that same 1.0 rule; 2.2's 1-day tightening is about a cross-site-tracker navigation, not classification.
 
 @@quiz
-Scenario: `ads.example` sets `uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned` while the user is on `shopdemo.example`. The user then opens the same ad on `other.example`. What happens to the cookie?
+Scenario: `ads.example` sets `uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c; Max-Age=31536000; Secure; SameSite=None; Partitioned` while the user is on `shopdemo.example`. The user then opens the same ad on `other.example`. What happens to the cookie?
 * `ads.example` gets a separate partitioned cookie per top-level site, so the `shopdemo.example` value is not read on `other.example` — no cross-site profile
-- The same `uid=xyz` cookie is shared, because it is encrypted and only `ads.example` can read it
+- The same `uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c` cookie is shared, because it is encrypted and only `ads.example` can read it
 - The cookie becomes first-party, so browsers stop blocking it on `other.example`
 - It expires after 7 days, because `Partitioned` sets an ITP lifetime
 ? Partitioning keys storage by top-level site; it does not encrypt the value, does not change the cookie's third-party status, and says nothing about expiry — the 7-day figure belongs to ITP `document.cookie` rules, not to the `Partitioned` attribute. The valid header in the stem also shows the required trio together: `Secure` + `SameSite=None` + `Partitioned`.
@@ -125,23 +125,23 @@ Scenario: an embedded third-party widget on a consent-gated page wants its block
 ? `requestStorageAccess()` is a mechanism, not consent: the browser only prompts after prior interaction, and your CMP must decide *whether* to call it based on the consent state. Treating the prompt as consent, or assuming automatic grant, reverses that gate.
 
 @@drill
-Write the complete `Set-Cookie` attribute string (name=value included, no "Set-Cookie:" prefix) for a cookie named `uid` with value `xyz` that lasts one year, is sent cross-site, and is partitioned per top-level site per CHIPS.
-= uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned
-= uid=xyz; Max-Age=31536000; SameSite=None; Secure; Partitioned
-= uid=xyz; Path=/; Max-Age=31536000; Secure; SameSite=None; Partitioned
+Write the complete `Set-Cookie` attribute string (name=value included, no "Set-Cookie:" prefix) for a cookie named `uid` with value `8f3a1c9d2e4b6a07c5d8e2a4f60b91c` that lasts one year, is sent cross-site, and is partitioned per top-level site per CHIPS.
+= uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c; Max-Age=31536000; Secure; SameSite=None; Partitioned
+= uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c; Max-Age=31536000; SameSite=None; Secure; Partitioned
+= uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c; Path=/; Max-Age=31536000; Secure; SameSite=None; Partitioned
 ? `Partitioned` requires `SameSite=None`, which requires `Secure` — dropping either makes the cookie rejected, not merely less partitioned. Attribute order does not matter, and `Max-Age=31536000` is 365 days. An answer with `SameSite=Lax` or without `Secure` fails the stem even if the name, value and lifetime are right.
 
 @@flashcards
-fingerprinting :: identifying a device by combining browser/hardware signals (GPU, fonts, screen) instead of storing a cookie
-ePrivacy Art. 5(3) :: consent required for ANY access to information on the device — fingerprinting included, not just storage
-ITP :: Safari's Intelligent Tracking Prevention — versioned cookie/storage rules (see ITP 1.0 / 2.1 / 2.2)
-ITP 1.0 :: 2017 — no general 7-day cap; classified tracking domains purged after 30 days without interaction, HTML5 storage partitioned
-ITP 2.1 :: 2019 — 7-day cap on ALL persistent document.cookie, first-party and third-party
-ITP 2.2 :: 1-day cap for persistent cookies set after a cross-site-tracker navigation with a query string or fragment
-CHIPS :: Cookies Having Independent Partitioned State — the Partitioned cookie attribute, Chromium's partitioning mechanism
-Partitioned :: cookie attribute keying storage per top-level site; requires Secure and SameSite=None
-Storage Access API :: Safari's mechanism for embedded third-party content to request access to its own blocked storage — after prior user interaction
-entropy :: the tracking power of a fingerprint — bits of uniqueness; 20+ bits identifies ~1 in a million devices
+A script identifies a device by combining GPU, font and screen signals instead of storing a cookie — what technique is that? :: identifying a device by combining browser/hardware signals (GPU, fonts, screen) instead of storing a cookie
+A fingerprinting script reads the GPU without writing a byte — which article still requires consent, and why? :: consent required for ANY access to information on the device — fingerprinting included, not just storage
+Safari caps persistent document.cookie differently by version — which Safari system is that, and what versions matter? :: Safari's Intelligent Tracking Prevention — versioned cookie/storage rules (see ITP 1.0 / 2.1 / 2.2)
+In 2017 Safari had no general 7-day cap — what did ITP 1.0 do instead to tracking domains and HTML5 storage? :: 2017 — no general 7-day cap; classified tracking domains purged after 30 days without interaction, HTML5 storage partitioned
+A first-party persistent document.cookie vanishes after seven days in Safari — which version caps ALL persistent document.cookie, first-party included? :: 2019 — 7-day cap on ALL persistent document.cookie, first-party and third-party
+A persistent cookie set after a cross-site-tracker navigation with a query string or fragment lasts only one day — which version tightens it that way? :: 1-day cap for persistent cookies set after a cross-site-tracker navigation with a query string or fragment
+A third-party cookie is keyed per top-level site so an ad network cannot build one cross-site profile — which Chromium mechanism and attribute do that? :: Cookies Having Independent Partitioned State — the Partitioned cookie attribute, Chromium's partitioning mechanism
+You add the Partitioned attribute to a cross-site cookie — what does it key storage by, and which two attributes must accompany it? :: cookie attribute keying storage per top-level site; requires Secure and SameSite=None
+Embedded third-party content wants access to its own blocked storage — which Safari mechanism lets it request that, and after what prior interaction? :: Safari's mechanism for embedded third-party content to request access to its own blocked storage — after prior user interaction
+Twenty or more bits of combined signal uniqueness identifies roughly one in a million devices — what measure is that, and what does 20+ bits mean? :: the tracking power of a fingerprint — bits of uniqueness; 20+ bits identifies ~1 in a million devices
 
 @@text
 ## Worked example — score a fingerprint by adding bits
@@ -213,7 +213,7 @@ function buildPartitionedCookie(name, value) {
   throw new Error("TODO: implement buildPartitionedCookie");
 }
 @@tests
-check(buildPartitionedCookie("uid", "xyz"), "uid=xyz; Max-Age=31536000; Secure; SameSite=None; Partitioned", "exact string");
+check(buildPartitionedCookie("uid", "8f3a1c9d2e4b6a07c5d8e2a4f60b91c"), "uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c; Max-Age=31536000; Secure; SameSite=None; Partitioned", "exact string");
 check(buildPartitionedCookie("_ga", "GA1.2.3"), "_ga=GA1.2.3; Max-Age=31536000; Secure; SameSite=None; Partitioned", "another cookie");
 @@hint
 Tier 1 — concept: CHIPS needs the full trio together — cross-site sending, HTTPS, and partitioning — or the browser rejects it.

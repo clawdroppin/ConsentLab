@@ -179,16 +179,16 @@ List the three behavioral classes of privacy regimes described in this lesson (p
 ? Class 1 prior opt-in (EU/EEA/UK), class 2 opt-out+GPC (US states), class 3 general data protection only. A mapping that puts Brazil or Korea unqualifiedly in class 1, or that treats class 3 as "no duties" (Japan APPI, Australia APPs apply), has missed the qualifications this lesson exists to teach — a mapping that does not match the jurisdiction to the class's defining behaviour is wrong, even if it names real countries.
 
 @@flashcards
-ePrivacy baseline :: EU/EEA prior opt-in — the strictest class, everything else varies from it
-UK PECR :: survives Brexit; ICO still enforces cookie consent; EU–UK adequacy duration UNVERIFIED (checked 2026-12-21)
-LGPD :: Brazil — GDPR-inspired, ANPD enforces; consent is one of ten legal bases (Art. 7), no dedicated cookie opt-in rule
-PIPL :: China — consent is one of six bases (Art. 13); separate consent for sensitive PI and cross-border transfers; CAC assessment thresholds apply
-PIPEDA :: Canada — consent-aware; breach reporting only on real risk of significant harm, generally within 72h of determining the breach
-Australia Privacy Act :: APPs, no dedicated cookie law; breach notification since 2020; online privacy code not enacted as of snapshot
-Korea PIPA :: consent-structured but Arts. 15–17 exceptions; separate consent for sensitive and location data — qualified, not blanket opt-in
-Geo-IP :: the standard regime signal — IP → country, imperfect (VPNs)
-Strictest-wins :: heuristic only — conflicting geo signals default to the strictest regime; applicability follows GDPR Art. 3 + national ePrivacy law, not a "strictest wins" statute
-GPP :: IAB Global Privacy Platform 1.0 — required header + versioned sections 1–27 (7 USNat/MSPA, 8–27 per-state, 6 uspv1 deprecated); GPC is a browser signal, not a section
+EU/EEA prior opt-in is the strictest class — how do other regimes vary from that baseline? :: EU/EEA prior opt-in — the strictest class, everything else varies from it
+After Brexit, does UK cookie consent survive, who enforces it, and was the EU–UK adequacy duration verified at the last check? :: survives Brexit; ICO still enforces cookie consent; EU–UK adequacy duration UNVERIFIED (checked 2026-12-21)
+A Brazilian site chooses consent as one of ten LGPD bases — is there a dedicated cookie opt-in rule, and who enforces the law? :: Brazil — GDPR-inspired, ANPD enforces; consent is one of ten legal bases (Art. 7), no dedicated cookie opt-in rule
+A Chinese site processes sensitive personal information and transfers it abroad — what separate consents and CAC thresholds apply? :: China — consent is one of six bases (Art. 13); separate consent for sensitive PI and cross-border transfers; CAC assessment thresholds apply
+A Canadian breach is determined, but harm is not yet real — when must breach reporting happen, and what risk test applies? :: Canada — consent-aware; breach reporting only on real risk of significant harm, generally within 72h of determining the breach
+An Australian site has no dedicated cookie law — what APPs, breach notification and online privacy code status apply? :: APPs, no dedicated cookie law; breach notification since 2020; online privacy code not enacted as of snapshot
+A Korean site treats PIPA as blanket opt-in for sensitive and location data — what exceptions and separate consents qualify that? :: consent-structured but Arts. 15–17 exceptions; separate consent for sensitive and location data — qualified, not blanket opt-in
+Your engine assigns regimes by IP address — what is the standard signal, and why is it imperfect with VPNs? :: the standard regime signal — IP → country, imperfect (VPNs)
+Geo signals conflict, so you default to the strictest regime — is 'strictest wins' a statute, or only a heuristic, and what actually decides applicability? :: heuristic only — conflicting geo signals default to the strictest regime; applicability follows GDPR Art. 3 + national ePrivacy law, not a "strictest wins" statute
+You must emit one required header with versioned sections 1–27, including USNat, per-state and deprecated uspv1 sections — which platform, and is GPC a section? :: IAB Global Privacy Platform 1.0 — required header + versioned sections 1–27 (7 USNat/MSPA, 8–27 per-state, 6 uspv1 deprecated); GPC is a browser signal, not a section
 
 @@text
 ## Worked example — decide per regime, not per country label

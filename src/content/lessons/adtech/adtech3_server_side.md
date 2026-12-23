@@ -179,15 +179,15 @@ Name, in order, the three checks the edge gate must make before forwarding an EU
 ? Signature first, because an unverified receipt's categories are untrusted; per-category grants second, because the receipt — not the request — decides; regime third, because the US opt-out branch presupposes a verified receipt. Listing "region first" or "request categories first" reverses a load-bearing check.
 
 @@flashcards
-sGTM :: server-side GTM container — browser tags fire into it, it fans out to vendors
-CAPI :: Conversions API — server-to-server conversion events with hashed PII
-Edge gate :: server-side consent verification before any vendor forwarding — per category, signature first
-Geo-IP at edge :: authoritative regime assignment (law4) happens server-side
-Dedupe :: event-ID based dedupe when browser + server both fire — first arrival wins, duplicate discarded whole
-First-party endpoint :: metrics.yourdomain.com — first-party (not third-party-blocked), but still subject to first-party browser limits and consent law; not an exemption
-PII hashing :: keyed hash (e.g. HMAC, secret held separately) of email/phone at the edge — pseudonymous personal data, not anonymous; needs purpose, access, retention, and security controls; never log raw PII
-ad_user_data :: Consent Mode switch governing hashed-PII transmission in CAPI — distinct from ad_storage
-Container drift :: marketers edit containers — enforce consent outside them
+Browser tags fire into a container on your own server, which fans events out to vendors — what is that server-side GTM setup? :: server-side GTM container — browser tags fire into it, it fans out to vendors
+Conversions move server-to-server with hashed PII instead of relying only on the browser pixel — what is that Meta-style API? :: Conversions API — server-to-server conversion events with hashed PII
+A server-side tag arrives before any consent check — where must consent be verified, and what must be checked first? :: server-side consent verification before any vendor forwarding — per category, signature first
+Regime assignment must be authoritative and consistent, not left to a client-side guess — where does it happen in a server-side setup? :: authoritative regime assignment (law4) happens server-side
+The same conversion fires from the browser and from the server — how do you keep one event, not two? :: event-ID based dedupe when browser + server both fire — first arrival wins, duplicate discarded whole
+You move analytics to metrics.yourdomain.com — does first-party hosting remove consent and browser limits? :: metrics.yourdomain.com — first-party (not third-party-blocked), but still subject to first-party browser limits and consent law; not an exemption
+You hash email and phone at the edge before forwarding them — what kind of hash, where does the secret live, and why is the result still personal data? :: keyed hash (e.g. HMAC, secret held separately) of email/phone at the edge — pseudonymous personal data, not anonymous; needs purpose, access, retention, and security controls; never log raw PII
+A CAPI send needs to transmit hashed PII, but ad_storage alone does not authorize it — which Consent Mode switch governs hashed-PII transmission, and how does it differ? :: Consent Mode switch governing hashed-PII transmission in CAPI — distinct from ad_storage
+Marketers keep editing the GTM container and reintroducing unconsented tags — where must consent be enforced to survive drift? :: marketers edit containers — enforce consent outside them
 
 @@exercise Warm-up: Does any category have a grant?
 This helper answers only the narrow question "is at least one value exactly `true`?" — it is **not** a forwarding decision. The edge gate below decides per category; a scalar any-grant check would ship denied categories. Write `anyGranted(categories)` returning `true` when at least one value in the `categories` object is exactly `true` — and `false` for `{}`, all-false objects, and `null` input (never throw).

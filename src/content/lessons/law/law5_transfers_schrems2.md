@@ -125,15 +125,15 @@ Name the 2023 EU adequacy decision that covers US companies which self-certify c
 ? The EU-US Data Privacy Framework (DPF), adopted by the Commission in July 2023 after the CJEU's Schrems II ruling (2020) invalidated Privacy Shield — following the US Executive Order 14086 and Data Protection Review Court safeguards. (The later Lata v European Parliament challenge, dismissed in 2024, was a challenge *to* the DPF, not the rationale for adopting it; there is no "GDPR Modernization" event.) A drill answer of "Privacy Shield" names the framework Schrems II killed, not the 2023 replacement.
 
 @@flashcards
-restricted transfer :: any disclosure or remote access of EEA personal data from a third country — follows the data, not the paperwork
-adequacy decision :: Commission finding that a country (or certified framework) offers essentially equivalent protection — data flows without extra safeguards
-SCCs :: Standard Contractual Clauses — the EU Commission's template contract for transfers, valid post-Schrems II only with a TIA
-TIA :: Transfer Impact Assessment — documented case-by-case analysis of destination-country law, required alongside SCCs
-BCRs :: Binding Corporate Rules — NCA-approved intra-group transfer rules for multinational companies
-Schrems II :: 2020 CJEU ruling killing Privacy Shield and conditioning SCCs on TIAs + supplementary measures
-DPF :: EU-US Data Privacy Framework — July 2023 adequacy decision for US companies that self-certify; adopted after Schrems II invalidated Privacy Shield (US EO 14086 safeguards)
-supplementary measures :: extra safeguards (encryption, pseudonymization) added when a TIA finds the destination law weak
-Origin test :: Chapter V turns on EEA origin, including remote access — not vendor HQ, consent, or cookie involvement
+EEA personal data is disclosed or remotely accessed from a third country — what makes that a restricted transfer, regardless of paperwork? :: any disclosure or remote access of EEA personal data from a third country — follows the data, not the paperwork
+A country or certified framework offers essentially equivalent protection — what Commission finding lets data flow without extra safeguards? :: Commission finding that a country (or certified framework) offers essentially equivalent protection — data flows without extra safeguards
+You use the EU Commission's template contract for a third-country transfer — what else is required post-Schrems II? :: Standard Contractual Clauses — the EU Commission's template contract for transfers, valid post-Schrems II only with a TIA
+SCCs alone do not survive a weak destination law — what documented, case-by-case assessment must accompany them? :: Transfer Impact Assessment — documented case-by-case analysis of destination-country law, required alongside SCCs
+A multinational wants intra-group transfers under NCA-approved rules — what are those rules called? :: Binding Corporate Rules — NCA-approved intra-group transfer rules for multinational companies
+Privacy Shield fell and SCCs became conditional in 2020 — which CJEU ruling did that, and what conditions did it impose? :: 2020 CJEU ruling killing Privacy Shield and conditioning SCCs on TIAs + supplementary measures
+US companies self-certify under the July 2023 EU-US framework adopted after Privacy Shield fell — what safeguards and decision underpin it? :: EU-US Data Privacy Framework — July 2023 adequacy decision for US companies that self-certify; adopted after Schrems II invalidated Privacy Shield (US EO 14086 safeguards)
+A TIA finds the destination law weak — what extra safeguards can be added alongside SCCs? :: extra safeguards (encryption, pseudonymization) added when a TIA finds the destination law weak
+Chapter V turns on EEA origin, including remote access — why are vendor headquarters, consent or cookie involvement not the test? :: Chapter V turns on EEA origin, including remote access — not vendor HQ, consent, or cookie involvement
 
 @@text
 ## Worked example — run one TIA before you code it

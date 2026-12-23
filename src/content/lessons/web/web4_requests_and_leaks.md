@@ -141,14 +141,14 @@ Write the CSP directive value that allows scripts only from self and https://ana
 ? Directive order does not matter, but both `script-src` and `connect-src` must be present and `'self'` must be quoted — an unquoted `self` is a host named "self", not the origin. A value with only `default-src` leaves script/connect decisions to the fallback, which is a different (weaker) policy than the stem asks for; a value allowing `*` permits any origin.
 
 @@flashcards
-initiator column :: DevTools Network — shows which script created a request; attribution gold
-CSP :: server-enforced allowlist of script/connect sources; report-only mode is the auditor's friend
-preflight (OPTIONS) :: CORS permission check before a non-simple cross-origin request
-Referer leak :: every request you send tells the receiver where you came from
-preconnect leak :: link rel=preconnect warms connections before consent
-IP as personal data :: GDPR treats IP addresses as personal data — geo-IP drives region logic
-blocked:tracker :: Chromium's block reason when a tracker classifier stops a request
-preserve log :: keeps Network entries across navigations for end-to-end consent tracing
+A request fires before consent, but you cannot tell which script created it — which DevTools Network column proves attribution? :: DevTools Network — shows which script created a request; attribution gold
+You want a server-enforced allowlist of script and connect sources, with report-only mode for auditing — which policy header is that? :: server-enforced allowlist of script/connect sources; report-only mode is the auditor's friend
+A non-simple cross-origin request is checked before the real request is sent — what permission check is that? :: CORS permission check before a non-simple cross-origin request
+Every request you send tells the receiver where you came from — what leak is that, and why does it matter before consent? :: every request you send tells the receiver where you came from
+A link rel=preconnect warms connections to a tracker before consent — why is that a leak? :: link rel=preconnect warms connections before consent
+Geo-IP drives your region logic, but the IP address itself is data about a person — under which regulation is it personal data? :: GDPR treats IP addresses as personal data — geo-IP drives region logic
+Chromium stops a request and labels the block reason — what label identifies a tracker-classifier block? :: Chromium's block reason when a tracker classifier stops a request
+You need Network entries to survive navigations for end-to-end consent tracing — what DevTools setting keeps them? :: keeps Network entries across navigations for end-to-end consent tracing
 
 @@text
 ## Worked example — reduce a URL to its origin

@@ -144,15 +144,15 @@ List the five fields every consent receipt must carry (categories, timestamp, po
 ? The five are category choices, UTC timestamp, policy version, pseudonymous consent id, and region/regime (or a signature/hash). A list that stops at four — or substitutes a name or an IP for the pseudonymous id — fails the stem: the receipt must prove *what* was agreed, *when*, under *which* policy, linkable to the audit log without identifying the user, and in *which* regime the prompt appeared.
 
 @@flashcards
-Consent receipt :: the structured record of a decision — categories, timestamp, version, id
-policyVersion :: bump on purpose change → forces re-prompt; consent is to a version
-consentId :: pseudonymous unguessable id linking client receipt to server audit log
-Hash chain :: each receipt hashes the previous — tamper-evidence, client-side mirror
-Storage event :: syncs consent across tabs via localStorage changes
-ITP :: Safari's Intelligent Tracking Prevention — assume client storage can vanish
-Server-side truth :: the audit record of record lives on the server, not in the browser
-Graceful degradation :: storage blocked → session-only consent, no persistence claims
-Three duration clocks :: 12 months = US opt-out re-ask only; 13 months = TCF TC-string cap; evidence retention = purpose-specific (policy/DPA)
+A visitor grants analytics under policy v3 — what structured record proves the categories, time, version and id? :: the structured record of a decision — categories, timestamp, version, id
+The policy changes materially, so stored v3 receipts must stop driving trackers — which field forces a re-prompt? :: bump on purpose change → forces re-prompt; consent is to a version
+A client edits its local receipt to 'granted' — which pseudonymous, unguessable id links the client receipt to the server audit log? :: pseudonymous unguessable id linking client receipt to server audit log
+Each receipt should hash the previous one so tampering is detectable — what tamper-evidence pattern does that describe? :: each receipt hashes the previous — tamper-evidence, client-side mirror
+A visitor accepts in one tab, but another tab keeps stale state — which localStorage mechanism syncs consent across tabs? :: syncs consent across tabs via localStorage changes
+Safari can silently drop client storage, so consent cannot live only in the browser — which Safari system makes that risk real? :: Safari's Intelligent Tracking Prevention — assume client storage can vanish
+The browser copy is editable, so audits need a record of record somewhere tamper-evident — where does it live? :: the audit record of record lives on the server, not in the browser
+Storage is blocked entirely, so persistence is impossible — what should the engine do instead of claiming persistence? :: storage blocked → session-only consent, no persistence claims
+A teammate says consent expires after 12 months, a TC string lasts 12 months, and evidence must be kept a blanket period — which three durations actually belong to which rules? :: 12 months = US opt-out re-ask only; 13 months = TCF TC-string cap; evidence retention = purpose-specific (policy/DPA)
 
 @@text
 ## Worked example — one receipt, four decisions

@@ -187,15 +187,15 @@ Name the three documents in the "document triangle" and one thing each proves (m
 ? ROPA = the map (what is processed), DPA = the contracts (who else processes it, on what instructions), DPIA = the risk assessment (what could go wrong, mitigated how). A drill answer that swaps DPA and DPIA fails the same way a registry that conflates a signed heading with substance does: right documents, wrong job.
 
 @@flashcards
-DPA :: Art. 28 contract — processor acts only on documented controller instructions
-Art. 28 :: the DPA obligation — sub-processors, security, breach notice, deletion
-ROPA :: Art. 30 register — purposes, bases, recipients, transfers, retention
-DPIA :: Art. 35 impact assessment for high-risk processing
-Sub-processor :: a processor's processor — needs approval + flow-down obligations
-Breach notification :: controller must notify authority within 72h — contracts must enable it
-Document triangle :: ROPA (map) + DPA (contracts) + DPIA (risk)
-DPA as product feature :: for CMP vendors, the DPA template is a sales asset
-Presence is not sufficiency :: a clause heading or registry flag proves presence only; substance needs legal/DPO review
+A vendor processes personal data on your instructions, but no contract exists — which GDPR article requires the agreement, and what does it bind the processor to? :: Art. 28 contract — processor acts only on documented controller instructions
+Your DPA lacks sub-processor approval, security terms and a breach-notice clause — which article's obligations are you missing, and why does that matter? :: the DPA obligation — sub-processors, security, breach notice, deletion
+A DPA asks where personal data is processed, on what basis, by whom and for how long — which register answers that? :: Art. 30 register — purposes, bases, recipients, transfers, retention
+High-risk tracking processing needs a documented impact assessment before launch — which article requires it, and when does it apply? :: Art. 35 impact assessment for high-risk processing
+Your analytics vendor quietly adds a sub-processor — who is that in the chain, and what approval and flow-down obligations apply? :: a processor's processor — needs approval + flow-down obligations
+A vendor breach threatens your own 72-hour authority deadline — what contract duty must enable timely notice? :: controller must notify authority within 72h — contracts must enable it
+You have contracts but no map of processing, and a risk assessment but no contracts — which three documents must fit together? :: ROPA (map) + DPA (contracts) + DPIA (risk)
+You sell a CMP and include a DPA template — why is that a sales asset, not just paperwork? :: for CMP vendors, the DPA template is a sales asset
+A DPA contains a heading 'Security measures' but no evidence or hours — why does presence alone not prove sufficiency? :: a clause heading or registry flag proves presence only; substance needs legal/DPO review
 
 @@exercise Warm-up: Does this vendor need a DPA?
 Art. 28 requires a written contract whenever a vendor processes personal data **on your behalf as a processor**. Role and data both matter: an independent controller needs a different instrument, and a vendor handling no personal data needs no DPA. Write `needsDpa(vendor)` where `vendor` is `{ processesPersonalData, dpa, role }` (`role` is `'processor' | 'controller' | 'none' | undefined`). Return `true` only when `processesPersonalData` is truthy, `role === 'processor'`, and `dpa` is falsy — otherwise `false`. Missing fields read as no.

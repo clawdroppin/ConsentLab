@@ -181,18 +181,18 @@ Decide each hop from the facts (do not reuse the previous answer): (1) EU visito
 ? Hop (1) fails because the sync's purpose (marketing) is denied even though storage is granted — one gate passing is not enough. Hop (2) is the regime gate. Hop (3) splits notice from consent: a plain external send is notice-first, but Art. 31 matching is the consent-gated use. Answering "all blocked" or "all allowed" from a single flag misses each split.
 
 @@flashcards
-RTB :: real-time bidding — sub-100ms auctions for each impression
-Bid request :: OpenRTB-shaped impression + identifiers + consent signals broadcast to exchanges
-DSP :: demand-side platform — buys impressions on behalf of advertisers
-SSP :: supply-side platform — sells publisher inventory
-Cookie sync :: redirect chain mapping vendor IDs — storage/access, needs consent
-Identity graph :: many-to-one mapping of identifiers used for targeting/frequency
-Identity resolution :: vendor rebuilding identity post-3rd-party-cookie (hashed email, first-party)
-Contextual bidding :: bid requests without user identifiers — the no-consent fallback; still sends page/IP/referrer/consent string
-ad_user_data :: distinct Consent Mode switch for transmitting hashed user-provided data — identity resolution needs it AND the identity purpose
-SHA-256 of email :: pseudonymous personal data, not anonymous — dictionary-reversible, needs basis + retention + ad_user_data
-GPC in a bid request :: applicable-state sale/share opt-out, checked before consent flags; inert in the EU
-Japan Art. 31 (forward ref) :: matching cookie-derived data to personal data needs consent; plain external sends are notice-first
+An impression auction must finish in under 100 ms before the page renders an ad — what process is that, and what is it called? :: real-time bidding — sub-100ms auctions for each impression
+An exchange receives an OpenRTB-shaped impression with identifiers and consent signals from many bidders — what is that payload? :: OpenRTB-shaped impression + identifiers + consent signals broadcast to exchanges
+An advertiser buys impressions through a platform that bids on its behalf — which side of the auction is that? :: demand-side platform — buys impressions on behalf of advertisers
+A publisher sells its inventory through a platform that represents the supply side — what is that platform? :: supply-side platform — sells publisher inventory
+Two vendors exchange redirect hops to map each other's IDs onto one user — what is this, and why does it need consent? :: redirect chain mapping vendor IDs — storage/access, needs consent
+A vendor links many identifiers — cookie IDs, emails, device IDs — into one many-to-one person record for targeting — what is that structure? :: many-to-one mapping of identifiers used for targeting/frequency
+Third-party cookies are gone, so a vendor rebuilds identity from hashed email and first-party data — what is that process called? :: vendor rebuilding identity post-3rd-party-cookie (hashed email, first-party)
+Analytics is denied, so you bid on page content, IP and referrer with no user identifiers — what fallback is that, and what still leaks? :: bid requests without user identifiers — the no-consent fallback; still sends page/IP/referrer/consent string
+You want to transmit hashed user-provided data for ads, but marketing consent alone does not cover it — which separate Consent Mode switch governs that, and what else is required? :: distinct Consent Mode switch for transmitting hashed user-provided data — identity resolution needs it AND the identity purpose
+You hash an email with SHA-256 and call it anonymous — why is that wrong, and what do you still need? :: pseudonymous personal data, not anonymous — dictionary-reversible, needs basis + retention + ad_user_data
+A bid request from California carries GPC, but the same bid in the EU does not — how do you evaluate the signal, and when does it apply? :: applicable-state sale/share opt-out, checked before consent flags; inert in the EU
+In Japan you match cookie-derived data to a platform's personal data, while another send is a plain external transmission — which needs consent and which is notice-first? :: matching cookie-derived data to personal data needs consent; plain external sends are notice-first
 
 @@exercise Strip one identifier without mutating
 The bid-request filter removes fields without mutating the input. Write `stripEmailHash(user)` that takes a `user` object shaped like `{ ids: [{ source, id }], email_hash }` and returns a NEW object identical to the input but WITHOUT the `email_hash` key. The input object must be unchanged.

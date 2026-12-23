@@ -140,16 +140,16 @@ Name the four conditions in the GDPR Art. 4(11) definition of consent, then name
 ? Art. 4(11) defines consent as freely given, specific, informed and unambiguous — four conditions. The fifth requirement in this lesson's checklist, withdrawal parity, comes from Art. 7(3), not from Art. 4(11): a list that calls withdrawal an Art. 4(11) element, or that drops freely-given/informed and keeps only "click + withdrawable", has confused definition with the Art. 7 duty. All four Art. 4(11) conditions plus Art. 7(3) are needed for a valid record.
 
 @@flashcards
-ePrivacy Art 5(3) :: the cookie rule — prior consent for any non-essential storage/access
-Planet49 :: CJEU C-673/17 — pre-ticked boxes invalid; IP + time data can be personal
-Cookie wall :: CNIL guidance (reported 2021, UNVERIFIED in 2026-12-21 G1 re-check) — reject must be one click, same layer as accept
-Art 4(11) GDPR :: definition of consent — freely given, specific, informed, unambiguous
-Art 7(3) GDPR :: withdrawal as easy as giving consent — drives persistent revoke UI
-Art 7(1) GDPR :: controller must DEMONSTRATE consent — receipts, logs, versions
-One-stop-shop :: GDPR Art. 56 — lead DPA = main establishment for GDPR supervision only; it does NOT select the ePrivacy cookie rule
-Strictly necessary :: the only ePrivacy exemption — transmission or requested service
-UK PECR :: UK transposition of ePrivacy Art. 5(3) — governs UK visitors' storage acts; ICO enforces
-Consent as universal basis :: misconception — consent is one basis and the storage gate; it does not license transfers or override purpose limitation
+A site loads an analytics cookie before any choice, arguing processing consent is enough — which article governs the storage/access act itself? :: the cookie rule — prior consent for any non-essential storage/access
+A banner ships with marketing pre-ticked and collects IP and time data — which CJEU case invalidates pre-ticked boxes, and what else does it establish? :: CJEU C-673/17 — pre-ticked boxes invalid; IP + time data can be personal
+A site blocks content until consent, and CNIL guidance was reported in 2021 — what parity rule for reject applies, and was that guidance verified at the last check? :: CNIL guidance (reported 2021, UNVERIFIED in 2026-12-21 G1 re-check) — reject must be one click, same layer as accept
+A visitor clicks nothing but stays on the page — what definition of consent does silence fail, and what qualities must consent have? :: definition of consent — freely given, specific, informed, unambiguous
+Consent was one click to give but requires a support ticket to withdraw — which article makes that asymmetry unlawful, and what UI does it drive? :: withdrawal as easy as giving consent — drives persistent revoke UI
+A DPA asks to demonstrate a visitor's consent — which article places that burden, and what evidence satisfies it? :: controller must DEMONSTRATE consent — receipts, logs, versions
+A German company has its main establishment in Ireland and loads cookies for French visitors — does the lead DPA also select the ePrivacy cookie rule? :: GDPR Art. 56 — lead DPA = main establishment for GDPR supervision only; it does NOT select the ePrivacy cookie rule
+Which storage is exempt from ePrivacy consent, and what two tests define it? :: the only ePrivacy exemption — transmission or requested service
+A UK visitor loads an analytics cookie — which UK transposition of ePrivacy Art. 5(3) governs the storage act, and who enforces it? :: UK transposition of ePrivacy Art. 5(3) — governs UK visitors' storage acts; ICO enforces
+A teammate claims consent licenses data transfers and overrides purpose limitation — why is consent not a universal basis? :: misconception — consent is one basis and the storage gate; it does not license transfers or override purpose limitation
 
 @@text
 ## Worked example — judge one real banner before you code it

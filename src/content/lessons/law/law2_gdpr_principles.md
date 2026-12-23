@@ -181,20 +181,20 @@ Name the three parts of a Legitimate Interests Assessment (LIA), in order.
 ? Purpose (is there a real legitimate interest?), necessity (is this processing needed — any less intrusive alternative?), balancing (does the interest override data subjects' rights and reasonable expectations?). All three, documented, or the basis fails. Reciting the three words without documentation, or running purpose + balancing while skipping necessity, is the common failure — an undocumented LIA is no LIA under accountability (Art. 5(2)).
 
 @@flashcards
-Data minimization :: collect the least data for the purpose — applies to the CMP's own receipts
-Purpose limitation :: each purpose toggle maps to distinct destinations; no repurposing
-Accountability (Art 5(2)) :: the controller must DEMONSTRATE compliance — evidence is the job
-ROPA (Art 30) :: Record of Processing Activities — required register, ≥250 staff or risky processing
-DPIA (Art 35) :: impact assessment for high-risk processing — tracking stacks qualify
-SCCs :: Standard Contractual Clauses — the 2021 transfer mechanism after Schrems II
-EU-US DPF :: Data Privacy Framework — adequacy for certified US companies since July 2023
-Art 9 :: special categories need explicit consent or another condition — block inference entirely
-LIA :: Legitimate Interests Assessment — purpose / necessity / balancing test; undocumented = no basis
-LI ≠ storage bypass :: GDPR legitimate interest never overrides ePrivacy Art. 5(3) — non-essential cookies still need consent
-US 12-month rule :: opt-out re-ask window only (California) — honor opt-out ≥12 months before re-asking; not consent expiry
-TCF TC-string cap :: 13 months maximum validity (current framework, including TCF 2.4) — stale after that, re-consent
-Consent evidence retention :: purpose-specific — no universal fixed period; keep while the decision may be challenged, per policy/DPA
-EEA-origin test :: Chapter V turns on data leaving the EEA, not on vendor headquarters — Berlin ≠ London
+Your CMP receipt collects far more than the decision needs — which GDPR principle says collect the least, and where does it apply here? :: collect the least data for the purpose — applies to the CMP's own receipts
+A purpose toggle feeds destinations beyond its stated purpose — which principle forbids repurposing, and how should toggles map? :: each purpose toggle maps to distinct destinations; no repurposing
+A controller claims compliance but cannot demonstrate it — which article makes evidence itself the job? :: the controller must DEMONSTRATE compliance — evidence is the job
+You must keep a required register of purposes, bases and recipients — which article requires it, and when does it apply? :: Record of Processing Activities — required register, ≥250 staff or risky processing
+Your tracking stack is high-risk processing — which article requires an impact assessment? :: impact assessment for high-risk processing — tracking stacks qualify
+After Schrems II, which 2021 transfer mechanism replaces the old contract route for third-country transfers? :: Standard Contractual Clauses — the 2021 transfer mechanism after Schrems II
+A US company self-certifies under the EU-US Data Privacy Framework since July 2023 — what adequacy does that give it? :: Data Privacy Framework — adequacy for certified US companies since July 2023
+Special-category data such as health data is collected for profiling — which article requires explicit consent or another condition, and what should you block? :: special categories need explicit consent or another condition — block inference entirely
+You want legitimate interests for fingerprinting but have no documented assessment — what three tests must an LIA contain? :: Legitimate Interests Assessment — purpose / necessity / balancing test; undocumented = no basis
+Your LIA is documented, so you load non-essential cookies on legitimate interests — why does that still fail the ePrivacy storage gate? :: GDPR legitimate interest never overrides ePrivacy Art. 5(3) — non-essential cookies still need consent
+A teammate says EU consent expires after 12 months — what does the 12-month figure actually govern? :: opt-out re-ask window only (California) — honor opt-out ≥12 months before re-asking; not consent expiry
+A TC string is 14 months old — what maximum validity applies under the current framework, and what follows? :: 13 months maximum validity (current framework, including TCF 2.4) — stale after that, re-consent
+A teammate proposes keeping all consent evidence for a blanket multi-year period — why is there no universal fixed period? :: purpose-specific — no universal fixed period; keep while the decision may be challenged, per policy/DPA
+Chapter V turns on data leaving the EEA, not on vendor headquarters — why does Berlin versus London matter? :: Chapter V turns on data leaving the EEA, not on vendor headquarters — Berlin ≠ London
 
 @@text
 ## Worked example — run one LIA before you code it

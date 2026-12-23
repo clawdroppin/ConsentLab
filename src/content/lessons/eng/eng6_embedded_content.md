@@ -145,15 +145,15 @@ Which YouTube embed domain avoids setting cookies until playback begins?
 ? `youtube-nocookie.com` suppresses cookie setting until playback begins, which is why it is used *after* consent. Answering `www.youtube.com` or a generic "nocookie" misses the exact host. Even the correct host is not a bypass: the render-time connection still leaks IP/UA to Google.
 
 @@flashcards
-Facade :: static first-party placeholder shown instead of a third-party embed; the real iframe loads only on click — no third-party request before the click, but the click is not consent by itself
-Facade obligations :: purpose disclosed before the click, scope limited to that one embed/provider, decision recorded, and revocation tears the embed down and clears its storage
-Facade poster bug :: the placeholder thumbnail must be self-hosted — a provider-CDN preview image is itself a tracking request
-youtube-nocookie.com :: privacy-enhanced YouTube embed host; suppresses cookies until playback but still leaks IP/UA on connect — not a consent bypass
-Self-hosted fonts :: serve font files from your own domain (subset + font-display: swap) — removes the Google Fonts request that leaks every visitor's IP
-reCAPTCHA v3 :: invisible scoring that loads Google scripts for every visitor — the weakest consent basis; prefer Turnstile/hCaptcha or consent-gate with a documented reason
-Embed cookie leak :: an iframe sets its provider's cookies the moment it renders — "the CMS added it" is not a defense under ePrivacy
-CMP in an iframe :: cross-origin banner can't read host cookies — consent must arrive via postMessage; Storage Access API for re-accessing third-party storage
-Embed audit :: HAR + cookie inspection: any third-party domain responding before a consent action is a finding; check the poster image's origin too
+A video embed must not fire a third-party request until the visitor clicks — what placeholder pattern loads the real iframe only on click, and what does the click not by itself do? :: static first-party placeholder shown instead of a third-party embed; the real iframe loads only on click — no third-party request before the click, but the click is not consent by itself
+A facade click loads a provider embed — what must be disclosed, scoped, recorded and torn down on revocation? :: purpose disclosed before the click, scope limited to that one embed/provider, decision recorded, and revocation tears the embed down and clears its storage
+Your facade poster image is hotlinked from the provider CDN — why is that still a tracking request before consent? :: the placeholder thumbnail must be self-hosted — a provider-CDN preview image is itself a tracking request
+You switch YouTube to the privacy-enhanced host expecting no leaks — what does it still leak, and is it a consent bypass? :: privacy-enhanced YouTube embed host; suppresses cookies until playback but still leaks IP/UA on connect — not a consent bypass
+Every visitor leaks their IP to Google Fonts on page load — how do you remove that request while keeping the font? :: serve font files from your own domain (subset + font-display: swap) — removes the Google Fonts request that leaks every visitor's IP
+An invisible scorer loads Google scripts for every visitor — why is that the weakest consent basis, and what do you prefer instead? :: invisible scoring that loads Google scripts for every visitor — the weakest consent basis; prefer Turnstile/hCaptcha or consent-gate with a documented reason
+An iframe sets provider cookies the moment it renders, and the CMS 'just added it' — why is that not a defense under ePrivacy? :: an iframe sets its provider's cookies the moment it renders — "the CMS added it" is not a defense under ePrivacy
+A cross-origin CMP iframe cannot read host cookies — how must consent arrive, and what re-accesses third-party storage? :: cross-origin banner can't read host cookies — consent must arrive via postMessage; Storage Access API for re-accessing third-party storage
+You audit embeds with a HAR and cookie inspection — what counts as a finding, including the poster image? :: HAR + cookie inspection: any third-party domain responding before a consent action is a finding; check the poster image's origin too
 
 @@text
 ## Worked example — the label lies, the host does not
