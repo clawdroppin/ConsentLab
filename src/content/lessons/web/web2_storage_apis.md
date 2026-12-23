@@ -163,18 +163,18 @@ Scenario: a CMP iframe from `consentlab.app` sets a `Partitioned; Secure; SameSi
 
 @@drill
 Write a JSON object literal (as a value, e.g. const receipt = {...}) with fields: consentId (string), categories containing essential/functional/analytics/marketing booleans, policyVersion (number), timestamp (number), region (string).
-= { consentId: "abc", categories: { essential: true, functional: true, analytics: false, marketing: false }, policyVersion: 1, timestamp: 0, region: "EU" }
+= { consentId: "cnsl_9f2c1a7e4d3b", categories: { essential: true, functional: true, analytics: false, marketing: false }, policyVersion: 1, timestamp: 0, region: "EU" }
 ? The shape is the point: a receipt missing `region` or `timestamp` cannot select a regime or be checked for staleness, however sensible the values are. Any order passes because field access is by name, but a partial list — only `consentId` and `categories` — is insufficient, and inventing extra fields does not compensate for a missing required one.
 
 @@flashcards
-origin :: scheme + host + port — the scope of ALL browser storage
-localStorage :: ~5-10MB per origin, synchronous, survives restarts, not sent on requests
-sessionStorage :: same API, dies with the tab
-Storage Access API :: requestStorageAccess() — lets third-party iframes get storage access with user grant
-partitioned storage :: keyed by (top-level site, embedder) — the post-3P-cookie world
-QuotaExceededError :: thrown when storage is full/blocked — consent writers need fallbacks
-tamper-evident receipt :: consent payload + hash/signature so audits can detect edits
-policyVersion :: schema+policy version in the receipt; bumping it forces re-prompt
+A receipt saved on https://shop.example works, but not on https://www.shop.example or http — why? :: Storage is scoped by origin (scheme + host + port). Different scheme, host or port = a different origin with its own localStorage/sessionStorage and cookies.
+You need consent state to survive a browser restart but never be sent with requests — which store? :: localStorage: ~5-10MB per origin, synchronous, survives restarts, and is not sent on requests (unlike cookies).
+A receipt must die when the tab closes — which store? :: sessionStorage: same API as localStorage, but scoped to the tab and discarded when it closes.
+Your cross-origin CMP iframe cannot read its own storage — how does it re-access it with user permission? :: document.requestStorageAccess() — the Storage Access API prompts the user to grant the embedded frame storage access.
+The same tracker cookie behaves differently depending on which top-level site the user came from — why? :: Partitioned storage is keyed by (top-level site, embedder). A Partitioned cookie set under one site is invisible under another, so cross-site correlation breaks.
+Your consent writer throws when storage is full or blocked — what error, and what do you do? :: QuotaExceededError. Consent writers need fallbacks (try/catch, in-memory state, server-side receipt) instead of silently losing the decision.
+A visitor edits their localStorage receipt to "granted" — how does an audit prove the original decision? :: A tamper-evident receipt: consent payload plus hash/signature, logged server-side in an append-only record, so client edits are detectable.
+The policy changes materially but stored receipts keep driving trackers — which field should have forced a re-prompt? :: policyVersion. Bumping it makes older receipts stale; the engine must re-prompt instead of honoring them.
 
 @@text
 ## Worked example — what "valid" means before anything is stored

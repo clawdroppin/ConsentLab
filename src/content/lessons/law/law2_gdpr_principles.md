@@ -23,7 +23,7 @@ GDPR rules are scoped before they are applied. Chapter II principles and Art. 9 
 ## Named misconceptions (corrected here, probed below)
 - **"Legitimate interests saves cookies."** LI is a GDPR *processing* basis (Art. 6(1)(f)). It does not touch ePrivacy Art. 5(3), which governs the storage/access act. A perfect LIA never creates a cookie exemption.
 - **"Consent covers transfers."** Consent is a lawful basis for processing; Chapter V separately requires adequacy, SCCs, BCRs or a derogation for EEA-origin data.
-- **"12 months, 13 months, and retention are one clock."** Three different rules: US opt-out re-ask (≥12 months, California), TCF TC-string cap (13 months, TCF 2.2 only), and purpose-specific evidence retention (no universal period).
+- **"12 months, 13 months, and retention are one clock."** Three different rules: US opt-out re-ask (≥12 months, California), TCF TC-string cap (13 months, current framework including TCF 2.4), and purpose-specific evidence retention (no universal period).
 - **"Consent once = consent forever / Art. 9 is just another purpose."** Special-category data (health, religion, politics, and inferences from them) needs an Art. 9(2) condition — typically explicit consent. A vendor inferring health from browsing is not ordinary analytics.
 - **"A DPIA is triggered by cookie count."** Art. 35 triggers on likely high risk — large-scale systematic monitoring or profiling, sensitive data — not on how many cookies a site has.
 
@@ -80,7 +80,7 @@ console.log("record 13 months old, illustrative 12-month policy schedule:", expi
 - **Lawfulness, fairness, transparency** → a privacy notice that says what trackers do, in plain language, *at the moment of collection*.
 - **Purpose limitation** → each purpose toggle must map to a distinct downstream destination; you cannot collect "for analytics" and then feed ad bidding.
 - **Data minimization** → the CMP itself must collect the minimum: a consent receipt needs categories, timestamp, version, and a pseudonymous id — not the user's name, email, or full IP unless legally required.
-- **Storage limitation** → retention schedules for consent records. There is **no universal consent-evidence retention period**: keep evidence as long as the decision may be challenged, per your policy/DPA, and delete it when the purpose dies. Do not confuse evidence retention with two different clocks: (a) the US **12-month opt-out re-ask** window — California opt-outs only; honor the opt-out for at least 12 months before re-asking, and it is *not* consent expiry; (b) the **13-month maximum validity of a TCF TC string** (TCF 2.2 only) — a TC string past 13 months is stale even if your own policy retention is longer. Neither duration — and no blanket multi-year period — sets how long you keep consent evidence.
+- **Storage limitation** → retention schedules for consent records. There is **no universal consent-evidence retention period**: keep evidence as long as the decision may be challenged, per your policy/DPA, and delete it when the purpose dies. Do not confuse evidence retention with two different clocks: (a) the US **12-month opt-out re-ask** window — California opt-outs only; honor the opt-out for at least 12 months before re-asking, and it is *not* consent expiry; (b) the **13-month maximum validity of a TCF TC string** (current framework, including TCF 2.4) — a TC string past 13 months is stale even if your own policy retention is longer. Neither duration — and no blanket multi-year period — sets how long you keep consent evidence.
 - **Integrity & confidentiality** → consent records must be tamper-evident (hash chains, signed receipts) — see Lab 4's audit log.
 - **Accountability (Art. 5(2), 24)** → *you* must be able to prove all of the above. This is the principle that turns engineering into evidence.
 
@@ -146,7 +146,7 @@ A vendor claims "our analytics cookies run on legitimate interest, so no consent
 
 @@quiz
 Which pairing of durations to rules is correct?
-* US opt-out re-ask window ≥12 months (California only, not consent expiry); TCF TC-string maximum validity 13 months (TCF 2.2 only); consent-evidence retention is purpose-specific, per policy/DPA
+* US opt-out re-ask window ≥12 months (California only, not consent expiry); TCF TC-string maximum validity 13 months (current framework, including TCF 2.4); consent-evidence retention is purpose-specific, per policy/DPA
 - Consent expires after 12 months everywhere, and evidence must be kept for a blanket multi-year period
 - A TCF TC string stays valid for 12 months, then US opt-outs expire after 13 months
 - Consent evidence is always kept for 13 months, and US opt-outs are never re-asked
@@ -192,7 +192,7 @@ Art 9 :: special categories need explicit consent or another condition — block
 LIA :: Legitimate Interests Assessment — purpose / necessity / balancing test; undocumented = no basis
 LI ≠ storage bypass :: GDPR legitimate interest never overrides ePrivacy Art. 5(3) — non-essential cookies still need consent
 US 12-month rule :: opt-out re-ask window only (California) — honor opt-out ≥12 months before re-asking; not consent expiry
-TCF TC-string cap :: 13 months maximum validity (TCF 2.2 only) — stale after that, re-consent
+TCF TC-string cap :: 13 months maximum validity (current framework, including TCF 2.4) — stale after that, re-consent
 Consent evidence retention :: purpose-specific — no universal fixed period; keep while the decision may be challenged, per policy/DPA
 EEA-origin test :: Chapter V turns on data leaving the EEA, not on vendor headquarters — Berlin ≠ London
 

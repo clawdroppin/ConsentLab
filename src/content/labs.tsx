@@ -782,35 +782,116 @@ function verifyLab11(draft: string): CheckResult[] {
   ))
 }
 
-/* Lab 12 — CMP architecture static analysis --------------------------- */
+/* Lab 12 — CMP architecture, graded behaviourally --------------------- */
+/* The draft is EXECUTED against a fake DOM and graded on observed effects,
+ * not on source shape: dead code mentioning attachShadow( / popstate /
+ * minHeight / AbortController without running it cannot pass. */
+
+interface FakeEl {
+  tag: string; children: FakeEl[]; style: Record<string, string>
+  attributes: Record<string, string>; async: boolean; defer: boolean; src: string
+  innerHTML: string; shadowRoot: FakeEl | null; shadowMode: string | null
+  listeners: { type: string; handler: unknown; signal?: AbortSignal }[]
+  appendChild(c: FakeEl): FakeEl
+  setAttribute(k: string, v: string): void
+  attachShadow(init?: { mode?: string }): FakeEl
+  addEventListener(t: string, h: unknown, o?: { signal?: AbortSignal }): void
+  removeEventListener(t: string, h: unknown): void
+}
 
 function verifyLab12(draft: string): CheckResult[] {
-  // Grade executable code, not prose: comments and string literals cannot
-  // pass a check, and every property needs a CALL / assignment, not a token.
-  // `code` keeps string literals (so 'popstate' can be matched inside a
-  // listener call); `bare` strips them too (so document.write hidden in a
-  // string cannot fail the ban, and a bare "skeleton" word cannot pass).
-  const code = stripComments(draft)
-  const bare = stripJsStringsAndComments(draft)
+  const appended: FakeEl[] = []
+  const created: FakeEl[] = []
+  let documentWriteCalled = false
+  let executionError: string | null = null
+
+  const makeEl = (tag: string): FakeEl => {
+    const el: FakeEl = {
+      tag, children: [], style: {}, attributes: {}, async: false, defer: false,
+      src: '', innerHTML: '', shadowRoot: null, shadowMode: null, listeners: [],
+      appendChild(c: FakeEl) { el.children.push(c); appended.push(c); return c },
+      setAttribute(k: string, v: string) {
+        el.attributes[k.toLowerCase()] = v
+        if (k.toLowerCase() === 'async') el.async = true
+        if (k.toLowerCase() === 'defer') el.defer = true
+        if (k.toLowerCase() === 'src') el.src = v
+      },
+      attachShadow(init?: { mode?: string }) {
+        el.shadowMode = init?.mode ?? null
+        const root = makeEl('#shadow-root')
+        el.shadowRoot = root
+        appended.push(root)
+        return root
+      },
+      addEventListener(t: string, h: unknown, o?: { signal?: AbortSignal }) { el.listeners.push({ type: t, handler: h, signal: o?.signal }) },
+      removeEventListener(t: string, h: unknown) { el.listeners = el.listeners.filter((l) => !(l.type === t && l.handler === h)) },
+    }
+    created.push(el)
+    return el
+  }
+  const head = makeEl('head')
+  const body = makeEl('body')
+  const windowListeners: FakeEl['listeners'] = []
+  const windowStub: Record<string, unknown> = {
+    addEventListener(t: string, h: unknown, o?: { signal?: AbortSignal }) { windowListeners.push({ type: t, handler: h, signal: o?.signal }) },
+    removeEventListener(t: string, h: unknown) {
+      const i = windowListeners.findIndex((l) => l.type === t && l.handler === h)
+      if (i >= 0) windowListeners.splice(i, 1)
+    },
+  }
+  const origPushState = (): void => {}
+  const origReplaceState = (): void => {}
+  const historyStub: Record<string, unknown> = { pushState: origPushState, replaceState: origReplaceState }
+  const documentStub = {
+    head, body,
+    createElement: (tag: string) => makeEl(tag.toLowerCase()),
+    write: () => { documentWriteCalled = true },
+    querySelector: () => null,
+  }
+  try {
+    new Function('document', 'window', 'history', 'AbortController', 'console', draft)
+      (documentStub, windowStub, historyStub, AbortController, console)
+  } catch (e) {
+    executionError = e instanceof Error ? e.message : String(e)
+  }
+  const scriptOk = appended.some((el) => el.tag === 'script' && el.src.length > 0 && (el.async || el.defer || el.attributes.async !== undefined || el.attributes.defer !== undefined))
+  const isolationOk = created.some((el) => el.shadowRoot !== null && appended.includes(el))
+    || appended.some((el) => el.tag === 'iframe')
+  const spaOk = windowListeners.some((l) => l.type === 'popstate')
+    || historyStub.pushState !== origPushState || historyStub.replaceState !== origReplaceState
+  const numericHeight = (v: string | undefined) => !!v && /^\d+(\.\d+)?px$/.test(v.trim())
+  const clsOk = appended.some((el) => numericHeight(el.style.minHeight)
+    || numericHeight(el.attributes['min-height'])
+    || /min-height\s*:\s*\d+(\.\d+)?px/i.test(el.attributes.style ?? ''))
+  // Cleanup is behavioural: a named teardown hook must actually abort the
+  // signals (or remove the listeners) it registered. Dead AbortController /
+  // abort() code that is never invoked leaves live listeners behind.
+  for (const name of ['__cmpTeardown', 'teardown', 'cleanup', 'destroy', 'dispose', 'unmount']) {
+    const hook = windowStub[name]
+    if (typeof hook === 'function') { try { (hook as () => void)() } catch { /* teardown errors do not clean up */ } break }
+  }
+  // All window listeners must end aborted (AbortController) or removed
+  // (removeEventListener) after teardown; live listeners = leak.
+  const cleanupOk = spaOk && windowListeners.every((l) => l.signal?.aborted === true)
   const checks: CheckResult[] = []
-  checks.push(diag(/\.async\s*=\s*true|\basync\s*:\s*true|\bdefer\s*[:=]|setAttribute\(\s*['"]async['"]/.test(code),
+  checks.push(diag(scriptOk,
     'Loader injects tags non-blocking (async/defer) — nothing render-blocking in <head>',
-    'Misconception: mentioning “async” in a comment is not async injection. Assign it on the element.'))
-  checks.push(diag(/attachShadow\s*\(|createElement\(\s*['"]iframe['"]\s*\)/.test(code),
+    executionError ? `Misconception: the loader threw (${executionError}) before injecting. Run the code, don't just write it.` : 'Misconception: a script was never appended with async/defer and a src. Dead code that only mentions async does not inject.'))
+  checks.push(diag(isolationOk,
     'Banner UI isolated (Shadow DOM or iframe) so site CSS/JS can’t break or be broken by it',
-    'Misconception: the word “shadow” is not an isolation boundary. Call attachShadow() (or create an iframe).'))
-  checks.push(diag(/addEventListener\(\s*['"]popstate['"]|history\.(pushState|replaceState)\s*\(/.test(code),
+    'Misconception: no shadow root was created on an appended host (and no iframe was appended). Calling attachShadow() in dead code isolates nothing.'))
+  checks.push(diag(spaOk,
     'SPA-aware: consent re-evaluated on client-side navigation (no stale banner)',
-    'Misconception: naming pushState is not listening for navigation. Register a popstate listener (or intercept history calls).'))
-  checks.push(diag(/\.style\.minHeight\s*=\s*['"]?\d|\bminHeight\s*:\s*\d|min-\s*height\s*:\s*\d/.test(code),
+    'Misconception: no popstate listener was registered at runtime (and history was not intercepted). Naming popstate in dead code re-evaluates nothing.'))
+  checks.push(diag(clsOk,
     'CLS reserved: banner reserves a numeric vertical space before it renders (Core Web Vitals)',
-    'Misconception: a “skeleton” class with no reserved height reserves nothing. Set a numeric min-height.'))
-  checks.push(diag(/(new\s+AbortController[\s\S]*?\.abort\s*\(\)|\.abort\s*\(\)[\s\S]*?new\s+AbortController|removeEventListener\s*\()/.test(code),
+    'Misconception: no appended element carries a numeric min-height (e.g. 96px). A skeleton class with no reserved height reserves nothing.'))
+  checks.push(diag(cleanupOk,
     'Cleanup: listeners removed on teardown (AbortController abort or removeEventListener call)',
-    'Misconception: creating an AbortController without aborting it cleans nothing up. Call abort() on teardown (or removeEventListener).'))
-  checks.push(diag(!/document\s*\.\s*write/.test(bare),
+    'Misconception: after the teardown hook ran, listeners are still live — the AbortController was never aborted (or listeners never removed). Cleanup must happen, not merely be written.'))
+  checks.push(diag(!documentWriteCalled,
     'No document.write (blocks the parser, CSP-hostile, deprecated)',
-    'Misconception: document.write was used to inject the loader. Use createElement + appendChild instead.'))
+    'Misconception: document.write was actually called at runtime. Use createElement + appendChild instead.'))
   return checks
 }
 
@@ -1825,7 +1906,7 @@ export const LABS: LabDef[] = [
     tagline: 'Ship a loader that engineers respect.',
     concept: (
       <>
-        <P>The difference between a tutorial banner and a production CMP loader is six unglamorous engineering properties. This lab grades all of them via static analysis of your code.</P>
+        <P>The difference between a tutorial banner and a production CMP loader is six unglamorous engineering properties. This lab grades all of them by executing your loader against a fake DOM and checking what it actually does.</P>
         <Checkpoint labId="lab12" topic="injection mechanics" questions={[
           { q: "Why is document.write() for tracker injection an anti-pattern?", options: ["It's faster", "It can block/destroy the page, breaks under async parsing, and gives you no structured hook for consent gating — use createElement + explicit insertion", "It's deprecated in 2026", "It only works in Firefox"], answer: 1, why: "document.write during/after parsing can clobber the document and offers no clean lifecycle — programmatic insertion lets your consent engine control timing deterministically." },
           { q: "Shadow DOM helps a CMP because…", options: ["It hides ads from users", "It scopes the banner's styles/markup so the host site's CSS can't break it (and vice versa)", "It encrypts cookies", "It speeds up paint"], answer: 1, why: "Style isolation is the point: a banner injected into a hostile host page needs its own styling context." },
@@ -1841,7 +1922,7 @@ export const LABS: LabDef[] = [
           { q: "A user leaves your SPA open for hours and a new policy version ships mid-session. Your banner state should…", options: ["Stay stale until reload — users hate interruptions", "Detect the version mismatch and re-prompt — a stale banner is a compliance bug", "Ignore versioning entirely", "Crash to force a reload"], answer: 1, why: "Consent is tied to a policy version. If the version changes, the old consent record no longer covers the new processing — the engine must re-prompt." },
           { q: "Why reserve layout space for the banner (CLS reservation)?", options: ["To look professional", "An unannounced banner shoving content down mid-read is a Core Web Vitals (CLS) regression — and a UX dark-pattern smell", "It reduces server load", "It hides the banner faster"], answer: 1, why: "Layout shift from a late-appearing banner hurts CWV and user trust. Reserving space is part of anti-dark-pattern engineering." },
         ]} />
-        <P><strong className="text-cyan-300">Your task:</strong> the starter is deliberately bad. Fix all six audit checks — the verifier is a static analysis of your draft.</P>
+        <P><strong className="text-cyan-300">Your task:</strong> the starter is deliberately bad. Fix all six audit checks — the verifier runs your loader and observes its effects (dead code that only mentions async, popstate or AbortController does not pass).</P>
       </>
     ),
     Task: (p: TaskProps) => <CodeTask {...p} height={280} />,

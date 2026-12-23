@@ -135,14 +135,14 @@ List three obligations that apply when you provide personal data to a third part
 ? Consent (Art. 27), record-keeping (Art. 29), and processor supervision (Art. 25) are the three pillars. A list that substitutes a privacy-policy update for the Art. 29 record, or a DPA for supervision, names documents instead of duties. For 委託 the "consent" is replaced by supervision + a no-repurpose rule — the record duty survives either way.
 
 @@flashcards
-個人情報 (personal information) :: info about a living individual that identifies a specific person (by name/description or 個人識別符号), or is easily collatable (容易照合) with other info to identify — holder-relative
-個人識別符号 :: cabinet-order codes that identify an individual (face, DNA, fingerprint, My Number, driver's license). Cookies were deliberately NOT included in the 2020 rewrite.
-個人関連情報 (related information) :: info about an individual that is neither 個人情報 nor 匿名/仮名加工情報 — e.g. a cookie ID that is not easily collatable. Lightly regulated on its own; Art. 31 governs matching.
-容易照合性 (ease of collation) :: the relative test — the same data can be 個人情報 for you (you can match it) and 個人関連情報 for a stranger. Classification depends on the holder.
-利用目的 (purpose of use) :: the purpose you must specify (特定) and publicize (公表) before collecting (Art. 17); use beyond the necessary scope violates Art. 18.
-要配慮個人情報 :: special care-required information (race, creed, social status, medical history, criminal record…). ACQUISITION requires consent (Art. 20); opt-out route unavailable.
-第三者提供 (third-party provision) :: giving 個人データ to a third party — needs prior consent (Art. 27) unless 委託 / 共同利用 / 事業承継 / opt-out filing / statutory exception.
-オプトアウト届出 :: the opt-out route (Art. 27(2)): provide without consent if you publicize the items AND file (届出) with the PPC. Not for sensitive data.
+A Japanese site holds a cookie ID plus a customer database it can match the ID against — is the cookie ID 個人情報? :: Yes, for that holder: info that is easily collatable (容易照合) with other data you hold to identify a person counts as 個人情報 (Art. 2(1)), even if it is only 個人関連情報 for a holder who cannot match it.
+A vendor proposes using a My Number or fingerprint as a user key — which category, and why does it matter? :: 個人識別符号: cabinet-order codes that identify an individual (face, DNA, fingerprint, My Number, driver's license). Cookies were deliberately NOT included in the 2020 rewrite.
+A GA cookie ID is sent to a third party and cannot be matched to any person you hold data for — how do you classify it? :: 個人関連情報 (related information, Art. 2(7)): neither 個人情報 nor anonymized/pseudonymized data. It is lightly regulated on its own; Art. 31 governs when a recipient will match it.
+The same dataset is 個人情報 for your team but 個人関連情報 for a stranger — what test explains that? :: 容易照合性 (ease of collation) is holder-relative: classification depends on whether the holder can easily combine the data with other data to identify a person.
+You start collecting emails for marketing without ever stating or publishing the purpose — which duty did you breach? :: 利用目的 (Art. 17): you must specify (特定) and publicize (公表) the purpose before collecting; use beyond the necessary scope violates Art. 18.
+A health app wants to acquire medical history via an opt-out route — why is that doubly wrong? :: 要配慮個人情報: ACQUISITION requires consent (Art. 20), stricter than GDPR's processing focus, and the opt-out route (Art. 27(2)) may never be used for it. Neither a notice nor opt-out cures acquisition.
+You want to give customer data to a third-party analytics vendor — what is the default rule and its exceptions? :: 第三者提供 (Art. 27): prior consent is needed unless 委託 / 共同利用 / 事業承継 / opt-out filing / statutory exception applies.
+You file with the PPC and publicize the items to provide data without consent — what route, and what can it never cover? :: The opt-out route (Art. 27(2), オプトアウト届出): provide without consent if you publicize the items AND file with the PPC. It is never available for 要配慮個人情報.
 
 @@exercise Build the Article 27 provision gate
 Write `canProvide(p)` — a gate that decides whether personal data may be provided to a third party under Article 27. `p` has the flags `{ sensitive, hasConsent, legalObligation, outsourcing, jointUse, optOutFiled }` (all booleans, may be missing → treat as false). Rules, in priority order:

@@ -369,14 +369,21 @@ function verifyProject5(draft: string): CheckResult[] {
         : `decide() threw: ${r.error}`))
   })
   // TCF shape probes (beyond FINAL_EXAM_CASES): a non-null placeholder string
-  // is not a TCF string. With consent granted, malformed tcStrings must DROP.
-  for (const bad of ['garbage', '', '1YNN']) {
+  // is not a TCF string. With consent granted, malformed tcStrings must DROP
+  // — including strings that pass a bare startsWith('C') check but fail the
+  // full shape (too short, illegal character), and a well-formed one must FIRE.
+  for (const bad of ['garbage', '', '1YNN', 'Cabc', 'C1234567!']) {
     const probe = { region: 'EU', gpc: false, usap: '1NNN', tcString: bad, consent: { analytics: true, marketing: true }, category: 'marketing' }
     const r = runLearner<{ action?: string }>(draft, `return decide(${JSON.stringify(probe)});`)
     checks.push(diag(r.ok && r.value?.action === 'DROP',
       `TCF probe: tcString=${JSON.stringify(bad)} with consent granted → DROP (a non-null string is not a TCF string)`,
-      'Misconception: any truthy tcString counts as TCF. Validate the shape (real TCF strings are base64-like, starting with "C"); fail closed otherwise.'))
+      'Misconception: any truthy tcString (or a bare "C" prefix) counts as TCF. Validate the full shape — base64-like, starting with "C", 9+ chars; fail closed otherwise.'))
   }
+  const goodProbe = { region: 'EU', gpc: false, usap: '1NNN', tcString: 'C9xYk2mQv7Rt4Lp8NwZ1Ab', consent: { analytics: true, marketing: true }, category: 'marketing' }
+  const gr = runLearner<{ action?: string }>(draft, `return decide(${JSON.stringify(goodProbe)});`)
+  checks.push(diag(gr.ok && gr.value?.action === 'FIRE',
+    `TCF probe: well-formed tcString=${JSON.stringify(goodProbe.tcString)} with consent granted → FIRE (shape validation must not reject real strings)`,
+    'Misconception: shape validation rejects everything (or only accepts the literal "TCP_STRING" placeholder). Accept base64-like "C…" strings of 9+ chars; DROP only malformed ones.'))
   return checks
 }
 
@@ -469,7 +476,9 @@ function dispatchConsentMode(action) {
 //   R2  gpc === true suppresses US MARKETING only — GPC is an applicable-state
 //       (US) opt-out of sale/sharing, not a global override of EU/UK consent.
 //   R3  EU/UK are OPT-IN: analytics/marketing need consent?.<category> === true
-//       AND a non-null tcString. Anything missing = DROP (fail closed).
+//       AND a well-formed tcString (base64-like, starts with "C", 9+ chars —
+//       a bare startsWith('C') check is not enough). Anything missing or
+//       malformed = DROP (fail closed).
 //   R4  US is OPT-OUT: analytics/marketing FIRE by default, BUT DROP when the
 //       user opted out — legacy USP char 2 (sale) or char 3 (share) is "Y" —
 //       or the usap string is malformed (fail closed on malformed input).

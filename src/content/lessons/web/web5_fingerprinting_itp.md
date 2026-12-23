@@ -73,7 +73,7 @@ console.log(itpCookieCap({ version: "1.0", firstParty: true, crossSiteTrackerNav
 **4. CHIPS: partitioning is the cookie's survival mechanism.** The `Partitioned` attribute keys a third-party cookie *per top-level site*, so an ad network can't build one cross-site profile from it:
 
 ```javascript
-const setCookie = "uid=abc; Max-Age=31536000; Secure; SameSite=None; Partitioned";
+const setCookie = "uid=8f3a1c9d2e4b6a07c5d8e2a4f60b91c; Max-Age=31536000; Secure; SameSite=None; Partitioned";
 const attrs = Object.fromEntries(setCookie.split("; ").slice(1).map((a) => [a.split("=")[0].toLowerCase(), a.split("=")[1] ?? true]));
 console.log("partitioned?", "partitioned" in attrs, "- cookie is now keyed by (site, top-level-site)");
 console.log("note: SameSite=None REQUIRES Secure — browsers reject Partitioned without it.");
