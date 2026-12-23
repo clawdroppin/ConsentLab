@@ -143,14 +143,14 @@ List the three Core Web Vitals metrics a consent banner can damage (hint: the bi
 ? The big three are LCP (a render-blocking CMP delays the largest paint), CLS (a late-popping overlay shifts layout), and INP (heavy consent JS delays the next paint after an interaction). Naming only two, or substituting FID or TTI for INP, fails the stem: those are retired/superseded metrics, and the banner's damage runs through exactly these three.
 
 @@flashcards
-The CMP script fails to load, so nothing non-essential may fire — what posture is that, and what stays usable? :: CMP script failed → nothing non-essential fires; site stays usable
-An SPA route change never reloads the page, but analytics should still see a pageview — what is that, and what gates it? :: SPA route change = analytics event, gated by consent
-While the banner dialog is open, keyboard focus must cycle inside it — what is that accessibility behavior? :: keyboard focus cycles inside the banner dialog while open
-Assistive technology must know the banner is a modal dialog — which ARIA attribute marks it? :: marks the banner as a modal for assistive tech
-The banner pops in late and pushes the hero down — which Core Web Vital is that, and what prevents it? :: layout shift from a late-popping overlay — reserve space or fixed bar
-A visitor prefers reduced motion, so the banner slide-in should be toned down — which media query do you honor? :: honor it for banner slide-ins
-Already-consented users see the banner flash before state loads — how do you read state before paint to avoid it? :: banner visible to already-consented users — read state pre-paint
-Production QA must cover region, GPC, visit type and accessibility together — what is that plan called? :: region × GPC × visit-type × a11y = the production QA plan
+The CMP script fails to load, so nothing non-essential may fire. What posture is that, and what stays usable? :: Fail-closed: if the CMP script fails to load, nothing non-essential fires, but the site itself stays usable. Fail-closed means silence for tracking, not a broken page — the visitor can browse while consent state is unknown.
+An SPA route change never reloads the page, but analytics should still see a pageview. What is that, and what gates it? :: A route change is an analytics event, not a reload: the SPA must emit a pageview on navigation, gated by consent like any other analytics event. Consent state persists across client-side navigation — only the DOM re-renders.
+While the banner dialog is open, keyboard focus must cycle inside it. What is that accessibility behaviour? :: Focus trapping: while the dialog is open, keyboard focus cycles inside the banner and cannot escape to the page behind it. Without the trap, a keyboard user can tab past the choice into trackers or content while the decision is pending.
+Assistive technology must know the banner is a modal dialog. Which ARIA attribute marks it? :: role="dialog" with aria-modal="true" and aria-labelledby pointing at the banner title. The reject button must also be a real <button>, not a styled div — modal semantics without operable controls still fail.
+The banner pops in late and pushes the hero down by 180 px. Which Core Web Vital is that, and what prevents it? :: CLS (cumulative layout shift) from late overlay insertion. Reserve min-height space for the banner before it renders, or use a fixed-height non-shifting placement, so the hero never moves.
+A visitor prefers reduced motion, so the banner slide-in should be toned down. Which media query do you honor? :: prefers-reduced-motion: suppress or reduce banner slide-in animations for users who request it. Motion preferences are an accessibility requirement, not a styling nicety, for a consent dialog.
+Already-consented users see the banner flash before state loads. How do you read state before paint to avoid it? :: Read persisted consent state pre-paint (synchronously, before first render) and suppress the banner when a valid decision already exists. A post-paint check guarantees the flash for every returning user.
+Production QA must cover region, GPC, visit type and accessibility together. What is that plan called? :: The production QA test matrix: {region: EU/US} x {GPC on/off} x {first visit/returning} x {keyboard/screen reader}, asserting correct regime behaviour, zero pre-consent requests, focus trapping, persisted state and a reachable revoke path. Each axis alone misses combinations — the matrix is the plan.
 
 @@text
 ## Worked example — audit a banner that fails exactly two checks

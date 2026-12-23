@@ -116,14 +116,14 @@ Name the four portfolio artifacts recommended for a CMP career, in order (CMP en
 ? The four: ship the CMP engine, publish an audit report, write an integration guide, contribute open source. The point is variety of proof — an engine shows code, a report shows judgment, a guide shows communication, and a contribution shows collaboration; a stack of certifications alone shows none of those.
 
 @@flashcards
-A role consolidates law, code and audit skills for consent systems — what is that title? :: the role title that consolidates law + code + audit skills
-You want the recognized baseline European privacy certificate from IAPP — which one is it? :: IAPP European privacy cert — the recognized baseline
-You want the US-focused IAPP privacy certificate — which one is it? :: IAPP US privacy cert
-A certificate alone does not prove you can audit a site — what portfolio artifact outweighs any certificate? :: published audit report > any certificate
-You want to A/B test a new banner, but only consenting users should be in the experiment — what is the compliant pattern? :: the compliant A/B pattern — only consenting users
-Privacy engineers sit between lawyers, engineers and marketers — what mindset translates all three? :: privacy engineers translate law, code, and marketing
-You want tracks, an artifact, a certificate and applications in ninety days — what does that sequence look like? :: tracks → artifact → cert → applications
-You assume nothing and record everything so a finding can be proved later — what discipline is that? :: record everything, prove everything, assume nothing
+A role consolidates law, code and audit skills for consent systems. What is that title? :: Privacy engineer: the role that consolidates law, code and audit skills for consent systems. The title signals the hybrid — neither a lawyer nor a pure developer, but the person who makes consent enforceable in code.
+You want the recognized baseline European privacy certificate from IAPP. Which one is it? :: IAPP CIPP/E: the recognized baseline European privacy certificate. It is the entry-level European credential — the baseline, not proof you can audit a site.
+You want the US-focused IAPP privacy certificate. Which one is it? :: IAPP CIPP/US: the US-focused privacy certificate. Choose it for US state-law work; CIPP/E covers the European side — the two are not interchangeable.
+A certificate alone does not prove you can audit a site. What portfolio artifact outweighs any certificate? :: A published audit report: a real finding, with evidence and citation, outweighs any certificate. Certificates attest study; a published report attests practice.
+You want to A/B test a new banner, but only consenting users should be in the experiment. What is the compliant pattern? :: Gate the experiment to consenting users only: randomise within the consented population, never expose the variant to visitors who have not consented. Testing on non-consenting users would make the experiment itself unconsented processing.
+Privacy engineers sit between lawyers, engineers and marketers. What mindset translates all three? :: Translation: privacy engineers turn legal duties into code gates and audit evidence, and explain trade-offs to marketers without losing the legal constraint. The mindset is bilingual — law in, working system out.
+You want tracks, an artifact, a certificate and applications in ninety days. What does that sequence look like? :: Tracks first (law, engineering, audit), then an artifact (a published audit or working CMP), then the certificate, then applications. Reversing it — certificate before artifact — produces credentials without proof of practice.
+You assume nothing and record everything so a finding can be proved later. What discipline is that? :: 'Assume nothing, record everything, prove everything': every audit claim needs replayable evidence. It is the discipline that separates an audit finding from an opinion in a meeting.
 
 @@exercise Warm-up: Does the answer mention a concept?
 First, practice the primitive: write `mentions(answer, needles)` — a building block only. On its own it is exactly what the final exercise fixes: a single substring hit is not evidence that an answer is right. that takes a string `answer` and an array of strings `needles`, and returns `true` when the lowercased answer contains ANY needle (case-insensitive). Return `false` for empty/missing answers or an empty `needles` array.
